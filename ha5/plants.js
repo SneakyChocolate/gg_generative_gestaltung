@@ -64,17 +64,28 @@ const kelpFragment = /* glsl */`#include <color_fragment>
   diffuseColor.rgb *= 1.0 - 0.25 * smoothstep(0.2, 0.0, abs(vX)) * smoothstep(0.1, 0.3, vT);
   totalEmissiveRadiance += diffuseColor.rgb * (0.08 + 0.35 * vT);`;
 
+function patchVertex(shader, vertex) {
+  shader.uniforms.plantTime = plantUniforms.plantTime;
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\n' + vertexDeclarations)
+    .replace('#include <begin_vertex>', vertex);
+}
+
 function createMaterial(key, vertex, fragment) {
   const material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, side: THREE.DoubleSide });
   material.onBeforeCompile = shader => {
-    shader.uniforms.plantTime = plantUniforms.plantTime;
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\n' + vertexDeclarations)
-      .replace('#include <begin_vertex>', vertex);
+    patchVertex(shader, vertex);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\n' + fragmentDeclarations)
       .replace('#include <color_fragment>', fragment);
   };
+  material.customProgramCacheKey = () => key;
+  return material;
+}
+
+function createDepthMaterial(key, vertex) {
+  const material = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  material.onBeforeCompile = shader => patchVertex(shader, vertex);
   material.customProgramCacheKey = () => key;
   return material;
 }
@@ -131,7 +142,9 @@ export function createSeagrass(heightAt, vent, random) {
       });
     }
   });
-  return createInstances(6, createMaterial('seagrass', seagrassVertex, seagrassFragment), blades);
+  const mesh = createInstances(6, createMaterial('seagrass', seagrassVertex, seagrassFragment), blades);
+  mesh.receiveShadow = true;
+  return mesh;
 }
 
 export function createKelp(heightAt, vent, random) {
@@ -165,5 +178,9 @@ export function createKelp(heightAt, vent, random) {
         });
       }
     });
-  return createInstances(28, createMaterial('kelp', kelpVertex, kelpFragment), stalks);
+  const mesh = createInstances(28, createMaterial('kelp', kelpVertex, kelpFragment), stalks);
+  mesh.customDepthMaterial = createDepthMaterial('kelp-depth', kelpVertex);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
 }
