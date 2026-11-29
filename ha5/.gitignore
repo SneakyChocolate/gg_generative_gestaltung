@@ -1,2 +1,6 @@
 zig/.zig-cache/
-zig/zig-out/
+# Keep the prebuilt wasm in git so others don't need Zig to run the demo.
+zig/zig-out/*
+!zig/zig-out/bin/
+zig/zig-out/bin/*
+!zig/zig-out/bin/sim.wasm
