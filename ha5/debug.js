@@ -27,7 +27,13 @@ export function createDebugPanel(camera, settings, { onCountChange, onShow, path
   const prey = slider('prey ', 0, MAX_AGENTS, 10, settings.prey);
   const predators = slider('predators ', 0, MAX_AGENTS, 1, settings.predators);
   const scale = slider('fish size ', 0.2, 3, 0.05, settings.scale);
-  root.append(pose, prey.row, predators.row, scale.row);
+  const load = Object.assign(document.createElement('input'), { type: 'file', accept: '.json' });
+  load.addEventListener('change', async () => {
+    if (load.files[0]) path.importJson(await load.files[0].text());
+  });
+  const loadRow = document.createElement('label');
+  loadRow.append('path file ', load);
+  root.append(pose, prey.row, predators.row, scale.row, loadRow);
   document.body.append(root);
 
   const show = (output, value) => { output.textContent = value; };
@@ -66,7 +72,7 @@ export function createDebugPanel(camera, settings, { onCountChange, onShow, path
         `pos  x ${fmt(p.x)}  y ${fmt(p.y)}  z ${fmt(p.z)}\n` +
         `dir  x ${fmt(dir.x)}  y ${fmt(dir.y)}  z ${fmt(dir.z)}\n` +
         `yaw ${fmt(euler.y * DEG)}°  pitch ${fmt(euler.x * DEG)}°  roll ${fmt(euler.z * DEG)}°\n` +
-        `path  ${path.status}  (K add · L play · X clear)`;
+        `path  ${path.status}  (K add · L play · X clear · E export)`;
     },
   };
 }

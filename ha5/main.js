@@ -95,7 +95,9 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyK') path.add();
   if (e.code === 'KeyL') path.playing ? path.stop() : path.play();
   if (e.code === 'KeyX') path.clear();
+  if (e.code === 'KeyE') path.exportJson();
 });
+path.loadDefault();
 
 const SPEED = 15;
 const keys = new Set();

@@ -56,6 +56,29 @@ export function createCameraPath(camera) {
     stop() {
       playing = false;
     },
+    exportJson() {
+      const blob = new Blob([JSON.stringify({ checkpoints }, null, 2)], { type: 'application/json' });
+      const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: 'camera-path.json' });
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href));
+    },
+    importJson(text) {
+      const list = JSON.parse(text).checkpoints;
+      if (!Array.isArray(list) || !list.every(k => k.p?.length === 3 && k.q?.length === 4)) {
+        throw new Error('not a camera path file');
+      }
+      checkpoints = list;
+      save(checkpoints);
+      playing = false;
+    },
+    async loadDefault() {
+      try {
+        const response = await fetch('camera-path.json');
+        if (response.ok) this.importJson(await response.text());
+      } catch (error) {
+        console.error(error);
+      }
+    },
     update(dt) {
       if (!playing) return;
       elapsed += dt;
