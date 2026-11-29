@@ -105,6 +105,11 @@ export async function addZigSchool(scene, agents, settings = {}, follow) {
     predatorMesh.material = useMatcap ? predatorMatcap : predatorMaterial;
   });
 
+  let glowing = false;
+  addEventListener('keydown', e => {
+    if (e.code === 'KeyG') glowing = !glowing;
+  });
+
   const dummy = new THREE.Object3D();
   const direction = new THREE.Vector3();
   let time = 0;
@@ -132,7 +137,7 @@ export async function addZigSchool(scene, agents, settings = {}, follow) {
           if (ids[i] === follow?.id) follow.direction.copy(direction);
         }
 
-        const scale = (isPredator ? 1.8 : 0.9 + (ids[i] % 5) * 0.04) * scaleSetting;
+        const scale = (isPredator ? 4.5 : 0.9 + (ids[i] % 5) * 0.04) * scaleSetting;
         dummy.scale.setScalar(scale);
         if (ids[i] === follow?.id) {
           followIndex = i;
@@ -151,7 +156,8 @@ export async function addZigSchool(scene, agents, settings = {}, follow) {
       predatorMesh.count = q;
       preyMesh.instanceMatrix.needsUpdate = true;
       predatorMesh.instanceMatrix.needsUpdate = true;
-      predatorMaterial.emissiveIntensity = 12 + 4 * Math.sin((time += dt) * 3);
+      predatorMaterial.emissiveIntensity = glowing ? 12 + 4 * Math.sin(time * 3) : 0;
+      time += dt;
       fishUniforms.fishTime.value = time;
     },
   });

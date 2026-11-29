@@ -21,6 +21,7 @@ const GROUPS = [
   ['Darstellung', [
     ['P', 'Postprocessing an/aus'],
     ['M', 'Material: Physical / Matcap'],
+    ['G', 'Räuber-Glühen an/aus'],
   ]],
   ['Overlays', [
     ['H', 'Diese Hilfe'],
