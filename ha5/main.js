@@ -15,10 +15,11 @@ import { createCameraPath } from './camera-path.js';
 
 const WATER_COLOR = 0x0e2a36;
 export const TANK = new THREE.Vector3(60, 30, 40);
+const SURFACE_Y = -TANK.y / 2 + TANK.y * 3;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(WATER_COLOR);
-scene.fog = new THREE.FogExp2(WATER_COLOR, 0.04);
+scene.fog = new THREE.FogExp2(WATER_COLOR, 0.05);
 
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 500);
 camera.position.set(0, 0, 55);
@@ -117,11 +118,11 @@ scene.add(sun);
 
 const floor = new THREE.Mesh(
   new THREE.PlaneGeometry(300, 300),
-  new THREE.MeshStandardMaterial({ color: 0x4a4434, roughness: 1 })
+  new THREE.MeshStandardMaterial({ color: 0x2a2820, roughness: 1 })
 );
 floor.rotation.x = -Math.PI / 2;
 floor.position.y = -TANK.y / 2;
-addCaustics(floor.material, 0.2);
+addCaustics(floor.material, 0.08);
 scene.add(floor);
 
 // Quelle: three.js Points + ShaderMaterial, https://threejs.org/docs/#api/en/objects/Points, https://threejs.org/docs/#api/en/materials/ShaderMaterial
@@ -156,15 +157,15 @@ const snow = new THREE.Points(snowGeometry, new THREE.ShaderMaterial({
     varying float vAlpha;
     void main() {
       float d = length(gl_PointCoord - 0.5);
-      float a = (1.0 - smoothstep(0.1, 0.5, d)) * vAlpha * 0.45;
-      gl_FragColor = vec4(vec3(0.55, 0.7, 0.72), a);
+      float a = (1.0 - smoothstep(0.1, 0.5, d)) * vAlpha * 0.25;
+      gl_FragColor = vec4(vec3(0.2, 0.3, 0.34), a);
     }`,
   transparent: true,
   depthWrite: false,
 }));
 snow.frustumCulled = false;
 scene.add(snow);
-composer.insertPass(new GodRaysPass(scene, camera, TANK.y / 2, [snow]), 1);
+composer.insertPass(new GodRaysPass(scene, camera, SURFACE_Y, [snow]), 1);
 
 export const agents = [];
 

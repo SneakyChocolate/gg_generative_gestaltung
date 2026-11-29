@@ -33,7 +33,7 @@ float causticEdge(vec2 p, float t) {
 
 float causticLayer(vec2 p, float t) {
   p += 0.35 * sin(p.yx * 1.7 + t * 0.6);
-  return pow(1.0 - smoothstep(0.0, 0.1, causticEdge(p, t)), 2.0);
+  return pow(1.0 - smoothstep(0.0, 0.4, causticEdge(p, t)), 3.0);
 }
 
 float caustic(vec2 xz) {
@@ -59,7 +59,7 @@ export function addCaustics(material, strength) {
       .replace('#include <common>', '#include <common>\n' + fragmentFunctions)
       .replace('#include <opaque_fragment>', /* glsl */`
         float causticUp = clamp((vec4(normal, 0.0) * viewMatrix).y, 0.0, 1.0);
-        outgoingLight += vec3(0.75, 0.92, 1.0) * caustic(vCausticWorld.xz) * causticUp * causticStrength;
+        outgoingLight += vec3(0.4, 0.7, 0.85) * caustic(vCausticWorld.xz) * causticUp * causticStrength;
         #include <opaque_fragment>`);
   };
 }
