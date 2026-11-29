@@ -10,10 +10,10 @@ pub const VERSION: u32 = 3;
 
 // Single source of truth for population sizes. JS reads these through the
 // exports below; the native trainer uses the same constants.
-pub const PREY_COUNT: usize = 500;
+pub const PREY_COUNT: usize = 2000;
 pub const PREDATOR_COUNT: usize = 10;
 
-const MAX_AGENTS: usize = 1024;
+const MAX_AGENTS: usize = 2048;
 comptime {
     if (PREY_COUNT + PREDATOR_COUNT > MAX_AGENTS) @compileError("population exceeds MAX_AGENTS");
 }
@@ -52,7 +52,7 @@ const ACCEL_COST: f32 = 0.05;
 const WALL_PENALTY: f32 = 2;
 const MAX_ENERGY: f32 = 100;
 const INITIAL_ENERGY: f32 = 100;
-const EAT_RADIUS: f32 = 3.2;
+const EAT_RADIUS: f32 = 1.2;
 const EAT_COOLDOWN: f32 = 0.01;
 const GRACE_TIME: f32 = 5;
 const PERCEPTION: f32 = 12;
