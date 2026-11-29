@@ -5,3 +5,29 @@ html, body {
 canvas {
   display: block;
 }
+#debug {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  padding: 10px 12px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #d8f4ff;
+  font: 12px/1.6 ui-monospace, monospace;
+  border-radius: 6px;
+  user-select: none;
+}
+#debug[hidden] {
+  display: none;
+}
+#debug pre {
+  margin: 0 0 8px;
+}
+#debug label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+#debug output {
+  min-width: 3em;
+  text-align: right;
+}

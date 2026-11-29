@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { ZigSimulation } from './wasm.js';
+import { ZigSimulation, MAX_AGENTS } from './wasm.js';
 import { addCaustics } from './caustics.js';
 
+const SEED = 1234;
 const FORWARD = new THREE.Vector3(0, 0, 1);
 const PREY_COLOR = new THREE.Color(0xffd166);
 const PREDATOR_COLOR = new THREE.Color(0xff4422);
@@ -47,11 +48,10 @@ function createMatcapTexture(size = 256) {
  * exported render buffer. Your teammates can replace this file with the real
  * fish models without changing the Zig/wasm API.
  */
-export async function addZigSchool(scene, agents, prey = 500, predators = 3) {
-  const sim = await ZigSimulation.create({ seed: 1234, prey, predators });
-  const count = sim.count;
+export async function addZigSchool(scene, agents, settings) {
+  const sim = await ZigSimulation.create({ seed: SEED, prey: settings.prey, predators: settings.predators });
 
-  const geometry = new THREE.ConeGeometry(0.35, 1.8, 6);
+  const geometry = new THREE.ConeGeometry(0.065, 0.6, 6);
   geometry.rotateX(Math.PI / 2); // cone points along +Z, like the velocity
   const material = new THREE.MeshPhysicalMaterial({
     color: 0xffffff,
@@ -86,8 +86,8 @@ export async function addZigSchool(scene, agents, prey = 500, predators = 3) {
     scene.add(mesh);
     return mesh;
   };
-  const preyMesh = instanced(material, prey);
-  const predatorMesh = instanced(predatorMaterial, count - prey);
+  const preyMesh = instanced(material, MAX_AGENTS);
+  const predatorMesh = instanced(predatorMaterial, MAX_AGENTS);
 
   addEventListener('keydown', e => {
     if (e.code !== 'KeyM') return;
@@ -106,6 +106,7 @@ export async function addZigSchool(scene, agents, prey = 500, predators = 3) {
 
       const data = sim.render; // refreshed view, safe after wasm growth
       const ids = sim.ids;
+      const count = sim.count;
       let p = 0;
       let q = 0;
       for (let i = 0; i < count; i++) {
@@ -119,17 +120,21 @@ export async function addZigSchool(scene, agents, prey = 500, predators = 3) {
           dummy.quaternion.setFromUnitVectors(FORWARD, direction.normalize());
         }
 
-        const scale = isPredator ? 1.8 : 0.9 + (ids[i] % 5) * 0.04;
+        const scale = (isPredator ? 1.8 : 0.9 + (ids[i] % 5) * 0.04) * settings.scale;
         dummy.scale.setScalar(scale);
         dummy.updateMatrix();
         if (isPredator) predatorMesh.setMatrixAt(q++, dummy.matrix);
         else preyMesh.setMatrixAt(p++, dummy.matrix);
       }
+      preyMesh.count = p;
+      predatorMesh.count = q;
       preyMesh.instanceMatrix.needsUpdate = true;
       predatorMesh.instanceMatrix.needsUpdate = true;
       predatorMaterial.emissiveIntensity = 12 + 4 * Math.sin((time += dt) * 3);
     },
   });
 
-  return sim;
+  return {
+    restart: () => sim.reset({ seed: SEED, prey: settings.prey, predators: settings.predators }),
+  };
 }

@@ -8,6 +8,7 @@ const WASM_URL = new URL('./zig/zig-out/bin/sim.wasm', import.meta.url);
 // Keep in sync with sim.zig / zig-implementation.md.
 export const RENDER_STRIDE = 8;
 export const EVENT_STRIDE = 6;
+export const MAX_AGENTS = 1024;
 
 export { trainedMeta };
 
