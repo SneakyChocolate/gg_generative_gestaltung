@@ -10,6 +10,8 @@ import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { addZigSchool } from './zig-demo.js';
 import { addCaustics, causticUniforms } from './caustics.js';
 import { GodRaysPass } from './godrays.js';
+import { createDebugPanel } from './debug.js';
+import { createCameraPath } from './camera-path.js';
 
 const WATER_COLOR = 0x0e2a36;
 export const TANK = new THREE.Vector3(60, 30, 40);
@@ -78,6 +80,23 @@ addEventListener('keydown', e => {
 
 const controls = new PointerLockControls(camera, renderer.domElement);
 renderer.domElement.addEventListener('click', () => controls.lock());
+
+// Population counts come from sim.zig; only visual settings live here.
+const fish = { scale: 1 };
+const path = createCameraPath(camera);
+const debug = createDebugPanel(camera, fish, {
+  onShow: () => controls.unlock(),
+  path,
+});
+addEventListener('keydown', e => {
+  if (e.repeat) return;
+  if (e.code === 'KeyO') debug.toggle();
+  if (e.code === 'KeyK') path.add();
+  if (e.code === 'KeyL') path.playing ? path.stop() : path.play();
+  if (e.code === 'KeyX') path.clear();
+  if (e.code === 'KeyE') path.exportJson();
+});
+path.loadDefault();
 
 const SPEED = 15;
 const keys = new Set();
@@ -153,7 +172,9 @@ const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
   const dt = clock.getDelta();
   agents.forEach(a => a.update?.(dt));
-  moveCamera(dt);
+  if (path.playing) path.update(dt);
+  else moveCamera(dt);
+  debug.update();
   waterPass.uniforms.time.value = clock.elapsedTime;
   snow.material.uniforms.time.value = clock.elapsedTime;
   causticUniforms.causticTime.value = clock.elapsedTime;
@@ -170,4 +191,4 @@ addEventListener('resize', () => {
 });
 
 // Demo: agents whose simulation runs in the Zig wasm module.
-addZigSchool(scene, agents).catch(error => console.error(error));
+addZigSchool(scene, agents, fish).catch(error => console.error(error));
