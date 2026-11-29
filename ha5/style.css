@@ -60,3 +60,31 @@ canvas {
   gap: 4px;
   align-items: center;
 }
+#help {
+  position: fixed;
+  bottom: 12px;
+  left: 12px;
+  padding: 10px 14px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #d8f4ff;
+  font: 12px/1.6 ui-monospace, monospace;
+  border-radius: 6px;
+  user-select: none;
+}
+#help[hidden] {
+  display: none;
+}
+#help h3 {
+  margin: 8px 0 2px;
+  font-size: 12px;
+  color: #5fd8ff;
+}
+#help h3:first-child {
+  margin-top: 0;
+}
+#help kbd {
+  display: inline-block;
+  min-width: 7em;
+  font: inherit;
+  color: #fff;
+}

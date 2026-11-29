@@ -16,6 +16,7 @@ import { createDebugPanel } from './debug.js';
 import { createPerf } from './perf.js';
 import { createCameraPath } from './camera-path.js';
 import { createFollowCam } from './follow-cam.js';
+import { createHelp } from './help.js';
 
 const WATER_COLOR = 0x0e2a36;
 export const TANK = new THREE.Vector3(60, 30, 40);
@@ -95,6 +96,7 @@ renderer.domElement.addEventListener('click', () => controls.lock());
 // Population counts come from sim.zig; only visual settings live here.
 const fish = { scale: 1 };
 const followCam = createFollowCam(camera);
+createHelp();
 const path = createCameraPath(camera);
 const debug = createDebugPanel(camera, fish, {
   onShow: () => controls.unlock(),
