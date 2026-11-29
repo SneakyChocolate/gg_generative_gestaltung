@@ -1,0 +1,165 @@
+# Zig wasm fish-swarm simulation — implementation plan
+
+Status: **plan only** (no implementation yet). This file is the context snapshot for the next coding session.
+
+## Context
+
+`ha5/` currently contains a small three.js scene (`main.js`) and a minimal Zig→wasm smoke test:
+
+- `zig/src/sim.zig` — tiny wasm module with `alloc_agents`, `free_agents`, `step(offset, count, dt, target…)`.
+- `wasm.js` — JS loader/wrapper around the v1 exports.
+- `zig-demo.js` — instanced-cone demo pushed into `main.js`'s `agents` array.
+- `zig/zig-out/bin/sim.wasm` — prebuilt module, committed to git so teammates do not need Zig.
+
+The v1 API was only a bridge proof. The real simulation moves **all state into Zig**; JS only reads typed-array views for rendering.
+
+## Confirmed decisions
+
+| Topic | Decision |
+|---|---|
+| Population | 500 prey, 3 predators, tank half-extents `(30, 15, 20)` |
+| Predators | Scripted nearest-prey chase; immortal; bigger and faster than prey but less agile (lower max acceleration and steering slew rate) |
+| Prey brains | Shared MLP: **17 inputs → 12 hidden → 3 outputs** (`tanh`), outputs = commanded thrust |
+| Energy | Fixed regeneration per tick; cost is proportional to `||thrust||²`. Passive drag means keeping speed requires thrust, so fast cruising costs more. Braking also costs. Small fixed penalty on wall bounce |
+| Predation | Proximity radius + cooldown, instant eat, no physical fish-fish collisions |
+| Reproduction | On prey death: clone one alive prey's weights, mutate only weights; base stats never mutate |
+| Bootstrap | Random genomes, 5 s grace period with no deaths |
+| Determinism | Zig PRNG, `reset(seed, prey, predators)` |
+| Fast-forward | `stepMany(n, dt)` exposed |
+| Render contract | 8-float `Float32Array` row + separate `Uint32Array` ids |
+
+## Simulation model
+
+### State ownership
+
+Zig owns everything: positions, velocities, energy, age, generation, ids, genomes, RNG and stats. JS never writes agent state; it only reads views. Use SoA arrays for cache-friendly iteration and a uniform spatial hash grid (cell size ≈ perception radius) to avoid 500×500 neighbour scans.
+
+### Movement and energy
+
+Energy must be charged on **commanded thrust**, not net acceleration. Otherwise holding speed against drag would look like zero acceleration and be free:
+
+```text
+thrust = nn_output * max_accel
+energy -= k * dot(thrust, thrust) * dt
+energy += regen * dt
+vel    += (thrust - drag * vel) * dt
+pos    += vel * dt
+```
+
+Clamp `energy` to `[0, maxEnergy]`; die at 0. During the 5 s grace period, clamp energy so nobody dies. On wall clamp/reflection, subtract a small fixed energy penalty and damp the reflected velocity component.
+
+### Neural network
+
+17 inputs: own velocity (3), normalized energy (1), nearest predator relative position + velocity (6), average neighbour velocity (3), neighbour count (1), wall proximity (1), previous thrust (3).
+
+Outputs are 3 thrust components in `[-1, 1]`, scaled by the prey's max acceleration. Weight count: `17*12 + 12 + 12*3 + 3 = 255`; about 128k MACs per tick for 500 fish — cheap.
+
+### Predators
+
+Scripted, not evolved in v1. Each tick: find nearest prey, compute a desired velocity toward it, and steer with a clamped acceleration. Predators have higher max speed and size, lower max acceleration, and a steering slew-rate limit so they turn more slowly. They do not have energy and cannot die.
+
+### Predation and reproduction
+
+If a predator is within `eatRadius` of a prey and its cooldown has expired: mark the prey dead, emit an `eaten` event, reset the cooldown, grant no energy to the predator (immortal), and immediately spawn a replacement prey.
+
+The replacement chooses one **alive** prey as parent, copies its genome, mutates weights, and spawns near the parent with slight position/velocity jitter. `generation = parent.generation + 1`. Fitness can be accumulated survival time weighted by energy; selection is proportional to fitness among alive prey.
+
+### Mutation defaults (tunable)
+
+- Per weight: `p = 0.08` gaussian perturbation with `σ = 0.25`.
+- Per weight: `p = 0.01` reset to uniform `[-1, 1]`.
+- Clamp weights to `[-3, 3]`.
+- Keep the best genome ever as stats/emergency seed only, **not** as a breeding source.
+
+### Starting constants (to be tuned by headless runs)
+
+| Constant | Starting value |
+|---|---|
+| prey max speed / max accel | 12 / 18 |
+| predator max speed / max accel | 18 / 8 |
+| drag | 0.8 /s |
+| regen | 3.0 /s |
+| acceleration cost `k` | 0.05 |
+| wall penalty | 2.0 |
+| eat radius / cooldown | 2.5 / 1.0 s |
+| perception radius | 12 |
+| grace period | 5 s |
+
+## wasm ABI v2
+
+Replaces the v1 exports (`alloc_agents`, `free_agents`, `step(offset, …)`). Export names must also be listed in `build.zig` under `export_symbol_names`.
+
+```text
+version()                    -> u32       // 2
+reset(seed, prey, predators) -> void
+step(dt)                     -> void
+stepMany(n, dt)              -> void
+render_ptr()                 -> usize     // Float32Array, count * 8
+render_count()               -> u32
+render_stride()              -> u32       // 8
+ids_ptr()                    -> usize     // Uint32Array, count
+stats_ptr()                  -> usize     // Float32Array, stride 8
+stats_stride()               -> u32
+event_ptr()                  -> usize     // Float32Array, stride 6
+event_count()                -> u32
+```
+
+### Render row (8 floats)
+
+`x, y, z, dirX, dirY, dirZ, energy01, kind`
+
+`kind`: 0 = prey, 1 = predator. Ids are a separate `Uint32Array` at `ids_ptr()`.
+
+### Stats row (8 floats)
+
+`time, maxGeneration, deaths, births, bestEnergy, avgEnergy, preyAlive, predatorEats`
+
+### Event row (6 floats)
+
+`type, id, x, y, z, parentId` — type `1` birth, `2` death, `3` eaten. Cleared each tick; intended for renderer VFX.
+
+## JS bridge contract
+
+`wasm.js` gets a new class API:
+
+```js
+const sim = await ZigSimulation.create({ seed: 1234, prey: 500, predators: 3 });
+
+sim.step(dt);          // one fixed tick, or sim.stepMany(5, dt)
+sim.render;            // Float32Array view
+sim.ids;               // Uint32Array view
+sim.stats;             // Float32Array view
+sim.events;            // Float32Array view
+sim.reset(1235);       // optional
+```
+
+All views must be refreshed after any step because wasm memory growth detaches old typed arrays. `zig-demo.js` keeps working as a plain instanced-cone demo reading `render`/`ids`; teammates replace only that file with their own renderer.
+
+## Implementation phases
+
+1. Replace v1 ABI with v2 in `zig/src/sim.zig` and `build.zig`; update `wasm.js` and `zig-demo.js` accordingly.
+2. Core movement: drag, thrust, acceleration cost, energy, wall bounce penalty.
+3. Spatial grid, scripted predators, predation/cooldown and respawn.
+4. MLP inference, mutation, single-parent selection, grace period and seeded RNG.
+5. Stats/events exports plus a headless Node test harness.
+6. Tune constants from those runs.
+
+## Verification
+
+Headless Node script loads `zig/zig-out/bin/sim.wasm` directly and runs 10k–60k ticks with a fixed seed. Assert:
+
+- population stays at 500 prey + 3 predators;
+- no NaN/Inf in positions, velocities, energies or weights;
+- energy stays within `[0, maxEnergy]`;
+- births/deaths counters increase and events are well-formed;
+- same seed produces the same snapshot hash;
+- step time stays under ~8 ms for 500 fish + 3 predators.
+
+## Risks and tuning knobs
+
+- **Freeze strategy:** accel-only cost plus drag should indirectly punish speed. If fish still stop moving, add a minimum-cruise regen gate or make predators prefer moving prey.
+- **Predator domination:** tune `eatRadius` and cooldown first; immediate respawn should keep the population stable.
+- **Stagnation:** raise mutation rate if best energy stops improving; consider diversity injection only if needed.
+- **Numerical blowups:** clamp weights, thrust, velocity and energy every tick; clamp `dt` in `step`.
+- **Rendering flips:** expose a forward direction vector, not a rotation matrix; JS builds a quaternion with a fixed up vector.
+- **ABI churn:** keep `version()` and the stride getters stable so the rendering team can work independently.
