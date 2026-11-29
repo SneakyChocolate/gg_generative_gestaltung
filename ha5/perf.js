@@ -57,7 +57,7 @@ export function createPerf(renderer, { composer, toggles = {} }) {
 
   const root = document.createElement('div');
   root.id = 'perf';
-  root.hidden = new URLSearchParams(location.search).has('bench');
+  root.hidden = true;
   const text = document.createElement('pre');
   const graph = Object.assign(document.createElement('canvas'), { width: GRAPH_WIDTH, height: GRAPH_HEIGHT });
   const switches = document.createElement('div');
