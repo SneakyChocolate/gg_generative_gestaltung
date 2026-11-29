@@ -34,7 +34,7 @@ export async function addZigSchool(scene, agents, count = 64, tank = { x: 60, y:
 
   const dummy = new THREE.Object3D();
   const velocity = new THREE.Vector3();
-  const target = new Float32Array([0, 0, 0]);
+  const target = new Float32Array([5, 0, 0]);
 
   agents.push({
     update(dt) {

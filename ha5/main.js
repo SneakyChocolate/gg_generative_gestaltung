@@ -46,7 +46,7 @@ floor.position.y = -TANK.y / 2;
 scene.add(floor);
 
 const reference = new THREE.Mesh(
-  new THREE.BoxGeometry(5, 5, 5),
+  new THREE.BoxGeometry(1, 1, 1),
   new THREE.MeshStandardMaterial({ color: 0xff5533 })
 );
 reference.position.set(0, -TANK.y / 2 + 2.5, 0);
