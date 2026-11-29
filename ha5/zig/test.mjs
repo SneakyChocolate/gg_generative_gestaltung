@@ -34,16 +34,19 @@ function snapshot() {
 }
 
 function check(s) {
-  assert.equal(s.count, 503, '500 prey + 3 predators');
-  assert.equal(s.render.length, 503 * 8);
-  assert.equal(s.ids.length, 503);
-  assert.equal(s.stats[6], 500, 'prey population stays at 500');
+  const prey = api.prey_count();
+  const predators = api.predator_count();
+  const expected = prey + predators;
+  assert.equal(s.count, expected, 'render count matches Zig population constants');
+  assert.equal(s.render.length, expected * 8);
+  assert.equal(s.ids.length, expected);
+  assert.equal(s.stats[6], prey, 'prey population stays at the Zig constant');
 
   for (const v of s.render) assert.ok(Number.isFinite(v), 'finite render data');
   for (const v of s.stats) assert.ok(Number.isFinite(v), 'finite stats');
   for (const v of s.events) assert.ok(Number.isFinite(v), 'finite events');
 
-  assert.equal(new Set(s.ids).size, 503, 'agent ids are unique');
+  assert.equal(new Set(s.ids).size, expected, 'agent ids are unique');
   for (let i = 0; i < s.count; i++) {
     const b = i * 8;
     const dirLen = Math.hypot(s.render[b + 3], s.render[b + 4], s.render[b + 5]);
@@ -53,14 +56,14 @@ function check(s) {
 }
 
 function run(seed, ticks) {
-  api.reset(seed, 500, 3);
+  api.reset(seed);
   api.stepMany(ticks, 1 / 60);
   const s = snapshot();
   check(s);
   return s;
 }
 
-assert.equal(api.version(), 2);
+assert.equal(api.version(), 3);
 
 const a = run(1234, 600);
 const b = run(1234, 600);
@@ -71,7 +74,7 @@ assert.notEqual(a.hash, c.hash, 'different seed should diverge');
 
 // Elite import path: save elites from a run, load them into a new run, and
 // check that reset_with_elites stays deterministic and well-formed.
-api.reset(1234, 500, 3);
+api.reset(1234);
 api.stepMany(600, 1 / 60);
 const eliteLen = api.elite_count() * api.genome_len();
 assert.equal(eliteLen, 8 * 267);
@@ -79,15 +82,15 @@ const elites = new Float32Array(api.memory.buffer, api.elite_ptr(), eliteLen);
 for (const v of elites) assert.ok(Number.isFinite(v), 'finite elite weights');
 const input = new Float32Array(api.memory.buffer, api.genome_input_ptr(), eliteLen);
 input.set(elites);
-api.reset_with_elites(4321, 500, 3, 0.2);
+api.reset_with_elites(4321, 0.2);
 const seededA = snapshot();
 check(seededA);
 input.set(elites);
-api.reset_with_elites(4321, 500, 3, 0.2);
+api.reset_with_elites(4321, 0.2);
 const seededB = snapshot();
 assert.equal(seededA.hash, seededB.hash, 'elite-seeded reset must be deterministic');
 
-api.reset(1234, 500, 3);
+api.reset(1234);
 const start = Date.now();
 api.stepMany(6000, 1 / 60);
 const elapsed = Date.now() - start;
@@ -95,6 +98,7 @@ const longRun = snapshot();
 check(longRun);
 
 console.log('wasm exports:', Object.keys(api).sort().join(', '));
+console.log('population from Zig:', api.prey_count(), 'prey +', api.predator_count(), 'predators');
 console.log('6000 ticks in', elapsed, 'ms');
 console.log('stats after 100 s:', Array.from(longRun.stats).map(v => +v.toFixed(2)));
 console.log('OK');

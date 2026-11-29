@@ -9,8 +9,6 @@
 const std = @import("std");
 const sim = @import("sim.zig");
 
-const PREY: u32 = 500;
-const PREDATORS: u32 = 3;
 const DT: f32 = 1.0 / 60.0;
 
 pub fn main(init: std.process.Init) !void {
@@ -53,10 +51,10 @@ pub fn main(init: std.process.Init) !void {
 
     try stdout.print(
         "training {d} ticks ({d:.1} sim minutes), seed={d}, prey={d}, predators={d}\n",
-        .{ ticks, @as(f64, @floatFromInt(ticks)) * @as(f64, DT) / 60.0, seed, PREY, PREDATORS },
+        .{ ticks, @as(f64, @floatFromInt(ticks)) * @as(f64, DT) / 60.0, seed, sim.PREY_COUNT, sim.PREDATOR_COUNT },
     );
 
-    sim.resetSim(seed, PREY, PREDATORS);
+    sim.resetSim(seed);
     const started = std.Io.Timestamp.now(io, .awake);
 
     var done: u32 = 0;
@@ -104,17 +102,28 @@ fn writeGenomes(io: std.Io, path: []const u8, seed: u32, ticks: u32, elapsed_ms:
         \\// Same simulation source as zig-out/bin/sim.wasm.
         \\
         \\export const meta = Object.freeze({{
-        \\  version: 2,
+        \\  version: {d},
         \\  seed: {d},
         \\  ticks: {d},
         \\  elapsedMs: {d},
+        \\  preyCount: {d},
+        \\  predatorCount: {d},
         \\  eliteCount: {d},
         \\  genomeLen: {d},
         \\}});
         \\
         \\export const elites = new Float32Array([
         \\
-    , .{ seed, ticks, elapsed_ms, sim.ELITE_COUNT, sim.WEIGHT_COUNT });
+    , .{
+        sim.VERSION,
+        seed,
+        ticks,
+        elapsed_ms,
+        sim.PREY_COUNT,
+        sim.PREDATOR_COUNT,
+        sim.ELITE_COUNT,
+        sim.WEIGHT_COUNT,
+    });
 
     const weights = sim.eliteWeights();
     const fitness = sim.eliteFitness();

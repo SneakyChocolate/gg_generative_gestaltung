@@ -22,7 +22,8 @@ committed so teammates only need Zig if they change simulation code.
 
 ## Defaults
 
-- 500 prey + 3 predators, tank half-extents `(30, 15, 20)`.
+- 500 prey + 10 predators, tank half-extents `(30, 15, 20)`. Defined once in
+  `src/sim.zig` (`PREY_COUNT`, `PREDATOR_COUNT`); JS and the trainer read them.
 - Prey: max speed 12, max accel 18. Predators: max speed 40, max accel 20,
   predictive scripted chase, immortal, eat radius 3.2 (up to ~5.8 behind the
   predator) with 0.01 s cooldown.
@@ -35,7 +36,7 @@ committed so teammates only need Zig if they change simulation code.
   clamp `[-3,3]`). Base stats never mutate.
 - Time: `step()` accumulates into fixed 1/60 s ticks; `stepMany(n, dt)` runs
   exactly `n` ticks for fast-forward training.
-- RNG: splitmix64 seeded in `reset(seed, prey, predators)`.
+- RNG: splitmix64 seeded in `reset(seed)`.
 
 ## Headless training
 
@@ -51,7 +52,7 @@ and take roughly 70 seconds. Progress is printed every chunk. The top eight
 genomes by fitness are written to `trained-genome.js` (~27 KB):
 
 ```js
-export const meta = { version: 2, seed: 1234, ticks: 432000, ..., eliteCount: 8, genomeLen: 267 };
+export const meta = { version: 3, seed: 1234, ticks: 432000, preyCount: 500, predatorCount: 10, ... };
 export const elites = new Float32Array([ /* 8 * 267 floats */ ]);
 ```
 
@@ -62,9 +63,10 @@ by default and seeds 20% of prey from mutated elites while leaving 80% random.
 
 | Export | Meaning |
 |--------|---------|
-| `version()` | ABI version (`2`) |
-| `reset(seed, prey, predators)` | start a new run with random genomes |
-| `reset_with_elites(seed, prey, predators, fraction)` | start a run seeded from imported elites |
+| `version()` | ABI version (`3`) |
+| `prey_count()` / `predator_count()` | population sizes from Zig |
+| `reset(seed)` | start a new run with random genomes |
+| `reset_with_elites(seed, fraction)` | start a run seeded from imported elites |
 | `step(dt)` | accumulate `dt`, run up to 4 fixed ticks |
 | `stepMany(n, dt)` | run exactly `n` ticks |
 | `render_ptr()` / `render_count()` / `render_stride()` | `Float32Array`, 8 floats per agent |
@@ -97,7 +99,9 @@ Cleared each tick; useful for renderer VFX.
 import { ZigSimulation, loadZig, trainedMeta } from '../wasm.js';
 
 const api = await loadZig(); // raw functions, e.g. api.version()
-const sim = await ZigSimulation.create({ seed: 1234, prey: 500, predators: 3 });
+const sim = await ZigSimulation.create({ seed: 1234 });
+sim.prey;              // 500, read from wasm
+sim.predators;         // 10, read from wasm
 
 sim.step(dt);          // or sim.stepMany(5, dt)
 sim.render;            // Float32Array view

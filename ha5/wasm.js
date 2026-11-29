@@ -1,4 +1,4 @@
-// JS side of the Zig/wasm bridge (ABI v2).
+// JS side of the Zig/wasm bridge (ABI v3).
 // All simulation state lives in wasm; these are read-only views for rendering.
 
 import { elites as trainedElites, meta as trainedMeta } from './zig/trained-genome.js';
@@ -40,6 +40,8 @@ export class ZigSimulation {
   constructor(api) {
     this.api = api;
     this.count = 0;
+    this.prey = 0;
+    this.predators = 0;
     this.trained = false;
     this.trainedFraction = 0;
     this.views = {};
@@ -50,16 +52,8 @@ export class ZigSimulation {
    * evolved elites in zig/trained-genome.js and keeps the rest random.
    * Pass `trained: false` for a fresh run from random genomes.
    */
-  reset({
-    seed = 1,
-    prey = 500,
-    predators = 3,
-    trained = true,
-    trainedFraction = 0.2,
-  } = {}) {
+  reset({ seed = 1, trained = true, trainedFraction = 0.2 } = {}) {
     this.seed = seed;
-    this.prey = prey;
-    this.predators = predators;
     this.trained = trained;
     this.trainedFraction = trainedFraction;
 
@@ -74,11 +68,14 @@ export class ZigSimulation {
         needed,
       );
       input.set(trainedElites);
-      this.api.reset_with_elites(seed >>> 0, prey >>> 0, predators >>> 0, trainedFraction);
+      this.api.reset_with_elites(seed >>> 0, trainedFraction);
     } else {
-      this.api.reset(seed >>> 0, prey >>> 0, predators >>> 0);
+      this.api.reset(seed >>> 0);
     }
 
+    // Population sizes come from Zig, never from JS defaults.
+    this.prey = this.api.prey_count();
+    this.predators = this.api.predator_count();
     this.count = this.api.render_count();
     this.views = {};
     return this;

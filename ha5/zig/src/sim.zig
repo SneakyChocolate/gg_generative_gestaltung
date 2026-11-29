@@ -6,9 +6,17 @@
 const std = @import("std");
 const builtin = @import("builtin");
 
-pub const VERSION: u32 = 2;
+pub const VERSION: u32 = 3;
+
+// Single source of truth for population sizes. JS reads these through the
+// exports below; the native trainer uses the same constants.
+pub const PREY_COUNT: usize = 500;
+pub const PREDATOR_COUNT: usize = 10;
 
 const MAX_AGENTS: usize = 1024;
+comptime {
+    if (PREY_COUNT + PREDATOR_COUNT > MAX_AGENTS) @compileError("population exceeds MAX_AGENTS");
+}
 const FIXED_DT: f32 = 1.0 / 60.0;
 
 // Rendering / ABI layouts.
@@ -123,8 +131,8 @@ var elite_generation: [ELITE_COUNT]u32 = undefined;
 var elite_fitness: [ELITE_COUNT]f32 = undefined;
 var genome_input: [ELITE_COUNT * WEIGHT_COUNT]f32 = undefined;
 
-var prey_count: usize = 500;
-var predator_count: usize = 3;
+var num_prey: usize = PREY_COUNT;
+var num_predators: usize = PREDATOR_COUNT;
 var sim_time: f32 = 0;
 var accumulator: f32 = 0;
 var next_id: u32 = 1;
@@ -237,7 +245,7 @@ fn cellIndex(p: Vec3) usize {
 
 fn rebuildGrid() void {
     for (&grid_heads) |*head| head.* = -1;
-    for (0..prey_count) |i| {
+    for (0..num_prey) |i| {
         const c = cellIndex(agents[i].pos);
         grid_next[i] = grid_heads[c];
         grid_heads[c] = @intCast(i);
@@ -256,7 +264,7 @@ fn buildInput(idx: usize, input: *[INPUTS]f32) void {
     var best_dist2: f32 = 1e30;
     var pred_rel_pos = Vec3{};
     var pred_rel_vel = Vec3{};
-    for (prey_count..prey_count + predator_count) |j| {
+    for (num_prey..num_prey + num_predators) |j| {
         const rel = agents[j].pos.sub(self.pos);
         const d2 = rel.lengthSq();
         if (d2 < best_dist2) {
@@ -364,20 +372,20 @@ fn bounce(a: *Agent, energy_penalty: bool) void {
 
 fn selectParent(exclude: usize) usize {
     var total: f32 = 0;
-    for (0..prey_count) |i| {
+    for (0..num_prey) |i| {
         if (i == exclude or !agents[i].alive) continue;
         total += agents[i].fitness + 0.01;
     }
 
     if (total <= 0) {
-        for (0..prey_count) |i| {
+        for (0..num_prey) |i| {
             if (i != exclude and agents[i].alive) return i;
         }
         return 0;
     }
 
     var pick = randomFloat() * total;
-    for (0..prey_count) |i| {
+    for (0..num_prey) |i| {
         if (i == exclude or !agents[i].alive) continue;
         pick -= agents[i].fitness + 0.01;
         if (pick <= 0) return i;
@@ -436,7 +444,7 @@ fn respawn(idx: usize, cause: u8, parent_opt: ?usize) void {
 }
 
 fn trackBest() void {
-    for (0..prey_count) |i| {
+    for (0..num_prey) |i| {
         const f = agents[i].fitness;
         if (f <= elite_fitness[ELITE_COUNT - 1]) continue;
 
@@ -456,7 +464,7 @@ fn trackBest() void {
 /// Overwrite part of the prey population with mutated elites, for loading
 /// pretrained weights while keeping diversity.
 fn seedFromElites(fraction: f32) void {
-    const count: usize = @intFromFloat(@as(f32, @floatFromInt(prey_count)) * clamp01(fraction));
+    const count: usize = @intFromFloat(@as(f32, @floatFromInt(num_prey)) * clamp01(fraction));
     for (0..count) |i| {
         const pick: usize = @intFromFloat(randomFloat() * @as(f32, @floatFromInt(ELITE_COUNT)));
         const e = @min(pick, ELITE_COUNT - 1);
@@ -470,7 +478,7 @@ fn seedFromElites(fraction: f32) void {
 }
 
 fn refreshOutputs() void {
-    const total = prey_count + predator_count;
+    const total = num_prey + num_predators;
     var energy_sum: f32 = 0;
     var max_generation: u32 = 0;
 
@@ -493,11 +501,11 @@ fn refreshOutputs() void {
             render_buffer[b + 5] = 1;
         }
 
-        render_buffer[b + 6] = if (i < prey_count) clamp01(a.energy / MAX_ENERGY) else 1;
-        render_buffer[b + 7] = if (i < prey_count) 0 else 1;
+        render_buffer[b + 6] = if (i < num_prey) clamp01(a.energy / MAX_ENERGY) else 1;
+        render_buffer[b + 7] = if (i < num_prey) 0 else 1;
         ids_buffer[i] = a.id;
 
-        if (i < prey_count) {
+        if (i < num_prey) {
             energy_sum += a.energy;
             max_generation = @max(max_generation, a.generation);
         }
@@ -508,8 +516,8 @@ fn refreshOutputs() void {
     stats_buffer[2] = @floatFromInt(deaths_total);
     stats_buffer[3] = @floatFromInt(births_total);
     stats_buffer[4] = best_fitness;
-    stats_buffer[5] = if (prey_count > 0) energy_sum / @as(f32, @floatFromInt(prey_count)) else 0;
-    stats_buffer[6] = @floatFromInt(prey_count);
+    stats_buffer[5] = if (num_prey > 0) energy_sum / @as(f32, @floatFromInt(num_prey)) else 0;
+    stats_buffer[6] = @floatFromInt(num_prey);
     stats_buffer[7] = @floatFromInt(eats_total);
 }
 
@@ -529,7 +537,7 @@ fn tick(h: f32) void {
     rebuildGrid();
 
     // Prey: NN decides thrust, energy pays for it, then integrate.
-    for (0..prey_count) |i| {
+    for (0..num_prey) |i| {
         var a = &agents[i];
         var input: [INPUTS]f32 = undefined;
         buildInput(i, &input);
@@ -561,13 +569,13 @@ fn tick(h: f32) void {
 
     // Predators: predictive nearest-prey chase. Faster and stronger than prey,
     // but still less agile (lower accel and a slew-rate limit).
-    for (prey_count..prey_count + predator_count) |i| {
+    for (num_prey..num_prey + num_predators) |i| {
         var a = &agents[i];
 
         var target = Vec3{};
         var target_vel = Vec3{};
         var best_dist2: f32 = 1e30;
-        for (0..prey_count) |j| {
+        for (0..num_prey) |j| {
             const rel = agents[j].pos.sub(a.pos);
             const d2 = rel.lengthSq();
             if (d2 < best_dist2) {
@@ -605,7 +613,7 @@ fn tick(h: f32) void {
     // Predation: proximity + cooldown, no physical collision. The catch
     // radius is wider behind the predator, so trailing in its wake is risky.
     if (!in_grace) {
-        for (prey_count..prey_count + predator_count) |pi| {
+        for (num_prey..num_prey + num_predators) |pi| {
             const pred = agents[pi];
             if (pred.cooldown > 0) continue;
 
@@ -620,7 +628,7 @@ fn tick(h: f32) void {
                 fz = pred.vel.z * inv;
             }
 
-            for (0..prey_count) |i| {
+            for (0..num_prey) |i| {
                 const rel = agents[i].pos.sub(pred.pos);
                 const d2 = rel.lengthSq();
                 var radius = EAT_RADIUS;
@@ -691,10 +699,18 @@ export fn version() u32 {
     return VERSION;
 }
 
-export fn reset(seed: u32, prey: u32, predators: u32) void {
+export fn prey_count() u32 {
+    return @intCast(PREY_COUNT);
+}
+
+export fn predator_count() u32 {
+    return @intCast(PREDATOR_COUNT);
+}
+
+export fn reset(seed: u32) void {
     rng_state = @as(u64, seed) | 1;
-    prey_count = @min(@as(usize, prey), MAX_AGENTS);
-    predator_count = @min(@as(usize, predators), MAX_AGENTS - prey_count);
+    num_prey = PREY_COUNT;
+    num_predators = PREDATOR_COUNT;
 
     sim_time = 0;
     accumulator = 0;
@@ -716,16 +732,16 @@ export fn reset(seed: u32, prey: u32, predators: u32) void {
         for (&elite_weights[e]) |*w| w.* = 0;
     }
 
-    for (0..prey_count) |i| initPrey(i);
-    for (0..predator_count) |i| initPredator(prey_count + i);
+    for (0..num_prey) |i| initPrey(i);
+    for (0..num_predators) |i| initPredator(num_prey + i);
 
     trackBest();
     refreshOutputs();
 }
 
 // Public API for the native trainer (same simulation, no wasm involved).
-pub fn resetSim(seed: u32, prey: u32, predators: u32) void {
-    reset(seed, prey, predators);
+pub fn resetSim(seed: u32) void {
+    reset(seed);
 }
 
 pub fn stepSim(n: u32, dt: f32) void {
@@ -775,9 +791,9 @@ export fn import_elites() void {
     loadInputElites();
 }
 
-export fn reset_with_elites(seed: u32, prey: u32, predators: u32, fraction: f32) void {
+export fn reset_with_elites(seed: u32, fraction: f32) void {
     // `reset` clears the elite pool, so reload the imported genomes afterwards.
-    reset(seed, prey, predators);
+    reset(seed);
     loadInputElites();
     seedFromElites(fraction);
     refreshOutputs();
@@ -805,7 +821,7 @@ export fn render_ptr() usize {
 }
 
 export fn render_count() u32 {
-    return @intCast(prey_count + predator_count);
+    return @intCast(num_prey + num_predators);
 }
 
 export fn render_stride() u32 {

@@ -23,6 +23,8 @@ pub fn build(b: *std.Build) void {
     // Wasm exports must be listed explicitly for wasm-ld.
     sim.root_module.export_symbol_names = &.{
         "version",
+        "prey_count",
+        "predator_count",
         "reset",
         "step",
         "stepMany",

@@ -17,14 +17,14 @@ The v1 API was only a bridge proof. The real simulation moves **all state into Z
 
 | Topic | Decision |
 |---|---|
-| Population | 500 prey, 3 predators, tank half-extents `(30, 15, 20)` |
+| Population | 500 prey, 10 predators, tank half-extents `(30, 15, 20)`. Single source of truth: `PREY_COUNT` / `PREDATOR_COUNT` in `sim.zig`; JS and trainer read them |
 | Predators | Scripted predictive nearest-prey chase; immortal; bigger and faster than prey but less agile (steering slew rate and wider turning). Wider catch radius behind to punish trailing |
 | Prey brains | Shared MLP: **18 inputs → 12 hidden → 3 outputs** (`tanh`), outputs = commanded thrust |
 | Energy | Fixed regeneration per tick; cost is proportional to `||thrust||²`. Passive drag means keeping speed requires thrust, so fast cruising costs more. Braking also costs. Small fixed penalty on wall bounce |
 | Predation | Proximity radius + cooldown, instant eat, no physical fish-fish collisions |
 | Reproduction | On prey death: clone one alive prey's weights, mutate only weights; base stats never mutate |
 | Bootstrap | Random genomes, 5 s grace period with no deaths |
-| Determinism | Zig PRNG, `reset(seed, prey, predators)` |
+| Determinism | Zig PRNG, `reset(seed)`; counts come from Zig constants |
 | Fast-forward | `stepMany(n, dt)` exposed; native Zig trainer runs 2 simulated hours (~432k ticks) in ~1–2 min |
 | Persistence | Top 8 genomes saved as `zig/trained-genome.js`; browser seeds 20% prey from them, 80% stay random |
 | Render contract | 8-float `Float32Array` row + separate `Uint32Array` ids |
@@ -87,13 +87,15 @@ The replacement chooses one **alive** prey as parent, copies its genome, mutates
 | perception radius | 12 |
 | grace period | 5 s |
 
-## wasm ABI v2
+## wasm ABI v3
 
 Replaces the v1 exports (`alloc_agents`, `free_agents`, `step(offset, …)`). Export names must also be listed in `build.zig` under `export_symbol_names`.
 
 ```text
-version()                    -> u32       // 2
-reset(seed, prey, predators) -> void
+version()                    -> u32       // 3
+prey_count()                 -> u32       // 500
+predator_count()             -> u32       // 10
+reset(seed)                  -> void
 step(dt)                     -> void
 stepMany(n, dt)              -> void
 render_ptr()                 -> usize     // Float32Array, count * 8
@@ -111,7 +113,7 @@ elite_count()                -> u32       // 8
 genome_len()                 -> u32       // 267
 genome_input_ptr()           -> usize     // writable Float32Array for importing elites
 import_elites()              -> void
-reset_with_elites(seed, prey, predators, fraction) -> void
+reset_with_elites(seed, fraction) -> void
 ```
 
 ### Render row (8 floats)
@@ -133,7 +135,9 @@ reset_with_elites(seed, prey, predators, fraction) -> void
 `wasm.js` gets a new class API:
 
 ```js
-const sim = await ZigSimulation.create({ seed: 1234, prey: 500, predators: 3 });
+const sim = await ZigSimulation.create({ seed: 1234 });
+sim.prey;              // 500, from wasm
+sim.predators;         // 10, from wasm
 
 sim.step(dt);          // one fixed tick, or sim.stepMany(5, dt)
 sim.render;            // Float32Array view
@@ -145,7 +149,7 @@ sim.reset(1235);       // optional, trained by default
 ```
 
 By default `create()`/`reset()` load `zig/trained-genome.js` into the input
-buffer and call `reset_with_elites(seed, prey, predators, 0.2)`: 20% of prey
+buffer and call `reset_with_elites(seed, 0.2)`: 20% of prey
 start as mutated clones of trained elites, 80% remain random. Pass
 `trained: false` for a fresh random run, or change `trainedFraction`.
 
@@ -163,7 +167,8 @@ zig build train               # 432000 ticks, write trained-genome.js
 ```
 
 Progress is printed every simulated minute. The top 8 genomes by fitness are
-written as a JS module (~27 KB) with `meta` and `elites` exports. Native and
+written as a JS module (~27 KB) with `meta` (including `preyCount` and
+`predatorCount` from the same Zig constants) and `elites` exports. Native and
 wasm builds share source but floating-point results may differ in the last
 bits; regenerate the asset whenever simulation constants change.
 
@@ -181,12 +186,12 @@ bits; regenerate the asset whenever simulation constants change.
 
 Headless Node script loads `zig/zig-out/bin/sim.wasm` directly and runs 10k–60k ticks with a fixed seed. Assert:
 
-- population stays at 500 prey + 3 predators;
+- population matches Zig's `prey_count()` + `predator_count()`;
 - no NaN/Inf in positions, velocities, energies or weights;
 - energy stays within `[0, maxEnergy]`;
 - births/deaths counters increase and events are well-formed;
 - same seed produces the same snapshot hash;
-- step time stays under ~8 ms for 500 fish + 3 predators;
+- step time stays under ~8 ms for the Zig-defined population;
 - `reset_with_elites()` is deterministic and keeps ids unique/population stable;
 - `zig build train` produces a JS module with 8 × 267 finite floats.
 

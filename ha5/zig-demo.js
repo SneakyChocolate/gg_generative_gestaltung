@@ -47,9 +47,11 @@ function createMatcapTexture(size = 256) {
  * exported render buffer. Your teammates can replace this file with the real
  * fish models without changing the Zig/wasm API.
  */
-export async function addZigSchool(scene, agents, prey = 500, predators = 3) {
-  const sim = await ZigSimulation.create({ seed: 1234, prey, predators });
+export async function addZigSchool(scene, agents) {
+  const sim = await ZigSimulation.create({ seed: 1234 });
   const count = sim.count;
+  const prey = sim.prey;
+  const predators = sim.predators;
 
   const geometry = new THREE.ConeGeometry(0.35, 1.8, 6);
   geometry.rotateX(Math.PI / 2); // cone points along +Z, like the velocity
@@ -87,7 +89,7 @@ export async function addZigSchool(scene, agents, prey = 500, predators = 3) {
     return mesh;
   };
   const preyMesh = instanced(material, prey);
-  const predatorMesh = instanced(predatorMaterial, count - prey);
+  const predatorMesh = instanced(predatorMaterial, predators);
 
   addEventListener('keydown', e => {
     if (e.code !== 'KeyM') return;
