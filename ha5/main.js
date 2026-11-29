@@ -8,7 +8,8 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { VignetteShader } from 'three/addons/shaders/VignetteShader.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { addZigSchool } from './zig-demo.js';
-import { addCaustics, causticUniforms } from './caustics.js';
+import { causticUniforms } from './caustics.js';
+import { createSeabed } from './seabed.js';
 import { GodRaysPass } from './godrays.js';
 import { createDebugPanel } from './debug.js';
 import { createCameraPath } from './camera-path.js';
@@ -116,14 +117,8 @@ const sun = new THREE.DirectionalLight(0xcfeeff, 2.0);
 sun.position.set(0, 40, 0);
 scene.add(sun);
 
-const floor = new THREE.Mesh(
-  new THREE.PlaneGeometry(300, 300),
-  new THREE.MeshStandardMaterial({ color: 0x2a2820, roughness: 1 })
-);
-floor.rotation.x = -Math.PI / 2;
-floor.position.y = -TANK.y / 2;
-addCaustics(floor.material, 0.08);
-scene.add(floor);
+const seabed = createSeabed(scene, -TANK.y / 2, WATER_COLOR);
+causticUniforms.causticSurfaceY.value = SURFACE_Y;
 
 // Quelle: three.js Points + ShaderMaterial, https://threejs.org/docs/#api/en/objects/Points, https://threejs.org/docs/#api/en/materials/ShaderMaterial
 const SNOW_COUNT = 4000;
@@ -165,7 +160,7 @@ const snow = new THREE.Points(snowGeometry, new THREE.ShaderMaterial({
 }));
 snow.frustumCulled = false;
 scene.add(snow);
-composer.insertPass(new GodRaysPass(scene, camera, SURFACE_Y, [snow]), 1);
+composer.insertPass(new GodRaysPass(scene, camera, SURFACE_Y, [snow, seabed.bubbles]), 1);
 
 export const agents = [];
 
@@ -179,6 +174,7 @@ renderer.setAnimationLoop(() => {
   waterPass.uniforms.time.value = clock.elapsedTime;
   snow.material.uniforms.time.value = clock.elapsedTime;
   causticUniforms.causticTime.value = clock.elapsedTime;
+  seabed.update(clock.elapsedTime);
   if (postprocessing) composer.render(dt);
   else renderer.render(scene, camera);
 });

@@ -57,12 +57,11 @@ export async function addZigSchool(scene, agents, settings = {}) {
   geometry.rotateX(Math.PI / 2); // cone points along +Z, like the velocity
   const material = new THREE.MeshPhysicalMaterial({
     color: 0xffffff,
-    roughness: 0.2,
-    metalness: 0.6,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.1,
-    iridescence: 1.0,
-    iridescenceIOR: 1.3,
+    roughness: 0.5,
+    metalness: 0,
+    clearcoat: 0.3,
+    clearcoatRoughness: 0.4,
+    envMapIntensity: 0.3,
   });
   const predatorMaterial = material.clone();
   material.color.copy(PREY_COLOR);
