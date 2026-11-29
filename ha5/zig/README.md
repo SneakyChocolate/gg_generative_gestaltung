@@ -22,16 +22,21 @@ committed so teammates only need Zig if they change simulation code.
 
 ## Defaults
 
-- 2000 prey + 10 predators, tank half-extents `(30, 15, 20)`. Defined once in
-  `src/sim.zig` (`PREY_COUNT`, `PREDATOR_COUNT`); JS and the trainer read them.
-  The fixed-size wasm arrays use exactly `PREY_COUNT + PREDATOR_COUNT` slots.
+- 2000 prey + 10 predators. Defined once in `src/sim.zig` (`PREY_COUNT`,
+  `PREDATOR_COUNT`); JS and the trainer read them. The fixed-size wasm arrays
+  use exactly `PREY_COUNT + PREDATOR_COUNT` slots.
+- There is no bounding box. Instead a soft radial fence drains prey energy
+  outside radius 15 (half of the old box's largest half-extent, 30), linearly
+  at 10 energy/s per metre — 150 energy/s at radius 30, versus 3/s regen.
+  Staying past radius 30 is therefore lethal for prey; predators ignore it.
 - Prey: max speed 12, max accel 18. Predators: max speed 40, max accel 20,
   predictive scripted chase, immortal, eat radius 1.2 (up to ~2.16 behind the
   predator) with 0.01 s cooldown.
-- Energy: `energy += regen*dt - 0.05 * ||thrust||² * dt`, with `regen = 3`.
-  Drag is `0.8/s`, so holding speed requires thrust. Braking costs energy too.
-  Wall bounces cost 30 energy per axis crossed.
-- Brains: 18 inputs → 12 hidden → 3 thrust outputs (`tanh`, 267 weights).
+- Energy: `energy += regen*dt - 0.05 * ||thrust||²*dt - radialDrain*dt`, with
+  `regen = 3`. Drag is `0.8/s`, so holding speed requires thrust. Braking costs
+  energy too.
+- Brains: 18 inputs → 12 hidden → 3 thrust outputs (`tanh`, 267 weights). Input
+  14 is normalised distance from the tank centre (0 centre, 1 at radius 30).
 - Evolution: random genomes, 5 s grace period, then on death a child clones
   one alive prey's weights with gaussian mutation (`p=0.08`, `σ=0.25`,
   clamp `[-3,3]`). Base stats never mutate.

@@ -47,12 +47,17 @@ function check(s) {
   for (const v of s.events) assert.ok(Number.isFinite(v), 'finite events');
 
   assert.equal(new Set(s.ids).size, expected, 'agent ids are unique');
+  let outside = 0;
   for (let i = 0; i < s.count; i++) {
     const b = i * api.render_stride();
     const dirLen = Math.hypot(s.render[b + 3], s.render[b + 4], s.render[b + 5]);
     assert.ok(Math.abs(dirLen - 1) < 1e-3, 'direction is normalized');
     assert.ok(s.render[b + 7] === 0 || s.render[b + 7] === 1, 'kind is 0 or 1');
+    if (i < prey && Math.hypot(s.render[b], s.render[b + 1], s.render[b + 2]) > 30) outside++;
   }
+  // Passive radial drain starts at 15 and is lethal past 30; prey may briefly
+  // overshoot but must not accumulate outside the lethal radius.
+  assert.ok(outside < prey * 0.1, 'radial drain keeps prey near the centre');
 }
 
 function run(seed, ticks) {

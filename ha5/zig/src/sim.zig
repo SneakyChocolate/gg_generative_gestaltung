@@ -42,7 +42,13 @@ const W2_OFF: usize = B1_OFF + B1_SIZE;
 const B2_OFF: usize = W2_OFF + W2_SIZE;
 
 // Tunable simulation constants (see zig-implementation.md).
-const half_extent = [3]f32{ 30, 15, 20 };
+// No bounding box: a soft radial fence replaces it. The old box's largest
+// half-extent was 30, so passive drain starts at half of that (15) and grows
+// linearly. Past 30 even a motionless prey loses energy far faster than REGEN.
+const TANK_RADIUS: f32 = 30;
+const DRAIN_START: f32 = TANK_RADIUS * 0.5;
+const DRAIN_PER_METER: f32 = 10; // 150 energy/s at r=30, regen is 3/s
+
 const PREY_MAX_SPEED: f32 = 12;
 const PREY_MAX_ACCEL: f32 = 18;
 const PRED_MAX_SPEED: f32 = 40;
@@ -50,7 +56,6 @@ const PRED_MAX_ACCEL: f32 = 20;
 const DRAG: f32 = 0.8;
 const REGEN: f32 = 3;
 const ACCEL_COST: f32 = 0.05;
-const WALL_PENALTY: f32 = 70;
 const MAX_ENERGY: f32 = 100;
 const INITIAL_ENERGY: f32 = 100;
 const EAT_RADIUS: f32 = 1.2;
@@ -65,8 +70,8 @@ const SIGMA: f32 = 0.25;
 // Spatial hash grid (cell size = perception radius).
 const CELL_SIZE: f32 = PERCEPTION;
 const GRID_X: usize = 6;
-const GRID_Y: usize = 3;
-const GRID_Z: usize = 4;
+const GRID_Y: usize = 6;
+const GRID_Z: usize = 6;
 const CELL_COUNT: usize = GRID_X * GRID_Y * GRID_Z;
 
 const Vec3 = struct {
@@ -87,22 +92,6 @@ const Vec3 = struct {
         return self.x * self.x + self.y * self.y + self.z * self.z;
     }
 };
-
-fn coord(v: Vec3, axis: usize) f32 {
-    return switch (axis) {
-        0 => v.x,
-        1 => v.y,
-        else => v.z,
-    };
-}
-
-fn setCoord(v: *Vec3, axis: usize, value: f32) void {
-    switch (axis) {
-        0 => v.x = value,
-        1 => v.y = value,
-        else => v.z = value,
-    }
-}
 
 const Agent = struct {
     pos: Vec3 = .{},
@@ -179,6 +168,14 @@ fn randomVec(scale: f32) Vec3 {
     return .{ .x = randomSym() * scale, .y = randomSym() * scale, .z = randomSym() * scale };
 }
 
+/// Random point inside a sphere, used for the box-free tank.
+fn randomBallPoint(radius: f32) Vec3 {
+    const dir = randomVec(1);
+    const len2 = dir.lengthSq();
+    if (len2 < 1e-6) return Vec3{};
+    return dir.scale(radius * @sqrt(randomFloat()) / @sqrt(len2));
+}
+
 fn tanhFast(x: f32) f32 {
     if (x >= 4) return 1;
     if (x <= -4) return -1;
@@ -236,9 +233,9 @@ fn cellAxis(value: f32, half: f32, cells: usize) usize {
 }
 
 fn cellIndex(p: Vec3) usize {
-    const x = cellAxis(p.x, half_extent[0], GRID_X);
-    const y = cellAxis(p.y, half_extent[1], GRID_Y);
-    const z = cellAxis(p.z, half_extent[2], GRID_Z);
+    const x = cellAxis(p.x, TANK_RADIUS, GRID_X);
+    const y = cellAxis(p.y, TANK_RADIUS, GRID_Y);
+    const z = cellAxis(p.z, TANK_RADIUS, GRID_Z);
     return (z * GRID_Y + y) * GRID_X + x;
 }
 
@@ -282,9 +279,9 @@ fn buildInput(idx: usize, input: *[INPUTS]f32) void {
     // Average velocity of up to MAX_NEIGHBORS nearby prey.
     var sum_vel = Vec3{};
     var count: usize = 0;
-    const cx = cellAxis(self.pos.x, half_extent[0], GRID_X);
-    const cy = cellAxis(self.pos.y, half_extent[1], GRID_Y);
-    const cz = cellAxis(self.pos.z, half_extent[2], GRID_Z);
+    const cx = cellAxis(self.pos.x, TANK_RADIUS, GRID_X);
+    const cy = cellAxis(self.pos.y, TANK_RADIUS, GRID_Y);
+    const cz = cellAxis(self.pos.z, TANK_RADIUS, GRID_Z);
 
     outer: for (0..3) |dzi| {
         const dz: isize = @as(isize, @intCast(dzi)) - 1;
@@ -325,12 +322,8 @@ fn buildInput(idx: usize, input: *[INPUTS]f32) void {
     input[12] = sum_vel.z * inv_count / PREY_MAX_SPEED;
     input[13] = @as(f32, @floatFromInt(count)) / @as(f32, @floatFromInt(MAX_NEIGHBORS));
 
-    var wall: f32 = 1;
-    for (0..3) |axis| {
-        const d = (half_extent[axis] - @abs(coord(self.pos, axis))) / PERCEPTION;
-        wall = @min(wall, d);
-    }
-    input[14] = clamp01(wall);
+    // Distance from the tank centre; 0 at the centre, 1 at the drain limit.
+    input[14] = clamp01(@sqrt(self.pos.lengthSq()) / TANK_RADIUS);
 
     input[15] = self.thrust.x / PREY_MAX_ACCEL;
     input[16] = self.thrust.y / PREY_MAX_ACCEL;
@@ -338,7 +331,7 @@ fn buildInput(idx: usize, input: *[INPUTS]f32) void {
 }
 
 // ---------------------------------------------------------------------------
-// Movement, walls, reproduction.
+// Movement, radial drain, reproduction.
 // ---------------------------------------------------------------------------
 
 fn integrate(a: *Agent, thrust: Vec3, max_speed: f32, h: f32) void {
@@ -353,16 +346,10 @@ fn integrate(a: *Agent, thrust: Vec3, max_speed: f32, h: f32) void {
     a.pos = a.pos.add(a.vel.scale(h));
 }
 
-fn bounce(a: *Agent, energy_penalty: bool) void {
-    for (0..3) |axis| {
-        const p = coord(a.pos, axis);
-        const limit = half_extent[axis];
-        if (p >= -limit and p <= limit) continue;
-
-        setCoord(&a.pos, axis, if (p > limit) limit else -limit);
-        setCoord(&a.vel, axis, -coord(a.vel, axis) * 0.5);
-        if (energy_penalty) a.energy -= WALL_PENALTY;
-    }
+/// Soft radial fence: free below DRAIN_START, then linear with no upper clamp,
+/// so prey cannot survive past twice that radius.
+fn radialDrain(pos: Vec3) f32 {
+    return DRAIN_PER_METER * @max(0, @sqrt(pos.lengthSq()) - DRAIN_START);
 }
 
 fn selectParent(exclude: usize) usize {
@@ -550,7 +537,7 @@ fn tick(h: f32) void {
         a.energy -= ACCEL_COST * thrust.lengthSq() * h;
         a.energy += REGEN * h;
         integrate(a, thrust, PREY_MAX_SPEED, h);
-        bounce(a, true);
+        a.energy -= radialDrain(a.pos) * h;
 
         a.age += h;
         a.fitness += h * (0.5 + 0.5 * clamp01(a.energy / MAX_ENERGY));
@@ -601,7 +588,6 @@ fn tick(h: f32) void {
         }
 
         integrate(a, steer, PRED_MAX_SPEED, h);
-        bounce(a, false);
         a.cooldown -= h;
     }
 
@@ -656,11 +642,7 @@ fn initPrey(i: usize) void {
     a.* = .{};
     a.id = next_id;
     next_id +%= 1;
-    a.pos = .{
-        .x = randomSym() * half_extent[0] * 0.9,
-        .y = randomSym() * half_extent[1] * 0.9,
-        .z = randomSym() * half_extent[2] * 0.9,
-    };
+    a.pos = randomBallPoint(DRAIN_START);
     a.vel = randomVec(2);
     a.energy = INITIAL_ENERGY;
 }
@@ -670,11 +652,7 @@ fn initPredator(i: usize) void {
     a.* = .{};
     a.id = next_id;
     next_id +%= 1;
-    a.pos = .{
-        .x = randomSym() * half_extent[0] * 0.6,
-        .y = randomSym() * half_extent[1] * 0.6,
-        .z = randomSym() * half_extent[2] * 0.6,
-    };
+    a.pos = randomBallPoint(DRAIN_START * 0.5);
     a.vel = randomVec(3);
 }
 
