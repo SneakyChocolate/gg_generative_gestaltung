@@ -11,7 +11,7 @@ function createRockGeometry(random, seed) {
     normal: new THREE.Vector3(random() * 2 - 1, random() * 1.4 - 0.5, random() * 2 - 1).normalize(),
     distance: 0.62 + random() * 0.3,
   }));
-  const sphere = new THREE.IcosahedronGeometry(1, 14);
+  const sphere = new THREE.IcosahedronGeometry(1, 8);
   sphere.deleteAttribute('normal');
   sphere.deleteAttribute('uv');
   const geometry = mergeVertices(sphere);

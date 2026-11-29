@@ -6,12 +6,14 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { VignetteShader } from 'three/addons/shaders/VignetteShader.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { addZigSchool } from './zig-demo.js';
 import { causticUniforms } from './caustics.js';
 import { createSeabed } from './seabed.js';
 import { GodRaysPass } from './godrays.js';
 import { createDebugPanel } from './debug.js';
+import { createPerf } from './perf.js';
 import { createCameraPath } from './camera-path.js';
 
 const WATER_COLOR = 0x0e2a36;
@@ -30,6 +32,9 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.VSMShadowMap;
+renderer.shadowMap.autoUpdate = false;
 document.body.appendChild(renderer.domElement);
 
 // HDRI: "Kloppenheim 02" von Greg Zaal, Poly Haven, CC0, https://polyhaven.com/a/kloppenheim_02
@@ -70,9 +75,12 @@ const waterPass = new ShaderPass({
       gl_FragColor = vec4(texel.rgb * tint, texel.a);
     }`,
 });
+waterPass.name = 'water';
 composer.addPass(waterPass);
 // Quelle: three.js VignetteShader, https://github.com/mrdoob/three.js/blob/r160/examples/jsm/shaders/VignetteShader.js
-composer.addPass(new ShaderPass(VignetteShader));
+const vignettePass = new ShaderPass(VignetteShader);
+vignettePass.name = 'vignette';
+composer.addPass(vignettePass);
 composer.addPass(new OutputPass());
 
 let postprocessing = true;
@@ -114,11 +122,19 @@ function moveCamera(dt) {
 
 scene.add(new THREE.HemisphereLight(0x4a8ab0, 0x02121c, 0.5));
 const sun = new THREE.DirectionalLight(0xcfeeff, 2.0);
-sun.position.set(0, 40, 0);
+sun.position.set(20, 60, 12);
+sun.castShadow = true;
+sun.shadow.mapSize.set(4096, 4096);
+Object.assign(sun.shadow.camera, { left: -80, right: 80, top: 80, bottom: -80, near: 1, far: 200 });
+sun.shadow.radius = 6;
+sun.shadow.blurSamples = 16;
+sun.shadow.bias = -0.0003;
+sun.shadow.normalBias = 0.3;
 scene.add(sun);
 
 const seabed = createSeabed(scene, -TANK.y / 2, WATER_COLOR);
 causticUniforms.causticSurfaceY.value = SURFACE_Y;
+renderer.shadowMap.needsUpdate = true;
 
 // Quelle: three.js Points + ShaderMaterial, https://threejs.org/docs/#api/en/objects/Points, https://threejs.org/docs/#api/en/materials/ShaderMaterial
 const SNOW_COUNT = 4000;
@@ -169,10 +185,25 @@ snow.frustumCulled = false;
 scene.add(snow);
 composer.insertPass(new GodRaysPass(scene, camera, SURFACE_Y, [snow, seabed.bubbles]), 1);
 
+// Quelle: Jimenez et al. (2016), Practical Real-Time Strategies for Accurate Indirect Occlusion, SIGGRAPH; three.js GTAOPass
+const ambientOcclusion = new GTAOPass(scene, camera, innerWidth, innerHeight);
+ambientOcclusion.updateGtaoMaterial({ radius: 2.5 });
+ambientOcclusion.blendIntensity = 0.9;
+const showAll = ambientOcclusion.overrideVisibility.bind(ambientOcclusion);
+ambientOcclusion.overrideVisibility = () => {
+  showAll();
+  seabed.aoHidden.forEach(o => (o.visible = false));
+};
+composer.insertPass(ambientOcclusion, 1);
+
+const perf = createPerf(renderer, { composer, toggles: { ...seabed.toggles, snow } });
+window.perf = perf;
+
 export const agents = [];
 
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
+  perf.begin();
   const dt = clock.getDelta();
   agents.forEach(a => a.update?.(dt));
   if (path.playing) path.update(dt);
@@ -183,7 +214,8 @@ renderer.setAnimationLoop(() => {
   causticUniforms.causticTime.value = clock.elapsedTime;
   seabed.update(clock.elapsedTime);
   if (postprocessing) composer.render(dt);
-  else renderer.render(scene, camera);
+  else perf.time('scene', () => renderer.render(scene, camera));
+  perf.end();
 });
 
 addEventListener('resize', () => {
