@@ -18,14 +18,15 @@ The v1 API was only a bridge proof. The real simulation moves **all state into Z
 | Topic | Decision |
 |---|---|
 | Population | 500 prey, 3 predators, tank half-extents `(30, 15, 20)` |
-| Predators | Scripted nearest-prey chase; immortal; bigger and faster than prey but less agile (lower max acceleration and steering slew rate) |
+| Predators | Scripted predictive nearest-prey chase; immortal; bigger and faster than prey but less agile (steering slew rate and wider turning). Wider catch radius behind to punish trailing |
 | Prey brains | Shared MLP: **18 inputs → 12 hidden → 3 outputs** (`tanh`), outputs = commanded thrust |
 | Energy | Fixed regeneration per tick; cost is proportional to `||thrust||²`. Passive drag means keeping speed requires thrust, so fast cruising costs more. Braking also costs. Small fixed penalty on wall bounce |
 | Predation | Proximity radius + cooldown, instant eat, no physical fish-fish collisions |
 | Reproduction | On prey death: clone one alive prey's weights, mutate only weights; base stats never mutate |
 | Bootstrap | Random genomes, 5 s grace period with no deaths |
 | Determinism | Zig PRNG, `reset(seed, prey, predators)` |
-| Fast-forward | `stepMany(n, dt)` exposed |
+| Fast-forward | `stepMany(n, dt)` exposed; native Zig trainer runs 2 simulated hours (~432k ticks) in ~1–2 min |
+| Persistence | Top 8 genomes saved as `zig/trained-genome.js`; browser seeds 20% prey from them, 80% stay random |
 | Render contract | 8-float `Float32Array` row + separate `Uint32Array` ids |
 
 ## Simulation model
@@ -69,19 +70,20 @@ The replacement chooses one **alive** prey as parent, copies its genome, mutates
 - Per weight: `p = 0.08` gaussian perturbation with `σ = 0.25`.
 - Per weight: `p = 0.01` reset to uniform `[-1, 1]`.
 - Clamp weights to `[-3, 3]`.
-- Keep the best genome ever as stats/emergency seed only, **not** as a breeding source.
+- Keep the best genome ever as stats/emergency seed only, **not** as a breeding source during normal live evolution.
+- The native trainer additionally maintains an elite pool of 8 genomes; these are exported to `zig/trained-genome.js` and used only when starting a new browser run.
 
 ### Starting constants (to be tuned by headless runs)
 
 | Constant | Starting value |
 |---|---|
 | prey max speed / max accel | 12 / 18 |
-| predator max speed / max accel | 18 / 8 |
+| predator max speed / max accel | 40 / 20 |
 | drag | 0.8 /s |
 | regen | 3.0 /s |
 | acceleration cost `k` | 0.05 |
 | wall penalty | 2.0 |
-| eat radius / cooldown | 2.5 / 1.0 s |
+| eat radius / cooldown | 3.2 (up to ~5.8 behind) / 0.01 s |
 | perception radius | 12 |
 | grace period | 5 s |
 
@@ -103,6 +105,13 @@ stats_stride()               -> u32
 event_ptr()                  -> usize     // Float32Array, stride 6
 event_stride()               -> u32       // 6
 event_count()                -> u32
+
+elite_ptr()                  -> usize     // Float32Array, ELITE_COUNT * 267
+elite_count()                -> u32       // 8
+genome_len()                 -> u32       // 267
+genome_input_ptr()           -> usize     // writable Float32Array for importing elites
+import_elites()              -> void
+reset_with_elites(seed, prey, predators, fraction) -> void
 ```
 
 ### Render row (8 floats)
@@ -131,10 +140,32 @@ sim.render;            // Float32Array view
 sim.ids;               // Uint32Array view
 sim.stats;             // Float32Array view
 sim.events;            // Float32Array view
-sim.reset(1235);       // optional
+sim.elites;            // Float32Array view of current elite pool
+sim.reset(1235);       // optional, trained by default
 ```
 
+By default `create()`/`reset()` load `zig/trained-genome.js` into the input
+buffer and call `reset_with_elites(seed, prey, predators, 0.2)`: 20% of prey
+start as mutated clones of trained elites, 80% remain random. Pass
+`trained: false` for a fresh random run, or change `trainedFraction`.
+
 All views must be refreshed after any step because wasm memory growth detaches old typed arrays. `zig-demo.js` keeps working as a plain instanced-cone demo reading `render`/`ids`; teammates replace only that file with their own renderer.
+
+## Headless training
+
+`zig/src/trainer.zig` imports the same `sim.zig` and runs natively:
+
+```bash
+cd zig
+zig build trainer             # build zig-out/bin/trainer
+zig build train               # 432000 ticks, write trained-genome.js
+./zig-out/bin/trainer --seed 1234 --ticks 432000 --out trained-genome.js
+```
+
+Progress is printed every simulated minute. The top 8 genomes by fitness are
+written as a JS module (~27 KB) with `meta` and `elites` exports. Native and
+wasm builds share source but floating-point results may differ in the last
+bits; regenerate the asset whenever simulation constants change.
 
 ## Implementation phases
 
@@ -144,6 +175,7 @@ All views must be refreshed after any step because wasm memory growth detaches o
 4. MLP inference, mutation, single-parent selection, grace period and seeded RNG.
 5. Stats/events exports plus a headless Node test harness.
 6. Tune constants from those runs.
+7. Add the native trainer, elite pool persistence and browser import path.
 
 ## Verification
 
@@ -154,7 +186,9 @@ Headless Node script loads `zig/zig-out/bin/sim.wasm` directly and runs 10k–60
 - energy stays within `[0, maxEnergy]`;
 - births/deaths counters increase and events are well-formed;
 - same seed produces the same snapshot hash;
-- step time stays under ~8 ms for 500 fish + 3 predators.
+- step time stays under ~8 ms for 500 fish + 3 predators;
+- `reset_with_elites()` is deterministic and keeps ids unique/population stable;
+- `zig build train` produces a JS module with 8 × 267 finite floats.
 
 ## Risks and tuning knobs
 

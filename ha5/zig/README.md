@@ -1,4 +1,4 @@
-# Zig → wasm fish-swarm simulation core
+# Zig fish-swarm simulation core (wasm + native trainer)
 
 `src/sim.zig` is the simulation core. It owns **all** state: agents, genomes,
 energy, RNG, spatial grid and statistics. JavaScript only reads typed-array
@@ -10,19 +10,22 @@ The full design decisions are in `../zig-implementation.md`.
 
 ```bash
 cd zig
-zig build -Doptimize=ReleaseFast      # -> zig-out/bin/sim.wasm (~small)
-node test.mjs                          # headless smoke test
+zig build -Doptimize=ReleaseFast      # -> zig-out/bin/sim.wasm
+node test.mjs                         # headless wasm smoke test
+zig build trainer                     # -> zig-out/bin/trainer (native)
+zig build train                       # 2 sim hours -> trained-genome.js
 ```
 
 Then serve `ha5/` over HTTP (e.g. `python3 -m http.server` in `ha5/`) —
-`fetch()` does not work from `file://`. The built `.wasm` is committed so
-teammates only need to rebuild if they change Zig code.
+`fetch()` does not work from `file://`. The built `.wasm` and trained asset are
+committed so teammates only need Zig if they change simulation code.
 
 ## Defaults
 
 - 500 prey + 3 predators, tank half-extents `(30, 15, 20)`.
-- Prey: max speed 12, max accel 18. Predators: max speed 18, max accel 8,
-  scripted chase, immortal, eat radius 2.5 with 1 s cooldown.
+- Prey: max speed 12, max accel 18. Predators: max speed 40, max accel 20,
+  predictive scripted chase, immortal, eat radius 3.2 (up to ~5.8 behind the
+  predator) with 0.01 s cooldown.
 - Energy: `energy += regen*dt - 0.05 * ||thrust||² * dt`, with `regen = 3`.
   Drag is `0.8/s`, so holding speed requires thrust. Braking costs energy too.
   Wall bounces cost 2 energy.
@@ -34,18 +37,42 @@ teammates only need to rebuild if they change Zig code.
   exactly `n` ticks for fast-forward training.
 - RNG: splitmix64 seeded in `reset(seed, prey, predators)`.
 
+## Headless training
+
+`src/trainer.zig` compiles the same `sim.zig` natively:
+
+```bash
+cd zig
+./zig-out/bin/trainer --seed 1234 --ticks 432000 --chunk 36000 --out trained-genome.js
+```
+
+`zig build train` runs those defaults. 432,000 ticks are two simulated hours
+and take roughly 70 seconds. Progress is printed every chunk. The top eight
+genomes by fitness are written to `trained-genome.js` (~27 KB):
+
+```js
+export const meta = { version: 2, seed: 1234, ticks: 432000, ..., eliteCount: 8, genomeLen: 267 };
+export const elites = new Float32Array([ /* 8 * 267 floats */ ]);
+```
+
+Regenerate the asset when simulation constants change. `../wasm.js` imports it
+by default and seeds 20% of prey from mutated elites while leaving 80% random.
+
 ## Exported wasm functions
 
 | Export | Meaning |
 |--------|---------|
 | `version()` | ABI version (`2`) |
-| `reset(seed, prey, predators)` | start a new run |
+| `reset(seed, prey, predators)` | start a new run with random genomes |
+| `reset_with_elites(seed, prey, predators, fraction)` | start a run seeded from imported elites |
 | `step(dt)` | accumulate `dt`, run up to 4 fixed ticks |
 | `stepMany(n, dt)` | run exactly `n` ticks |
 | `render_ptr()` / `render_count()` / `render_stride()` | `Float32Array`, 8 floats per agent |
 | `ids_ptr()` | `Uint32Array`, one id per agent |
 | `stats_ptr()` / `stats_stride()` | `Float32Array`, 8 floats |
 | `event_ptr()` / `event_stride()` / `event_count()` | `Float32Array`, 6 floats per event |
+| `elite_ptr()` / `elite_count()` / `genome_len()` | read current elite pool |
+| `genome_input_ptr()` / `import_elites()` | write 8 × 267 floats, then install them |
 
 ### Render row (8 floats)
 
@@ -67,7 +94,7 @@ Cleared each tick; useful for renderer VFX.
 `../wasm.js` wraps the raw exports:
 
 ```js
-import { ZigSimulation, loadZig } from '../wasm.js';
+import { ZigSimulation, loadZig, trainedMeta } from '../wasm.js';
 
 const api = await loadZig(); // raw functions, e.g. api.version()
 const sim = await ZigSimulation.create({ seed: 1234, prey: 500, predators: 3 });
@@ -77,8 +104,11 @@ sim.render;            // Float32Array view
 sim.ids;               // Uint32Array view
 sim.stats;             // Float32Array view
 sim.events;            // Float32Array view (last tick only)
+sim.elites;            // Float32Array view of the current elite pool
 
-sim.reset({ seed: 4321 });
+sim.reset({ seed: 4321 });                   // trained by default
+sim.reset({ seed: 4321, trained: false });   // fresh random genomes
+sim.reset({ seed: 4321, trainedFraction: 0.5 });
 ```
 
 Views are refreshed automatically after wasm memory growth; always use the

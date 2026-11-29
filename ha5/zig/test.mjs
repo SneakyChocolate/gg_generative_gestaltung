@@ -69,6 +69,24 @@ assert.equal(a.hash, b.hash, 'same seed must be deterministic');
 const c = run(4321, 600);
 assert.notEqual(a.hash, c.hash, 'different seed should diverge');
 
+// Elite import path: save elites from a run, load them into a new run, and
+// check that reset_with_elites stays deterministic and well-formed.
+api.reset(1234, 500, 3);
+api.stepMany(600, 1 / 60);
+const eliteLen = api.elite_count() * api.genome_len();
+assert.equal(eliteLen, 8 * 267);
+const elites = new Float32Array(api.memory.buffer, api.elite_ptr(), eliteLen);
+for (const v of elites) assert.ok(Number.isFinite(v), 'finite elite weights');
+const input = new Float32Array(api.memory.buffer, api.genome_input_ptr(), eliteLen);
+input.set(elites);
+api.reset_with_elites(4321, 500, 3, 0.2);
+const seededA = snapshot();
+check(seededA);
+input.set(elites);
+api.reset_with_elites(4321, 500, 3, 0.2);
+const seededB = snapshot();
+assert.equal(seededA.hash, seededB.hash, 'elite-seeded reset must be deterministic');
+
 api.reset(1234, 500, 3);
 const start = Date.now();
 api.stepMany(6000, 1 / 60);

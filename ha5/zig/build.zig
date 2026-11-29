@@ -1,15 +1,20 @@
 const std = @import("std");
 
 pub fn build(b: *std.Build) void {
-    // Always build a freestanding wasm32 module, regardless of host platform.
-    const target = b.resolveTargetQuery(.{ .cpu_arch = .wasm32, .os_tag = .freestanding });
-    const optimize = b.standardOptimizeOption(.{});
+    // Fast by default: the headless trainer should not need an extra flag.
+    const optimize = b.option(
+        std.builtin.Optimize,
+        "optimize",
+        "Prioritize performance, safety, or binary size",
+    ) orelse .fast;
 
+    // Always build the simulation as a freestanding wasm32 module.
+    const wasm_target = b.resolveTargetQuery(.{ .cpu_arch = .wasm32, .os_tag = .freestanding });
     const sim = b.addExecutable(.{
         .name = "sim",
         .root_module = b.createModule(.{
             .root_source_file = b.path("src/sim.zig"),
-            .target = target,
+            .target = wasm_target,
             .optimize = optimize,
             .strip = true,
         }),
@@ -30,11 +35,38 @@ pub fn build(b: *std.Build) void {
         "event_ptr",
         "event_stride",
         "event_count",
+        "elite_ptr",
+        "elite_count",
+        "genome_len",
+        "genome_input_ptr",
+        "import_elites",
+        "reset_with_elites",
     };
 
-    // JavaScript needs access to linear memory for the shared agent buffer.
+    // JavaScript needs access to linear memory for the shared buffers.
     sim.export_memory = true;
 
-    // Output: zig/zig-out/bin/sim.wasm
+    // Default install: zig/zig-out/bin/sim.wasm
     b.installArtifact(sim);
+
+    // Native headless trainer, compiled from the same sim.zig source.
+    const trainer = b.addExecutable(.{
+        .name = "trainer",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/trainer.zig"),
+            .target = b.standardTargetOptions(.{}),
+            .optimize = optimize,
+        }),
+    });
+
+    // `zig build trainer` installs the native binary without running it.
+    b.step("trainer", "Build the native headless trainer")
+        .dependOn(&b.addInstallArtifact(trainer, .{}).step);
+
+    // `zig build train` runs 2 simulated hours and writes trained-genome.js.
+    const run_trainer = b.addRunArtifact(trainer);
+    run_trainer.setCwd(b.path("."));
+    run_trainer.addArgs(&.{ "--seed", "1234", "--ticks", "432000", "--out", "trained-genome.js" });
+    b.step("train", "Run headless training and write trained-genome.js")
+        .dependOn(&run_trainer.step);
 }

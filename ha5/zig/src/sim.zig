@@ -4,6 +4,7 @@
 //! render/stats/event views and drives time with `step` / `stepMany`.
 
 const std = @import("std");
+const builtin = @import("builtin");
 
 pub const VERSION: u32 = 2;
 
@@ -24,7 +25,8 @@ const W1_SIZE: usize = INPUTS * HIDDEN;
 const B1_SIZE: usize = HIDDEN;
 const W2_SIZE: usize = HIDDEN * OUTPUTS;
 const B2_SIZE: usize = OUTPUTS;
-const WEIGHT_COUNT: usize = W1_SIZE + B1_SIZE + W2_SIZE + B2_SIZE;
+pub const WEIGHT_COUNT: usize = W1_SIZE + B1_SIZE + W2_SIZE + B2_SIZE;
+pub const ELITE_COUNT: usize = 8;
 const W1_OFF: usize = 0;
 const B1_OFF: usize = W1_SIZE;
 const W2_OFF: usize = B1_OFF + B1_SIZE;
@@ -34,16 +36,16 @@ const B2_OFF: usize = W2_OFF + W2_SIZE;
 const half_extent = [3]f32{ 30, 15, 20 };
 const PREY_MAX_SPEED: f32 = 12;
 const PREY_MAX_ACCEL: f32 = 18;
-const PRED_MAX_SPEED: f32 = 18;
-const PRED_MAX_ACCEL: f32 = 8;
+const PRED_MAX_SPEED: f32 = 40;
+const PRED_MAX_ACCEL: f32 = 20;
 const DRAG: f32 = 0.8;
 const REGEN: f32 = 3;
 const ACCEL_COST: f32 = 0.05;
 const WALL_PENALTY: f32 = 2;
 const MAX_ENERGY: f32 = 100;
 const INITIAL_ENERGY: f32 = 100;
-const EAT_RADIUS: f32 = 2.5;
-const EAT_COOLDOWN: f32 = 1;
+const EAT_RADIUS: f32 = 3.2;
+const EAT_COOLDOWN: f32 = 0.01;
 const GRACE_TIME: f32 = 5;
 const PERCEPTION: f32 = 12;
 const MAX_NEIGHBORS: usize = 8;
@@ -113,7 +115,13 @@ const Genome = struct {
 
 var agents: [MAX_AGENTS]Agent = undefined;
 var genomes: [MAX_AGENTS]Genome = undefined;
-var best_genome: Genome = undefined;
+
+// Top ELITE_COUNT genomes seen so far. Weights are flat/contiguous so both
+// wasm (JS) and the native trainer can read/write them directly.
+var elite_weights: [ELITE_COUNT][WEIGHT_COUNT]f32 = undefined;
+var elite_generation: [ELITE_COUNT]u32 = undefined;
+var elite_fitness: [ELITE_COUNT]f32 = undefined;
+var genome_input: [ELITE_COUNT * WEIGHT_COUNT]f32 = undefined;
 
 var prey_count: usize = 500;
 var predator_count: usize = 3;
@@ -396,8 +404,8 @@ fn respawn(idx: usize, cause: u8, parent_opt: ?usize) void {
     var parent_generation: u32 = 0;
     var parent_id: u32 = 0;
     if (parent == idx) {
-        copy = best_genome.weights;
-        parent_generation = best_genome.generation;
+        copy = elite_weights[0];
+        parent_generation = elite_generation[0];
     } else {
         copy = genomes[parent].weights;
         parent_generation = genomes[parent].generation;
@@ -429,10 +437,35 @@ fn respawn(idx: usize, cause: u8, parent_opt: ?usize) void {
 
 fn trackBest() void {
     for (0..prey_count) |i| {
-        if (agents[i].fitness > best_fitness) {
-            best_fitness = agents[i].fitness;
-            best_genome = genomes[i];
+        const f = agents[i].fitness;
+        if (f <= elite_fitness[ELITE_COUNT - 1]) continue;
+
+        var slot = ELITE_COUNT - 1;
+        while (slot > 0 and elite_fitness[slot - 1] < f) : (slot -= 1) {
+            elite_weights[slot] = elite_weights[slot - 1];
+            elite_generation[slot] = elite_generation[slot - 1];
+            elite_fitness[slot] = elite_fitness[slot - 1];
         }
+        elite_weights[slot] = genomes[i].weights;
+        elite_generation[slot] = genomes[i].generation;
+        elite_fitness[slot] = f;
+    }
+    best_fitness = elite_fitness[0];
+}
+
+/// Overwrite part of the prey population with mutated elites, for loading
+/// pretrained weights while keeping diversity.
+fn seedFromElites(fraction: f32) void {
+    const count: usize = @intFromFloat(@as(f32, @floatFromInt(prey_count)) * clamp01(fraction));
+    for (0..count) |i| {
+        const pick: usize = @intFromFloat(randomFloat() * @as(f32, @floatFromInt(ELITE_COUNT)));
+        const e = @min(pick, ELITE_COUNT - 1);
+
+        var copy = elite_weights[e];
+        mutate(&copy);
+        genomes[i].weights = copy;
+        genomes[i].generation = elite_generation[e] +% 1;
+        agents[i].generation = genomes[i].generation;
     }
 }
 
@@ -526,11 +559,13 @@ fn tick(h: f32) void {
         }
     }
 
-    // Predators: simple nearest-prey chase with limited acceleration and slew.
+    // Predators: predictive nearest-prey chase. Faster and stronger than prey,
+    // but still less agile (lower accel and a slew-rate limit).
     for (prey_count..prey_count + predator_count) |i| {
         var a = &agents[i];
 
         var target = Vec3{};
+        var target_vel = Vec3{};
         var best_dist2: f32 = 1e30;
         for (0..prey_count) |j| {
             const rel = agents[j].pos.sub(a.pos);
@@ -538,19 +573,24 @@ fn tick(h: f32) void {
             if (d2 < best_dist2) {
                 best_dist2 = d2;
                 target = agents[j].pos;
+                target_vel = agents[j].vel;
             }
         }
 
-        const delta = target.sub(a.pos);
-        const dist = @sqrt(delta.lengthSq());
-        const desired = if (dist > 0.001) delta.scale(PRED_MAX_SPEED / dist) else Vec3{};
+        // Lead the target slightly so fish cannot safely trail behind.
+        const dist = @sqrt(best_dist2);
+        const lead = @min(dist / PRED_MAX_SPEED, 1) * 0.6;
+        const aim = target.add(target_vel.scale(lead));
+        const delta = aim.sub(a.pos);
+        const aim_dist = @sqrt(delta.lengthSq());
+        const desired = if (aim_dist > 0.001) delta.scale(PRED_MAX_SPEED / aim_dist) else Vec3{};
         var steer = desired.sub(a.vel).scale(3);
 
         const steer2 = steer.lengthSq();
         const accel_limit2 = PRED_MAX_ACCEL * PRED_MAX_ACCEL;
         if (steer2 > accel_limit2) steer = steer.scale(PRED_MAX_ACCEL / @sqrt(steer2));
 
-        const max_change = PRED_MAX_ACCEL * h;
+        const max_change = PRED_MAX_ACCEL * 2 * h;
         const change = steer.sub(a.thrust);
         const change2 = change.lengthSq();
         if (change2 > max_change * max_change) {
@@ -562,13 +602,33 @@ fn tick(h: f32) void {
         a.cooldown -= h;
     }
 
-    // Predation: proximity + cooldown, no physical collision.
+    // Predation: proximity + cooldown, no physical collision. The catch
+    // radius is wider behind the predator, so trailing in its wake is risky.
     if (!in_grace) {
         for (prey_count..prey_count + predator_count) |pi| {
-            if (agents[pi].cooldown > 0) continue;
+            const pred = agents[pi];
+            if (pred.cooldown > 0) continue;
+
+            var fx: f32 = 0;
+            var fy: f32 = 0;
+            var fz: f32 = 1;
+            const pred_speed2 = pred.vel.lengthSq();
+            if (pred_speed2 > 1e-4) {
+                const inv = 1 / @sqrt(pred_speed2);
+                fx = pred.vel.x * inv;
+                fy = pred.vel.y * inv;
+                fz = pred.vel.z * inv;
+            }
+
             for (0..prey_count) |i| {
-                const rel = agents[i].pos.sub(agents[pi].pos);
-                if (rel.lengthSq() < EAT_RADIUS * EAT_RADIUS) {
+                const rel = agents[i].pos.sub(pred.pos);
+                const d2 = rel.lengthSq();
+                var radius = EAT_RADIUS;
+                if (d2 > 1e-4) {
+                    const behind = -(rel.x * fx + rel.y * fy + rel.z * fz) / @sqrt(d2);
+                    if (behind > 0) radius = EAT_RADIUS * (1 + 0.8 * behind);
+                }
+                if (d2 < radius * radius) {
                     const parent = selectParent(i);
                     respawn(i, 3, parent);
                     agents[pi].cooldown = EAT_COOLDOWN;
@@ -619,8 +679,13 @@ fn initPredator(i: usize) void {
 // Exported ABI.
 // ---------------------------------------------------------------------------
 
-/// freestanding wasm needs an entry symbol; JS only uses the exports below.
-export fn _start() void {}
+/// freestanding wasm needs an entry symbol; the native trainer does not.
+fn emptyStart() callconv(.c) void {}
+comptime {
+    if (builtin.target.cpu.arch.isWasm()) {
+        @export(&emptyStart, .{ .name = "_start" });
+    }
+}
 
 export fn version() u32 {
     return VERSION;
@@ -637,7 +702,7 @@ export fn reset(seed: u32, prey: u32, predators: u32) void {
     deaths_total = 0;
     births_total = 0;
     eats_total = 0;
-    best_fitness = 0;
+    best_fitness = -1;
     active_events = 0;
 
     for (0..MAX_AGENTS) |i| {
@@ -645,12 +710,76 @@ export fn reset(seed: u32, prey: u32, predators: u32) void {
         genomes[i] = .{};
         grid_next[i] = -1;
     }
-    best_genome = .{};
+    for (0..ELITE_COUNT) |e| {
+        elite_fitness[e] = -1;
+        elite_generation[e] = 0;
+        for (&elite_weights[e]) |*w| w.* = 0;
+    }
 
     for (0..prey_count) |i| initPrey(i);
     for (0..predator_count) |i| initPredator(prey_count + i);
 
     trackBest();
+    refreshOutputs();
+}
+
+// Public API for the native trainer (same simulation, no wasm involved).
+pub fn resetSim(seed: u32, prey: u32, predators: u32) void {
+    reset(seed, prey, predators);
+}
+
+pub fn stepSim(n: u32, dt: f32) void {
+    stepMany(n, dt);
+}
+
+pub fn eliteWeights() *const [ELITE_COUNT][WEIGHT_COUNT]f32 {
+    return &elite_weights;
+}
+
+pub fn eliteFitness() *const [ELITE_COUNT]f32 {
+    return &elite_fitness;
+}
+
+pub fn stats() *const [8]f32 {
+    return &stats_buffer;
+}
+
+// Elite persistence for the wasm/JS bridge.
+export fn elite_ptr() usize {
+    return @intFromPtr(&elite_weights);
+}
+
+export fn elite_count() u32 {
+    return ELITE_COUNT;
+}
+
+export fn genome_len() u32 {
+    return WEIGHT_COUNT;
+}
+
+export fn genome_input_ptr() usize {
+    return @intFromPtr(&genome_input);
+}
+
+fn loadInputElites() void {
+    for (0..ELITE_COUNT) |e| {
+        const base = e * WEIGHT_COUNT;
+        for (0..WEIGHT_COUNT) |j| elite_weights[e][j] = genome_input[base + j];
+        elite_generation[e] = 0;
+        elite_fitness[e] = 0;
+    }
+    best_fitness = 0;
+}
+
+export fn import_elites() void {
+    loadInputElites();
+}
+
+export fn reset_with_elites(seed: u32, prey: u32, predators: u32, fraction: f32) void {
+    // `reset` clears the elite pool, so reload the imported genomes afterwards.
+    reset(seed, prey, predators);
+    loadInputElites();
+    seedFromElites(fraction);
     refreshOutputs();
 }
 

@@ -1,11 +1,15 @@
 // JS side of the Zig/wasm bridge (ABI v2).
 // All simulation state lives in wasm; these are read-only views for rendering.
 
+import { elites as trainedElites, meta as trainedMeta } from './zig/trained-genome.js';
+
 const WASM_URL = new URL('./zig/zig-out/bin/sim.wasm', import.meta.url);
 
 // Keep in sync with sim.zig / zig-implementation.md.
 export const RENDER_STRIDE = 8;
 export const EVENT_STRIDE = 6;
+
+export { trainedMeta };
 
 let modulePromise;
 
@@ -36,14 +40,45 @@ export class ZigSimulation {
   constructor(api) {
     this.api = api;
     this.count = 0;
+    this.trained = false;
+    this.trainedFraction = 0;
     this.views = {};
   }
 
-  reset({ seed = 1, prey = 500, predators = 3 } = {}) {
+  /**
+   * `trained: true` (the default) seeds the given fraction of prey from the
+   * evolved elites in zig/trained-genome.js and keeps the rest random.
+   * Pass `trained: false` for a fresh run from random genomes.
+   */
+  reset({
+    seed = 1,
+    prey = 500,
+    predators = 3,
+    trained = true,
+    trainedFraction = 0.2,
+  } = {}) {
     this.seed = seed;
     this.prey = prey;
     this.predators = predators;
-    this.api.reset(seed >>> 0, prey >>> 0, predators >>> 0);
+    this.trained = trained;
+    this.trainedFraction = trainedFraction;
+
+    if (trained) {
+      const needed = this.api.elite_count() * this.api.genome_len();
+      if (trainedElites.length !== needed) {
+        throw new Error(`trained-genome.js has ${trainedElites.length} weights, expected ${needed}`);
+      }
+      const input = new Float32Array(
+        this.api.memory.buffer,
+        this.api.genome_input_ptr(),
+        needed,
+      );
+      input.set(trainedElites);
+      this.api.reset_with_elites(seed >>> 0, prey >>> 0, predators >>> 0, trainedFraction);
+    } else {
+      this.api.reset(seed >>> 0, prey >>> 0, predators >>> 0);
+    }
+
     this.count = this.api.render_count();
     this.views = {};
     return this;
@@ -88,5 +123,11 @@ export class ZigSimulation {
   get events() {
     const count = this.api.event_count();
     return this._view('events', this.api.event_ptr(), Float32Array, count * this.api.event_stride());
+  }
+
+  /** Float32Array rows: the current elite genomes (for debugging/UI). */
+  get elites() {
+    const len = this.api.elite_count() * this.api.genome_len();
+    return this._view('elites', this.api.elite_ptr(), Float32Array, len);
   }
 }
