@@ -13,6 +13,7 @@ import { causticUniforms } from './caustics.js';
 import { createSeabed } from './seabed.js';
 import { GodRaysPass } from './godrays.js';
 import { createDebugPanel } from './debug.js';
+import { createPerf } from './perf.js';
 import { createCameraPath } from './camera-path.js';
 
 const WATER_COLOR = 0x0e2a36;
@@ -74,9 +75,12 @@ const waterPass = new ShaderPass({
       gl_FragColor = vec4(texel.rgb * tint, texel.a);
     }`,
 });
+waterPass.name = 'water';
 composer.addPass(waterPass);
 // Quelle: three.js VignetteShader, https://github.com/mrdoob/three.js/blob/r160/examples/jsm/shaders/VignetteShader.js
-composer.addPass(new ShaderPass(VignetteShader));
+const vignettePass = new ShaderPass(VignetteShader);
+vignettePass.name = 'vignette';
+composer.addPass(vignettePass);
 composer.addPass(new OutputPass());
 
 let postprocessing = true;
@@ -192,10 +196,14 @@ ambientOcclusion.overrideVisibility = () => {
 };
 composer.insertPass(ambientOcclusion, 1);
 
+const perf = createPerf(renderer, { composer, toggles: { ...seabed.toggles, snow } });
+window.perf = perf;
+
 export const agents = [];
 
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
+  perf.begin();
   const dt = clock.getDelta();
   agents.forEach(a => a.update?.(dt));
   if (path.playing) path.update(dt);
@@ -206,7 +214,8 @@ renderer.setAnimationLoop(() => {
   causticUniforms.causticTime.value = clock.elapsedTime;
   seabed.update(clock.elapsedTime);
   if (postprocessing) composer.render(dt);
-  else renderer.render(scene, camera);
+  else perf.time('scene', () => renderer.render(scene, camera));
+  perf.end();
 });
 
 addEventListener('resize', () => {

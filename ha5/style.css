@@ -31,3 +31,32 @@ canvas {
   min-width: 3em;
   text-align: right;
 }
+#perf {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  padding: 10px 12px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #d8f4ff;
+  font: 12px/1.5 ui-monospace, monospace;
+  border-radius: 6px;
+  user-select: none;
+}
+#perf[hidden] {
+  display: none;
+}
+#perf pre {
+  margin: 0 0 8px;
+}
+#perf .switches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 8px;
+  max-width: 340px;
+}
+#perf label {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}

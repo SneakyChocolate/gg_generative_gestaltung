@@ -165,15 +165,17 @@ export function createSeabed(scene, floorY, waterColor) {
   const seagrass = createSeagrass(heightAt, VENT, random);
   const kelp = createKelp(heightAt, VENT, random);
   const rocks = createRocks(heightAt, VENT, random);
+  const rockGroup = new THREE.Group().add(...rocks);
   [terrain, ...rocks].forEach(mesh => {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
   });
-  scene.add(terrain, seagrass, kelp, ...rocks, vent.group, farFish.mesh);
+  scene.add(terrain, seagrass, kelp, rockGroup, vent.group, farFish.mesh);
 
   return {
     bubbles: vent.bubbles,
     aoHidden: [seagrass, kelp],
+    toggles: { terrain, seagrass, kelp, rocks: rockGroup, vent: vent.group, 'far fish': farFish.mesh },
     update(t) {
       plantUniforms.plantTime.value = t;
       bubbleTime.value = t;
