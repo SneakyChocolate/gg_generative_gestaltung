@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 
 const WATER_COLOR = 0x0a4a6e;
 export const TANK = new THREE.Vector3(60, 30, 40);
@@ -16,8 +16,20 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 document.body.appendChild(renderer.domElement);
 
-const controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true;
+const controls = new PointerLockControls(camera, renderer.domElement);
+renderer.domElement.addEventListener('click', () => controls.lock());
+
+const SPEED = 15;
+const keys = new Set();
+addEventListener('keydown', e => keys.add(e.code));
+addEventListener('keyup', e => keys.delete(e.code));
+const axis = (pos, neg) => keys.has(pos) - keys.has(neg);
+
+function moveCamera(dt) {
+  controls.moveForward(axis('KeyW', 'KeyS') * SPEED * dt);
+  controls.moveRight(axis('KeyD', 'KeyA') * SPEED * dt);
+  camera.position.y += axis('Space', 'ShiftLeft') * SPEED * dt;
+}
 
 scene.add(new THREE.HemisphereLight(0x9fd8ff, 0x0a2a3e, 1.2));
 const sun = new THREE.DirectionalLight(0xffffff, 1.5);
@@ -32,13 +44,20 @@ floor.rotation.x = -Math.PI / 2;
 floor.position.y = -TANK.y / 2;
 scene.add(floor);
 
+const reference = new THREE.Mesh(
+  new THREE.BoxGeometry(5, 5, 5),
+  new THREE.MeshStandardMaterial({ color: 0xff5533 })
+);
+reference.position.set(0, -TANK.y / 2 + 2.5, 0);
+scene.add(reference);
+
 export const agents = [];
 
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
   const dt = clock.getDelta();
   agents.forEach(a => a.update?.(dt));
-  controls.update();
+  moveCamera(dt);
   renderer.render(scene, camera);
 });
 
