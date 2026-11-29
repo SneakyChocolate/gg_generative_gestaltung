@@ -15,6 +15,7 @@ import { GodRaysPass } from './godrays.js';
 import { createDebugPanel } from './debug.js';
 import { createPerf } from './perf.js';
 import { createCameraPath } from './camera-path.js';
+import { createFollowCam } from './follow-cam.js';
 
 const WATER_COLOR = 0x0e2a36;
 export const TANK = new THREE.Vector3(60, 30, 40);
@@ -93,6 +94,7 @@ renderer.domElement.addEventListener('click', () => controls.lock());
 
 // Population counts come from sim.zig; only visual settings live here.
 const fish = { scale: 1 };
+const followCam = createFollowCam(camera);
 const path = createCameraPath(camera);
 const debug = createDebugPanel(camera, fish, {
   onShow: () => controls.unlock(),
@@ -207,6 +209,7 @@ renderer.setAnimationLoop(() => {
   const dt = clock.getDelta();
   agents.forEach(a => a.update?.(dt));
   if (path.playing) path.update(dt);
+  else if (followCam.active) followCam.update(dt);
   else moveCamera(dt);
   debug.update();
   waterPass.uniforms.time.value = clock.elapsedTime;
@@ -227,4 +230,4 @@ addEventListener('resize', () => {
 });
 
 // Demo: agents whose simulation runs in the Zig wasm module.
-addZigSchool(scene, agents, fish).catch(error => console.error(error));
+addZigSchool(scene, agents, fish, followCam).catch(error => console.error(error));

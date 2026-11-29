@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
-const LENGTH = 0.6;
+export const FISH_LENGTH = 0.6;
+const LENGTH = FISH_LENGTH;
 const HALF_HEIGHT = 0.085;
 const HALF_WIDTH = 0.048;
 const BODY_END = 0.85;

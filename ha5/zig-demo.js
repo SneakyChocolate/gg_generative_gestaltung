@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { ZigSimulation, RENDER_STRIDE } from './wasm.js';
 import { addCaustics } from './caustics.js';
-import { createFishGeometry, createFishTexture, addSwimWag, fishUniforms } from './fish.js';
+import { FISH_LENGTH, createFishGeometry, createFishTexture, addSwimWag, fishUniforms } from './fish.js';
 
 const SEED = 1234;
 const FORWARD = new THREE.Vector3(0, 0, 1);
@@ -49,7 +49,7 @@ function createMatcapTexture(size = 256) {
  * exported render buffer. Population sizes come from Zig, not from JS.
  * `settings` currently only carries the visual fish scale.
  */
-export async function addZigSchool(scene, agents, settings = {}) {
+export async function addZigSchool(scene, agents, settings = {}, follow) {
   const sim = await ZigSimulation.create({ seed: SEED });
   const prey = sim.prey;
   const predators = sim.predators;
@@ -119,6 +119,7 @@ export async function addZigSchool(scene, agents, settings = {}) {
       const count = sim.count;
       let p = 0;
       let q = 0;
+      let followIndex = -1;
       for (let i = 0; i < count; i++) {
         const b = i * RENDER_STRIDE;
         const isPredator = data[b + 7] > 0.5;
@@ -128,13 +129,23 @@ export async function addZigSchool(scene, agents, settings = {}) {
         direction.set(data[b + 3], data[b + 4], data[b + 5]);
         if (direction.lengthSq() > 1e-6) {
           dummy.quaternion.setFromUnitVectors(FORWARD, direction.normalize());
+          if (ids[i] === follow?.id) follow.direction.copy(direction);
         }
 
         const scale = (isPredator ? 1.8 : 0.9 + (ids[i] % 5) * 0.04) * scaleSetting;
         dummy.scale.setScalar(scale);
+        if (ids[i] === follow?.id) {
+          followIndex = i;
+          follow.position.copy(dummy.position);
+          follow.size = scale * FISH_LENGTH;
+        }
         dummy.updateMatrix();
         if (isPredator) predatorMesh.setMatrixAt(q++, dummy.matrix);
         else preyMesh.setMatrixAt(p++, dummy.matrix);
+      }
+      if (follow && (followIndex < 0 || follow.advance)) {
+        follow.id = ids[(followIndex + 1) % count];
+        follow.advance = false;
       }
       preyMesh.count = p;
       predatorMesh.count = q;
