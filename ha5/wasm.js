@@ -1,7 +1,11 @@
-// JS side of the Zig/wasm bridge. The agent array lives in wasm memory, so
-// `sim.agents` is a Float32Array view that can be read/written every frame.
+// JS side of the Zig/wasm bridge (ABI v2).
+// All simulation state lives in wasm; these are read-only views for rendering.
 
 const WASM_URL = new URL('./zig/zig-out/bin/sim.wasm', import.meta.url);
+
+// Keep in sync with sim.zig / zig-implementation.md.
+export const RENDER_STRIDE = 8;
+export const EVENT_STRIDE = 6;
 
 let modulePromise;
 
@@ -23,48 +27,66 @@ export async function loadZig() {
 }
 
 export class ZigSimulation {
-  static async create(count) {
-    return new ZigSimulation(await loadZig(), count);
+  static async create(options = {}) {
+    const sim = new ZigSimulation(await loadZig());
+    sim.reset(options);
+    return sim;
   }
 
-  constructor(exports, count) {
-    this.api = exports;
-    this.count = count;
-    this.stride = exports.agent_stride();
-    this.ptr = exports.alloc_agents(count);
-    if (this.ptr === 0) throw new Error(`Could not allocate ${count} agents`);
-    this.view();
+  constructor(api) {
+    this.api = api;
+    this.count = 0;
+    this.views = {};
   }
 
-  /** Float32Array [x, y, z, vx, vy, vz] per agent, backed by wasm memory. */
-  view() {
-    if (this.ptr === 0) throw new Error('Simulation has been disposed');
-    if (this._view === undefined || this._view.buffer !== this.api.memory.buffer) {
-      this._view = new Float32Array(this.api.memory.buffer, this.ptr, this.count * this.stride);
+  reset({ seed = 1, prey = 500, predators = 3 } = {}) {
+    this.seed = seed;
+    this.prey = prey;
+    this.predators = predators;
+    this.api.reset(seed >>> 0, prey >>> 0, predators >>> 0);
+    this.count = this.api.render_count();
+    this.views = {};
+    return this;
+  }
+
+  /** Accumulates dt and runs up to four fixed 1/60 s ticks. */
+  step(dt) {
+    this.api.step(dt);
+  }
+
+  /** Runs exactly n ticks, useful for fast-forwarding training. */
+  stepMany(n, dt = 1 / 60) {
+    this.api.stepMany(n >>> 0, dt);
+  }
+
+  _view(key, ptr, Type, length) {
+    const buffer = this.api.memory.buffer;
+    let view = this.views[key];
+    if (!view || view.buffer !== buffer || view.length !== length) {
+      view = new Type(buffer, ptr, length);
+      this.views[key] = view;
     }
-    return this._view;
+    return view;
   }
 
-  get agents() {
-    return this.view();
+  /** Float32Array rows: x,y,z, dirX,dirY,dirZ, energy01, kind. */
+  get render() {
+    return this._view('render', this.api.render_ptr(), Float32Array, this.count * this.api.render_stride());
   }
 
-  /** Advance the simulation. `target` may be an array, typed array or Vector3. */
-  step(dt, target = [0, 0, 0]) {
-    if (this.ptr === 0) throw new Error('Simulation has been disposed');
-    this.api.step(
-      this.ptr,
-      this.count,
-      dt,
-      target[0] ?? target.x ?? 0,
-      target[1] ?? target.y ?? 0,
-      target[2] ?? target.z ?? 0,
-    );
+  /** Uint32Array with one id per rendered agent. */
+  get ids() {
+    return this._view('ids', this.api.ids_ptr(), Uint32Array, this.count);
   }
 
-  dispose() {
-    this.api.free_agents(this.ptr, this.count);
-    this.ptr = 0;
-    this._view = undefined;
+  /** Float32Array: time, generation, deaths, births, best, avgEnergy, preyAlive, eats. */
+  get stats() {
+    return this._view('stats', this.api.stats_ptr(), Float32Array, this.api.stats_stride());
+  }
+
+  /** Float32Array rows: type, id, x, y, z, parentId (last tick only). */
+  get events() {
+    const count = this.api.event_count();
+    return this._view('events', this.api.event_ptr(), Float32Array, count * this.api.event_stride());
   }
 }

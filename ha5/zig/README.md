@@ -1,68 +1,90 @@
-# Zig → wasm simulation core
+# Zig → wasm fish-swarm simulation core
 
-`src/sim.zig` is the beginning of the simulation core. It is compiled to a
-freestanding wasm module; JavaScript keeps the agent data directly in wasm
-linear memory, so later changes to the simulation need no JS-side copying.
+`src/sim.zig` is the simulation core. It owns **all** state: agents, genomes,
+energy, RNG, spatial grid and statistics. JavaScript only reads typed-array
+views for rendering and drives time through `step()` / `stepMany()`.
 
-## Build
+The full design decisions are in `../zig-implementation.md`.
+
+## Build & test
 
 ```bash
 cd zig
-zig build -Doptimize=ReleaseFast
-# creates zig/zig-out/bin/sim.wasm  (~2 KB)
+zig build -Doptimize=ReleaseFast      # -> zig-out/bin/sim.wasm (~small)
+node test.mjs                          # headless smoke test
 ```
 
 Then serve `ha5/` over HTTP (e.g. `python3 -m http.server` in `ha5/`) —
-`fetch()` does not work from `file://`.
+`fetch()` does not work from `file://`. The built `.wasm` is committed so
+teammates only need to rebuild if they change Zig code.
 
-## Agent layout
+## Defaults
 
-6 `f32` values per agent, interleaved:
-
-| index | 0 | 1 | 2 | 3 | 4 | 5 |
-|-------|---|---|---|---|---|---|
-| value | x | y | z | vx | vy | vz |
-
-The tank half-extents currently used by `step()` are `(30, 15, 20)`.
+- 500 prey + 3 predators, tank half-extents `(30, 15, 20)`.
+- Prey: max speed 12, max accel 18. Predators: max speed 18, max accel 8,
+  scripted chase, immortal, eat radius 2.5 with 1 s cooldown.
+- Energy: `energy += regen*dt - 0.05 * ||thrust||² * dt`, with `regen = 3`.
+  Drag is `0.8/s`, so holding speed requires thrust. Braking costs energy too.
+  Wall bounces cost 2 energy.
+- Brains: 18 inputs → 12 hidden → 3 thrust outputs (`tanh`, 267 weights).
+- Evolution: random genomes, 5 s grace period, then on death a child clones
+  one alive prey's weights with gaussian mutation (`p=0.08`, `σ=0.25`,
+  clamp `[-3,3]`). Base stats never mutate.
+- Time: `step()` accumulates into fixed 1/60 s ticks; `stepMany(n, dt)` runs
+  exactly `n` ticks for fast-forward training.
+- RNG: splitmix64 seeded in `reset(seed, prey, predators)`.
 
 ## Exported wasm functions
 
-| export | signature | purpose |
-|--------|-----------|---------|
-| `version` | `() -> u32` | ABI version (currently `1`) |
-| `agent_stride` | `() -> u32` | floats per agent (`6`) |
-| `alloc_agents` | `(count: u32) -> usize` | byte offset of a zeroed agent buffer, or `0` |
-| `free_agents` | `(offset: usize, count: u32) -> void` | release that buffer |
-| `step` | `(offset, count, dt, tx, ty, tz) -> void` | one simulation tick |
+| Export | Meaning |
+|--------|---------|
+| `version()` | ABI version (`2`) |
+| `reset(seed, prey, predators)` | start a new run |
+| `step(dt)` | accumulate `dt`, run up to 4 fixed ticks |
+| `stepMany(n, dt)` | run exactly `n` ticks |
+| `render_ptr()` / `render_count()` / `render_stride()` | `Float32Array`, 8 floats per agent |
+| `ids_ptr()` | `Uint32Array`, one id per agent |
+| `stats_ptr()` / `stats_stride()` | `Float32Array`, 8 floats |
+| `event_ptr()` / `event_stride()` / `event_count()` | `Float32Array`, 6 floats per event |
 
-`memory` is exported as well.
+### Render row (8 floats)
+
+`x, y, z, dirX, dirY, dirZ, energy01, kind`
+
+`kind`: 0 = prey, 1 = predator. Ids are in a separate `Uint32Array`.
+
+### Stats row (8 floats)
+
+`time, maxGeneration, deaths, births, bestFitness, avgEnergy, preyAlive, eats`
+
+### Event row (6 floats)
+
+`type, id, x, y, z, parentId` — type `1` birth, `2` energy death, `3` eaten.
+Cleared each tick; useful for renderer VFX.
 
 ## JS usage
 
 `../wasm.js` wraps the raw exports:
 
 ```js
-import { ZigSimulation, loadZig } from './wasm.js';
+import { ZigSimulation, loadZig } from '../wasm.js';
 
-const api = await loadZig();          // raw functions, e.g. api.version()
-const sim = await ZigSimulation.create(128);
+const api = await loadZig(); // raw functions, e.g. api.version()
+const sim = await ZigSimulation.create({ seed: 1234, prey: 500, predators: 3 });
 
-const data = sim.agents;               // Float32Array view into wasm memory
-data[0] = 5; data[1] = 0; data[2] = 0; // agent 0 position
+sim.step(dt);          // or sim.stepMany(5, dt)
+sim.render;            // Float32Array view
+sim.ids;               // Uint32Array view
+sim.stats;             // Float32Array view
+sim.events;            // Float32Array view (last tick only)
 
-sim.step(1 / 60, [0, 0, 0]);           // steer all agents towards a point
-// ... copy data into your THREE InstancedMesh ...
-sim.dispose();
+sim.reset({ seed: 4321 });
 ```
 
-If wasm memory grows, old typed-array views detach; always get the array via
-`sim.agents` (or `sim.view()`) again after any allocation.
+Views are refreshed automatically after wasm memory growth; always use the
+getters rather than caching a typed array forever.
 
-`../zig-demo.js` shows a minimal three.js integration: it is called once from
-`main.js` and pushes an `update(dt)` object into the existing `agents` array.
-
-## Next steps
-
-Add boids/crowd/predator rules inside `step()` in `src/sim.zig`. Keep the ABI
-stable (plain numbers/pointers only); pass agent data through the shared
-buffer and add new exported functions in `build.zig`'s `export_symbol_names`.
+`../zig-demo.js` is a plain instanced-cone renderer proving the contract.
+Replace that file with the pretty fish renderer; no Zig changes needed for
+visual-only work. When adding new exports, also list them in `build.zig`
+under `export_symbol_names`.

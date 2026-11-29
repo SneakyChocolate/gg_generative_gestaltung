@@ -1,6 +1,6 @@
 # Zig wasm fish-swarm simulation — implementation plan
 
-Status: **plan only** (no implementation yet). This file is the context snapshot for the next coding session.
+Status: **implemented** (v2). This file is the context snapshot for future changes. See `zig/README.md` for the current build/API details.
 
 ## Context
 
@@ -19,7 +19,7 @@ The v1 API was only a bridge proof. The real simulation moves **all state into Z
 |---|---|
 | Population | 500 prey, 3 predators, tank half-extents `(30, 15, 20)` |
 | Predators | Scripted nearest-prey chase; immortal; bigger and faster than prey but less agile (lower max acceleration and steering slew rate) |
-| Prey brains | Shared MLP: **17 inputs → 12 hidden → 3 outputs** (`tanh`), outputs = commanded thrust |
+| Prey brains | Shared MLP: **18 inputs → 12 hidden → 3 outputs** (`tanh`), outputs = commanded thrust |
 | Energy | Fixed regeneration per tick; cost is proportional to `||thrust||²`. Passive drag means keeping speed requires thrust, so fast cruising costs more. Braking also costs. Small fixed penalty on wall bounce |
 | Predation | Proximity radius + cooldown, instant eat, no physical fish-fish collisions |
 | Reproduction | On prey death: clone one alive prey's weights, mutate only weights; base stats never mutate |
@@ -50,9 +50,9 @@ Clamp `energy` to `[0, maxEnergy]`; die at 0. During the 5 s grace period, clamp
 
 ### Neural network
 
-17 inputs: own velocity (3), normalized energy (1), nearest predator relative position + velocity (6), average neighbour velocity (3), neighbour count (1), wall proximity (1), previous thrust (3).
+18 inputs: own velocity (3), normalized energy (1), nearest predator relative position + velocity (6), average neighbour velocity (3), neighbour count (1), wall proximity (1), previous thrust (3).
 
-Outputs are 3 thrust components in `[-1, 1]`, scaled by the prey's max acceleration. Weight count: `17*12 + 12 + 12*3 + 3 = 255`; about 128k MACs per tick for 500 fish — cheap.
+Outputs are 3 thrust components in `[-1, 1]`, scaled by the prey's max acceleration. Weight count: `18*12 + 12 + 12*3 + 3 = 267`; about 134k MACs per tick for 500 fish — cheap.
 
 ### Predators
 
@@ -101,6 +101,7 @@ ids_ptr()                    -> usize     // Uint32Array, count
 stats_ptr()                  -> usize     // Float32Array, stride 8
 stats_stride()               -> u32
 event_ptr()                  -> usize     // Float32Array, stride 6
+event_stride()               -> u32       // 6
 event_count()                -> u32
 ```
 

@@ -69,4 +69,4 @@ addEventListener('resize', () => {
 });
 
 // Demo: agents whose simulation runs in the Zig wasm module.
-addZigSchool(scene, agents, 64, TANK).catch(error => console.error(error));
+addZigSchool(scene, agents).catch(error => console.error(error));
