@@ -22,21 +22,23 @@ committed so teammates only need Zig if they change simulation code.
 
 ## Defaults
 
-- 2000 prey + 10 predators. Defined once in `src/sim.zig` (`PREY_COUNT`,
+- 2000 prey + 30 predators. Defined once in `src/sim.zig` (`PREY_COUNT`,
   `PREDATOR_COUNT`); JS and the trainer read them. The fixed-size wasm arrays
   use exactly `PREY_COUNT + PREDATOR_COUNT` slots.
-- There is no bounding box. Instead a soft radial fence drains prey energy
-  outside radius 15 (half of the old box's largest half-extent, 30), linearly
-  at 10 energy/s per metre — 150 energy/s at radius 30, versus 3/s regen.
-  Staying past radius 30 is therefore lethal for prey; predators ignore it.
+- There is no bounding box or ceiling. Prey roam freely inside radius 50.
+  Crossing it costs 10 energy/s immediately (regen is only 3/s) plus 50 energy/s
+  for every extra metre, uncapped — so radius 100 is unsurvivable. Predators
+  ignore the drain. A hard floor at `y = -15` clamps and damps-reflects all
+  agents; prey also lose 70 energy per hit.
 - Prey: max speed 12, max accel 18. Predators: max speed 40, max accel 20,
-  predictive scripted chase, immortal, eat radius 1.2 (up to ~2.16 behind the
-  predator) with 0.01 s cooldown.
+  predictive scripted chase, immortal, eat radius 3.6 (up to ~6.48 behind the
+  predator, matching the 3× larger model) with 0.01 s cooldown.
 - Energy: `energy += regen*dt - 0.05 * ||thrust||²*dt - radialDrain*dt`, with
   `regen = 3`. Drag is `0.8/s`, so holding speed requires thrust. Braking costs
   energy too.
-- Brains: 18 inputs → 12 hidden → 3 thrust outputs (`tanh`, 267 weights). Input
-  14 is normalised distance from the tank centre (0 centre, 1 at radius 30).
+- Brains: 18 inputs → 12 hidden → 3 thrust outputs (rational `tanh`
+  approximation, 267 weights). Input 14 is normalised distance from the tank
+  centre (0 centre, 1 at radius 50).
 - Evolution: random genomes, 5 s grace period, then on death a child clones
   one alive prey's weights with gaussian mutation (`p=0.08`, `σ=0.25`,
   clamp `[-3,3]`). Base stats never mutate.
@@ -54,18 +56,21 @@ cd zig
 ```
 
 `zig build train` runs those defaults. 432,000 ticks are two simulated hours;
-wall-clock time scales with the prey count (~7 minutes at 2000 prey). Progress
-is printed every chunk. The top eight genomes by fitness are written to
-`trained-genome.js` (~27 KB):
+the prey phase runs on all CPU cores by default (~1 minute on 16 cores, versus
+~7 minutes single-threaded). Progress is printed every chunk. The top eight
+genomes by fitness are written to `trained-genome.js` (~27 KB):
 
 ```js
-export const meta = { version: 3, seed: 1234, ticks: 432000, preyCount: 2000, predatorCount: 10, ... };
+export const meta = { version: 3, seed: 1234, ticks: 432000, threads: 16, preyCount: 2000, predatorCount: 30, ... };
 export const elites = new Float32Array([ /* 8 * 267 floats */ ]);
 ```
 
-`zig build train` also accepts `-Dseed=N`, `-Dticks=N` and `-Dchunk=N` for
-one-off runs, e.g. `zig build train -Dseed=42 -Dticks=60000`. Use
-`zig build trainer` to keep the binary and pass arbitrary flags directly.
+Thread count changes speed only, not results: workers see a tick-start snapshot
+and respawns are applied serially in prey-index order, so elites from
+`-Dthreads=1` and `-Dthreads=16` are bit-identical. `zig build train` also
+accepts `-Dseed=N`, `-Dticks=N`, `-Dchunk=N`, `-Dthreads=N` and `-Dout=FILE` for
+one-off runs, e.g. `zig build train -Dseed=42 -Dticks=60000 -Dout=/tmp/bench.js`.
+Use `zig build trainer` to keep the binary and pass arbitrary flags directly.
 
 Regenerate the asset when simulation constants change. `../wasm.js` imports it
 by default and seeds 20% of prey from mutated elites while leaving 80% random.

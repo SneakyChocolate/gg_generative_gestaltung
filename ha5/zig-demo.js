@@ -10,6 +10,8 @@ const PREDATOR_COLOR = new THREE.Color(0xff4422);
 const RIM_COLOR = new THREE.Color(0x5fd8ff);
 const RIM_POWER = 3.0;
 const RIM_STRENGTH = 0.6;
+const PREDATOR_SCALE = 5.4; // 3× the old 1.8; keep in sync with sim's eat radius
+const PREDATOR_GLOW = 0.2; // dimmed emissive colour, no more 12–16 pulse
 
 // Quelle: Fresnel-Term nach Schlick-Approximation, C. Schlick (1994), An Inexpensive BRDF Model for Physically-based Rendering
 function addRimLight(material, color, power, strength) {
@@ -69,7 +71,7 @@ export async function addZigSchool(scene, agents, settings = {}, follow) {
   const predatorMaterial = material.clone();
   material.color.copy(PREY_COLOR);
   predatorMaterial.color.copy(PREDATOR_COLOR);
-  predatorMaterial.emissive.copy(PREDATOR_COLOR);
+  predatorMaterial.emissive.copy(PREDATOR_COLOR).multiplyScalar(PREDATOR_GLOW);
   predatorMaterial.emissiveMap = fishMap;
   addCaustics(material, 0.8);
   addCaustics(predatorMaterial, 0.8);
@@ -80,7 +82,7 @@ export async function addZigSchool(scene, agents, settings = {}, follow) {
 
   const matcap = new THREE.MeshMatcapMaterial({ matcap: createMatcapTexture(), map: fishMap, side: THREE.DoubleSide });
   const predatorMatcap = matcap.clone();
-  predatorMatcap.color.copy(PREDATOR_COLOR).multiplyScalar(8);
+  predatorMatcap.color.copy(PREDATOR_COLOR).multiplyScalar(1.5);
   addCaustics(matcap, 0.8);
   addCaustics(predatorMatcap, 0.8);
   addSwimWag(matcap);
@@ -132,7 +134,7 @@ export async function addZigSchool(scene, agents, settings = {}, follow) {
           if (ids[i] === follow?.id) follow.direction.copy(direction);
         }
 
-        const scale = (isPredator ? 1.8 : 0.9 + (ids[i] % 5) * 0.04) * scaleSetting;
+        const scale = (isPredator ? PREDATOR_SCALE : 0.9 + (ids[i] % 5) * 0.04) * scaleSetting;
         dummy.scale.setScalar(scale);
         if (ids[i] === follow?.id) {
           followIndex = i;
@@ -151,7 +153,7 @@ export async function addZigSchool(scene, agents, settings = {}, follow) {
       predatorMesh.count = q;
       preyMesh.instanceMatrix.needsUpdate = true;
       predatorMesh.instanceMatrix.needsUpdate = true;
-      predatorMaterial.emissiveIntensity = 12 + 4 * Math.sin((time += dt) * 3);
+      predatorMaterial.emissiveIntensity = 1.2 + 0.4 * Math.sin((time += dt) * 3);
       fishUniforms.fishTime.value = time;
     },
   });

@@ -53,11 +53,12 @@ function check(s) {
     const dirLen = Math.hypot(s.render[b + 3], s.render[b + 4], s.render[b + 5]);
     assert.ok(Math.abs(dirLen - 1) < 1e-3, 'direction is normalized');
     assert.ok(s.render[b + 7] === 0 || s.render[b + 7] === 1, 'kind is 0 or 1');
-    if (i < prey && Math.hypot(s.render[b], s.render[b + 1], s.render[b + 2]) > 30) outside++;
+    assert.ok(s.render[b + 1] >= -15 - 1e-4, 'no agent below the floor');
+    if (i < prey && Math.hypot(s.render[b], s.render[b + 1], s.render[b + 2]) > 100) outside++;
   }
-  // Passive radial drain starts at 15 and is lethal past 30; prey may briefly
-  // overshoot but must not accumulate outside the lethal radius.
-  assert.ok(outside < prey * 0.1, 'radial drain keeps prey near the centre');
+  // Prey roam free inside radius 50; the drain is lethal by radius 100. They
+  // may briefly overshoot 50 but must not accumulate past the lethal radius.
+  assert.ok(outside < prey * 0.1, 'radial drain keeps prey inside the lethal radius');
 }
 
 function run(seed, ticks) {

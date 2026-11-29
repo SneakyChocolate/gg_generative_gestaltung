@@ -2,9 +2,12 @@
 //!
 //!   zig build trainer
 //!   ./zig-out/bin/trainer --seed 1234 --ticks 432000 --out trained-genome.js
+//!   ./zig-out/bin/trainer --threads 16 ...   # parallel prey phase
 //!
 //! Defaults train two simulated hours (432000 ticks at 60 ticks/s) and write
-//! the eight best genomes as a JS module that wasm.js can load.
+//! the eight best genomes as a JS module that wasm.js can load. Thread count
+//! does not affect results: every worker sees the same tick-start state and
+//! respawns are applied serially in prey-index order.
 
 const std = @import("std");
 const sim = @import("sim.zig");
@@ -18,6 +21,7 @@ pub fn main(init: std.process.Init) !void {
     var ticks: u32 = 432_000;
     var chunk: u32 = 6_000; // progress line every 100 simulated seconds
     var out_path: []const u8 = "trained-genome.js";
+    var threads: usize = 1;
 
     var i: usize = 1;
     while (i < args.len) : (i += 1) {
@@ -37,6 +41,10 @@ pub fn main(init: std.process.Init) !void {
             i += 1;
             if (i == args.len) return usage(io);
             out_path = args[i];
+        } else if (std.mem.eql(u8, args[i], "--threads")) {
+            i += 1;
+            if (i == args.len) return usage(io);
+            threads = std.fmt.parseUnsigned(usize, args[i], 10) catch return usage(io);
         } else {
             return usage(io);
         }
@@ -46,12 +54,13 @@ pub fn main(init: std.process.Init) !void {
     var stdout_buffer: [0x100]u8 = undefined;
     var stdout_writer = std.Io.File.stdout().writer(io, &stdout_buffer);
     const stdout = &stdout_writer.interface;
-
     try stdout.print(
-        "training {d} ticks ({d:.1} sim minutes), seed={d}, prey={d}, predators={d}\n",
-        .{ ticks, @as(f64, @floatFromInt(ticks)) * @as(f64, sim.DT) / 60.0, seed, sim.PREY_COUNT, sim.PREDATOR_COUNT },
+        "training {d} ticks ({d:.1} sim minutes), seed={d}, threads={d}, prey={d}, predators={d}\n",
+        .{ ticks, @as(f64, @floatFromInt(ticks)) * @as(f64, sim.DT) / 60.0, seed, threads, sim.PREY_COUNT, sim.PREDATOR_COUNT },
     );
+    try stdout.flush();
 
+    sim.setThreads(threads);
     sim.resetSim(seed);
     const started = std.Io.Timestamp.now(io, .awake);
 
@@ -68,26 +77,35 @@ pub fn main(init: std.process.Init) !void {
         );
         try stdout.flush();
     }
+    sim.shutdownThreads();
 
     const elapsed_ms = started.durationTo(std.Io.Timestamp.now(io, .awake)).toMilliseconds();
     try stdout.print("done in {d} ms; writing {s}\n", .{ elapsed_ms, out_path });
     try stdout.flush();
-
-    try writeGenomes(io, out_path, seed, ticks, elapsed_ms);
+    try writeGenomes(io, out_path, seed, ticks, elapsed_ms, sim.worker_threads, sim.eliteWeights(), sim.eliteFitness());
 }
 
 fn usage(io: std.Io) !void {
     var buf: [0x100]u8 = undefined;
     var w = std.Io.File.stderr().writer(io, &buf);
     try w.interface.writeAll(
-        \\usage: trainer [--seed N] [--ticks N] [--chunk N] [--out FILE]
+        \\usage: trainer [--seed N] [--ticks N] [--chunk N] [--threads N] [--out FILE]
         \\
     );
     try w.interface.flush();
     std.process.exit(2);
 }
 
-fn writeGenomes(io: std.Io, path: []const u8, seed: u32, ticks: u32, elapsed_ms: i64) !void {
+fn writeGenomes(
+    io: std.Io,
+    path: []const u8,
+    seed: u32,
+    ticks: u32,
+    elapsed_ms: i64,
+    threads: usize,
+    weights: *const [sim.ELITE_COUNT][sim.WEIGHT_COUNT]f32,
+    fitness: *const [sim.ELITE_COUNT]f32,
+) !void {
     var file = try std.Io.Dir.cwd().createFile(io, path, .{});
     defer file.close(io);
 
@@ -104,6 +122,7 @@ fn writeGenomes(io: std.Io, path: []const u8, seed: u32, ticks: u32, elapsed_ms:
         \\  seed: {d},
         \\  ticks: {d},
         \\  elapsedMs: {d},
+        \\  threads: {d},
         \\  preyCount: {d},
         \\  predatorCount: {d},
         \\  eliteCount: {d},
@@ -117,14 +136,13 @@ fn writeGenomes(io: std.Io, path: []const u8, seed: u32, ticks: u32, elapsed_ms:
         seed,
         ticks,
         elapsed_ms,
+        threads,
         sim.PREY_COUNT,
         sim.PREDATOR_COUNT,
         sim.ELITE_COUNT,
         sim.WEIGHT_COUNT,
     });
 
-    const weights = sim.eliteWeights();
-    const fitness = sim.eliteFitness();
     for (weights, 0..) |genome, e| {
         try w.print("  // elite {d}, fitness {d}\n", .{ e, fitness[e] });
         try w.writeAll("  ");

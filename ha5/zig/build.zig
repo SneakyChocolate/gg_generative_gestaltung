@@ -69,14 +69,21 @@ pub fn build(b: *std.Build) void {
     const seed = b.option(u32, "seed", "Trainer RNG seed") orelse 1234;
     const ticks = b.option(u32, "ticks", "Ticks to train (60 ticks = 1 sim second)") orelse 432_000;
     const chunk = b.option(u32, "chunk", "Ticks between progress lines") orelse 6_000;
+    // Benchmarks can write elsewhere without touching the committed asset.
+    const out = b.option([]const u8, "out", "Output path for the trained genome") orelse "trained-genome.js";
+    // Parallel prey workers. Thread count does not change results (verified
+    // by identical elites at -Dthreads=1 and -Dthreads=16).
+    const threads = b.option(usize, "threads", "Parallel trainer workers (default: CPU count)") orelse
+        (std.Thread.getCpuCount() catch 1);
 
     const run_trainer = b.addRunArtifact(trainer);
     run_trainer.setCwd(b.path("."));
     run_trainer.addArgs(&.{
-        "--seed", b.fmt("{d}", .{seed}),
-        "--ticks", b.fmt("{d}", .{ticks}),
-        "--chunk", b.fmt("{d}", .{chunk}),
-        "--out", "trained-genome.js",
+        "--seed",    b.fmt("{d}", .{seed}),
+        "--ticks",   b.fmt("{d}", .{ticks}),
+        "--chunk",   b.fmt("{d}", .{chunk}),
+        "--threads", b.fmt("{d}", .{threads}),
+        "--out",     out,
     });
     b.step("train", "Run headless training and write trained-genome.js")
         .dependOn(&run_trainer.step);

@@ -17,9 +17,9 @@ The v1 API was only a bridge proof. The real simulation moves **all state into Z
 
 | Topic | Decision |
 |---|---|
-| Population | 2000 prey, 10 predators. Single source of truth: `PREY_COUNT` / `PREDATOR_COUNT` in `sim.zig`; JS and trainer read them. Fixed-size arrays use exactly their sum |
-| Boundary | No bounding box. Soft radial fence: passive energy drain starts at radius 15 (half the old box's largest half-extent, 30) and rises linearly at 10 energy/s per metre, so radius 30 and beyond is lethal for prey |
-| Predators | Scripted predictive nearest-prey chase; immortal; bigger and faster than prey but less agile (steering slew rate and wider turning). Wider catch radius behind to punish trailing |
+| Population | 2000 prey, 30 predators. Single source of truth: `PREY_COUNT` / `PREDATOR_COUNT` in `sim.zig`; JS and trainer read them. Fixed-size arrays use exactly their sum |
+| Boundary | No bounding box or ceiling. Prey roam freely inside radius 50. Soft radial fence: crossing 50 costs 10 energy/s immediately (regen is 3/s) plus 50 energy/s per extra metre, uncapped, so radius 100 is lethal. Hard floor at `y = -15` clamps and damped-reflects all agents; prey lose 70 energy per hit |
+| Predators | Scripted predictive nearest-prey chase; immortal; 3× larger model, faster than prey but less agile (steering slew rate and wider turning). Eat radius 3.6 (up to ~6.48 behind) to match the size, punishing trailing |
 | Prey brains | Shared MLP: **18 inputs → 12 hidden → 3 outputs** (`tanh`), outputs = commanded thrust |
 | Energy | Fixed regeneration per tick; cost is proportional to `||thrust||²`. Passive drag means keeping speed requires thrust, so fast cruising costs more. Braking also costs. Radial drain punishes distance from the centre instead of wall bounces |
 | Predation | Proximity radius + cooldown, instant eat, no physical fish-fish collisions |
@@ -48,11 +48,11 @@ vel    += (thrust - drag * vel) * dt
 pos    += vel * dt
 ```
 
-Prey die once `energy <= 0`; reported energy is clamped to `[0, maxEnergy]` for rendering and fitness. During the 5 s grace period energy is floored so nobody dies. There is no wall clamp or velocity reflection: `radialDrain(pos) = 10 * max(0, |pos| - 15)` is subtracted every tick, with no upper cap, so beyond radius 30 even a motionless prey loses energy far faster than the 3/s regen. Predators ignore this drain.
+Prey die once `energy <= 0`; reported energy is clamped to `[0, maxEnergy]` for rendering and fitness. During the 5 s grace period energy is floored so nobody dies. There is no side or ceiling clamp: `radialDrain(pos) = 0` for `|pos| < 50`, otherwise `10 + 50 * (|pos| - 50)`, subtracted every tick with no upper cap. Even just outside radius 50 a motionless prey loses more than the 3/s regen, and by radius 100 the drain is 2510/s. Predators ignore this drain. The only hard boundary is the floor at `y = -15`: crossing it clamps `y`, reflects `vel.y` with 0.5 damping and subtracts 70 energy from prey (predators just bounce). `respawn()` also clamps the child's `y` so it never starts below the floor.
 
 ### Neural network
 
-18 inputs: own velocity (3), normalized energy (1), nearest predator relative position + velocity (6), average neighbour velocity (3), neighbour count (1), normalized distance from tank centre (1), previous thrust (3). Distance is 0 at the centre and 1 at radius 30.
+18 inputs: own velocity (3), normalized energy (1), nearest predator relative position + velocity (6), average neighbour velocity (3), neighbour count (1), normalized distance from tank centre (1), previous thrust (3). Distance is 0 at the centre and 1 at radius 50.
 
 Outputs are 3 thrust components in `[-1, 1]`, scaled by the prey's max acceleration. Weight count: `18*12 + 12 + 12*3 + 3 = 267`; about 134k MACs per tick for 500 fish — cheap.
 
@@ -83,8 +83,9 @@ The replacement chooses one **alive** prey as parent, copies its genome, mutates
 | drag | 0.8 /s |
 | regen | 3.0 /s |
 | acceleration cost `k` | 0.05 |
-| radial drain start / rate | 15 / 10 energy per metre per second |
-| eat radius / cooldown | 1.2 (up to ~2.16 behind) / 0.01 s |
+| free radius / drain at boundary / slope | 50 / 10 energy/s / 50 energy/s per metre |
+| floor height / penalty | -15 / 70 energy per hit |
+| eat radius / cooldown | 3.6 (up to ~6.48 behind) / 0.01 s |
 | perception radius | 12 |
 | grace period | 5 s |
 
@@ -177,7 +178,7 @@ bits; regenerate the asset whenever simulation constants change.
 ## Implementation phases
 
 1. Replace v1 ABI with v2 in `zig/src/sim.zig` and `build.zig`; update `wasm.js` and `zig-demo.js` accordingly.
-2. Core movement: drag, thrust, acceleration cost, energy, radial drain.
+2. Core movement: drag, thrust, acceleration cost, energy, radial drain, floor collision.
 3. Spatial grid, scripted predators, predation/cooldown and respawn.
 4. MLP inference, mutation, single-parent selection, grace period and seeded RNG.
 5. Stats/events exports plus a headless Node test harness.
