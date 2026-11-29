@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
+import { addZigSchool } from './zig-demo.js';
 
 const WATER_COLOR = 0x0a4a6e;
 export const TANK = new THREE.Vector3(60, 30, 40);
@@ -66,3 +67,6 @@ addEventListener('resize', () => {
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
 });
+
+// Demo: agents whose simulation runs in the Zig wasm module.
+addZigSchool(scene, agents, 64, TANK).catch(error => console.error(error));
