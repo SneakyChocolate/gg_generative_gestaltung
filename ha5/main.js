@@ -1,13 +1,22 @@
 import * as THREE from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { VignetteShader } from 'three/addons/shaders/VignetteShader.js';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { addZigSchool } from './zig-demo.js';
+import { addCaustics, causticUniforms } from './caustics.js';
+import { GodRaysPass } from './godrays.js';
 
-const WATER_COLOR = 0x0a4a6e;
+const WATER_COLOR = 0x0e2a36;
 export const TANK = new THREE.Vector3(60, 30, 40);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(WATER_COLOR);
-scene.fog = new THREE.FogExp2(WATER_COLOR, 0.02);
+scene.fog = new THREE.FogExp2(WATER_COLOR, 0.04);
 
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 500);
 camera.position.set(0, 0, 55);
@@ -15,7 +24,57 @@ camera.position.set(0, 0, 55);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
 document.body.appendChild(renderer.domElement);
+
+// HDRI: "Kloppenheim 02" von Greg Zaal, Poly Haven, CC0, https://polyhaven.com/a/kloppenheim_02
+const pmrem = new THREE.PMREMGenerator(renderer);
+new RGBELoader().load('assets/kloppenheim_02_1k.hdr', hdr => {
+  scene.environment = pmrem.fromEquirectangular(hdr).texture;
+  hdr.dispose();
+  pmrem.dispose();
+});
+
+// Quelle: three.js EffectComposer, https://threejs.org/docs/#examples/en/postprocessing/EffectComposer
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+// Quelle: three.js UnrealBloomPass, https://threejs.org/docs/#examples/en/postprocessing/UnrealBloomPass
+composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.6, 0.4, 0.85));
+// Quelle: three.js ShaderPass, https://threejs.org/docs/#examples/en/postprocessing/EffectComposer
+const waterPass = new ShaderPass({
+  uniforms: {
+    tDiffuse: { value: null },
+    time: { value: 0 },
+    tint: { value: new THREE.Color(0.9, 1.1, 1.0) },
+  },
+  vertexShader: /* glsl */`
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }`,
+  fragmentShader: /* glsl */`
+    uniform sampler2D tDiffuse;
+    uniform float time;
+    uniform vec3 tint;
+    varying vec2 vUv;
+    void main() {
+      vec2 uv = vUv;
+      uv.x += sin(uv.y * 10.0 + time) * 0.002;
+      vec4 texel = texture2D(tDiffuse, uv);
+      gl_FragColor = vec4(texel.rgb * tint, texel.a);
+    }`,
+});
+composer.addPass(waterPass);
+// Quelle: three.js VignetteShader, https://github.com/mrdoob/three.js/blob/r160/examples/jsm/shaders/VignetteShader.js
+composer.addPass(new ShaderPass(VignetteShader));
+composer.addPass(new OutputPass());
+
+let postprocessing = true;
+addEventListener('keydown', e => {
+  if (e.code === 'KeyP') postprocessing = !postprocessing;
+});
 
 const controls = new PointerLockControls(camera, renderer.domElement);
 renderer.domElement.addEventListener('click', () => controls.lock());
@@ -32,25 +91,61 @@ function moveCamera(dt) {
   camera.position.y += axis('Space', 'ShiftLeft') * SPEED * dt;
 }
 
-scene.add(new THREE.HemisphereLight(0x9fd8ff, 0x0a2a3e, 1.2));
-const sun = new THREE.DirectionalLight(0xffffff, 1.5);
-sun.position.set(10, 40, 10);
+scene.add(new THREE.HemisphereLight(0x4a8ab0, 0x02121c, 0.5));
+const sun = new THREE.DirectionalLight(0xcfeeff, 2.0);
+sun.position.set(0, 40, 0);
 scene.add(sun);
 
 const floor = new THREE.Mesh(
   new THREE.PlaneGeometry(300, 300),
-  new THREE.MeshStandardMaterial({ color: 0xc2b280, roughness: 1 })
+  new THREE.MeshStandardMaterial({ color: 0x4a4434, roughness: 1 })
 );
 floor.rotation.x = -Math.PI / 2;
 floor.position.y = -TANK.y / 2;
+addCaustics(floor.material, 0.2);
 scene.add(floor);
 
-const reference = new THREE.Mesh(
-  new THREE.BoxGeometry(1, 1, 1),
-  new THREE.MeshStandardMaterial({ color: 0xff5533 })
-);
-reference.position.set(0, -TANK.y / 2 + 2.5, 0);
-scene.add(reference);
+// Quelle: three.js Points + ShaderMaterial, https://threejs.org/docs/#api/en/objects/Points, https://threejs.org/docs/#api/en/materials/ShaderMaterial
+const SNOW_COUNT = 4000;
+const SNOW_BOX = 40;
+const snowPositions = new Float32Array(SNOW_COUNT * 3).map(() => Math.random() * SNOW_BOX);
+const snowGeometry = new THREE.BufferGeometry();
+snowGeometry.setAttribute('position', new THREE.BufferAttribute(snowPositions, 3));
+const snow = new THREE.Points(snowGeometry, new THREE.ShaderMaterial({
+  uniforms: {
+    time: { value: 0 },
+    box: { value: SNOW_BOX },
+    drift: { value: new THREE.Vector3(0.15, -0.35, 0.1) },
+    scale: { value: innerHeight * renderer.getPixelRatio() / 2 },
+  },
+  vertexShader: /* glsl */`
+    uniform float time;
+    uniform float box;
+    uniform vec3 drift;
+    uniform float scale;
+    varying float vAlpha;
+    void main() {
+      vec3 halfBox = vec3(box * 0.5);
+      vec3 p = mod(position + time * drift - cameraPosition + halfBox, box) + cameraPosition - halfBox;
+      vec4 mv = viewMatrix * vec4(p, 1.0);
+      float dist = -mv.z;
+      vAlpha = smoothstep(0.3, 4.0, dist) * (1.0 - smoothstep(box * 0.25, box * 0.5, length(p - cameraPosition)));
+      gl_PointSize = 0.12 * scale / max(dist, 0.1);
+      gl_Position = projectionMatrix * mv;
+    }`,
+  fragmentShader: /* glsl */`
+    varying float vAlpha;
+    void main() {
+      float d = length(gl_PointCoord - 0.5);
+      float a = (1.0 - smoothstep(0.1, 0.5, d)) * vAlpha * 0.45;
+      gl_FragColor = vec4(vec3(0.55, 0.7, 0.72), a);
+    }`,
+  transparent: true,
+  depthWrite: false,
+}));
+snow.frustumCulled = false;
+scene.add(snow);
+composer.insertPass(new GodRaysPass(scene, camera, TANK.y / 2, [snow]), 1);
 
 export const agents = [];
 
@@ -59,13 +154,19 @@ renderer.setAnimationLoop(() => {
   const dt = clock.getDelta();
   agents.forEach(a => a.update?.(dt));
   moveCamera(dt);
-  renderer.render(scene, camera);
+  waterPass.uniforms.time.value = clock.elapsedTime;
+  snow.material.uniforms.time.value = clock.elapsedTime;
+  causticUniforms.causticTime.value = clock.elapsedTime;
+  if (postprocessing) composer.render(dt);
+  else renderer.render(scene, camera);
 });
 
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
+  composer.setSize(innerWidth, innerHeight);
+  snow.material.uniforms.scale.value = innerHeight * renderer.getPixelRatio() / 2;
 });
 
 // Demo: agents whose simulation runs in the Zig wasm module.
