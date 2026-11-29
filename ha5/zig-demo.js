@@ -107,6 +107,11 @@ export async function addZigSchool(scene, agents, settings = {}, follow) {
     predatorMesh.material = useMatcap ? predatorMatcap : predatorMaterial;
   });
 
+  let glowing = false;
+  addEventListener('keydown', e => {
+    if (e.code === 'KeyG') glowing = !glowing;
+  });
+
   const dummy = new THREE.Object3D();
   const direction = new THREE.Vector3();
   let time = 0;
@@ -153,7 +158,11 @@ export async function addZigSchool(scene, agents, settings = {}, follow) {
       predatorMesh.count = q;
       preyMesh.instanceMatrix.needsUpdate = true;
       predatorMesh.instanceMatrix.needsUpdate = true;
-      predatorMaterial.emissiveIntensity = 1.2 + 0.4 * Math.sin((time += dt) * 3);
+      // Dim pulse by default; KeyG switches on the bright debug glow.
+      predatorMaterial.emissiveIntensity = glowing
+        ? 12 + 4 * Math.sin(time * 3)
+        : 1.2 + 0.4 * Math.sin(time * 3);
+      time += dt;
       fishUniforms.fishTime.value = time;
     },
   });

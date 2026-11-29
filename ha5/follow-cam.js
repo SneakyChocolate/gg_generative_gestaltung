@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-const KEY_TOGGLE = 'KeyF';
+const KEY_TOGGLE = 'KeyC';
 const KEY_VIEW = 'KeyV';
 const KEY_NEXT = 'KeyN';
 const DEFAULT_FOV = 60;
@@ -13,7 +13,7 @@ const SMOOTHING = 6;
 
 /**
  * Follow-fish camera. The simulation fills id/position/direction/size each
- * frame; update() places the camera. F toggles, V first/third person,
+ * frame; update() places the camera. C toggles, V first/third person,
  * N next fish, mouse wheel zooms (distance in third person, fov in first).
  */
 export function createFollowCam(camera) {
