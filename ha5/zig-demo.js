@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ZigSimulation } from './wasm.js';
+import { ZigSimulation, RENDER_STRIDE } from './wasm.js';
 import { addCaustics } from './caustics.js';
 
 const SEED = 1234;
@@ -113,7 +113,7 @@ export async function addZigSchool(scene, agents, settings = {}) {
       let p = 0;
       let q = 0;
       for (let i = 0; i < count; i++) {
-        const b = i * 8;
+        const b = i * RENDER_STRIDE;
         const isPredator = data[b + 7] > 0.5;
 
         dummy.position.set(data[b], data[b + 1], data[b + 2]);

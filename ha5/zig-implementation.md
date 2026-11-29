@@ -17,7 +17,7 @@ The v1 API was only a bridge proof. The real simulation moves **all state into Z
 
 | Topic | Decision |
 |---|---|
-| Population | 500 prey, 10 predators, tank half-extents `(30, 15, 20)`. Single source of truth: `PREY_COUNT` / `PREDATOR_COUNT` in `sim.zig`; JS and trainer read them |
+| Population | 2000 prey, 10 predators, tank half-extents `(30, 15, 20)`. Single source of truth: `PREY_COUNT` / `PREDATOR_COUNT` in `sim.zig`; JS and trainer read them. Fixed-size arrays use exactly their sum |
 | Predators | Scripted predictive nearest-prey chase; immortal; bigger and faster than prey but less agile (steering slew rate and wider turning). Wider catch radius behind to punish trailing |
 | Prey brains | Shared MLP: **18 inputs → 12 hidden → 3 outputs** (`tanh`), outputs = commanded thrust |
 | Energy | Fixed regeneration per tick; cost is proportional to `||thrust||²`. Passive drag means keeping speed requires thrust, so fast cruising costs more. Braking also costs. Small fixed penalty on wall bounce |
@@ -25,7 +25,7 @@ The v1 API was only a bridge proof. The real simulation moves **all state into Z
 | Reproduction | On prey death: clone one alive prey's weights, mutate only weights; base stats never mutate |
 | Bootstrap | Random genomes, 5 s grace period with no deaths |
 | Determinism | Zig PRNG, `reset(seed)`; counts come from Zig constants |
-| Fast-forward | `stepMany(n, dt)` exposed; native Zig trainer runs 2 simulated hours (~432k ticks) in ~1–2 min |
+| Fast-forward | `stepMany(n, dt)` exposed; native Zig trainer runs 2 simulated hours (~432k ticks) in ~7 min at 2000 prey |
 | Persistence | Top 8 genomes saved as `zig/trained-genome.js`; browser seeds 20% prey from them, 80% stay random |
 | Render contract | 8-float `Float32Array` row + separate `Uint32Array` ids |
 
@@ -33,7 +33,7 @@ The v1 API was only a bridge proof. The real simulation moves **all state into Z
 
 ### State ownership
 
-Zig owns everything: positions, velocities, energy, age, generation, ids, genomes, RNG and stats. JS never writes agent state; it only reads views. Use SoA arrays for cache-friendly iteration and a uniform spatial hash grid (cell size ≈ perception radius) to avoid 500×500 neighbour scans.
+Zig owns everything: positions, velocities, energy, age, generation, ids, genomes, RNG and stats. JS never writes agent state; it only reads views. Use SoA arrays for cache-friendly iteration and a uniform spatial hash grid (cell size ≈ perception radius) to avoid all-pairs neighbour scans.
 
 ### Movement and energy
 
@@ -47,7 +47,7 @@ vel    += (thrust - drag * vel) * dt
 pos    += vel * dt
 ```
 
-Clamp `energy` to `[0, maxEnergy]`; die at 0. During the 5 s grace period, clamp energy so nobody dies. On wall clamp/reflection, subtract a small fixed energy penalty and damp the reflected velocity component.
+Prey die once `energy <= 0`; reported energy is clamped to `[0, maxEnergy]` for rendering and fitness. During the 5 s grace period energy is floored so nobody dies. On wall clamp/reflection, subtract a fixed energy penalty (`WALL_PENALTY`) and damp the reflected velocity component.
 
 ### Neural network
 
@@ -93,7 +93,7 @@ Replaces the v1 exports (`alloc_agents`, `free_agents`, `step(offset, …)`). Ex
 
 ```text
 version()                    -> u32       // 3
-prey_count()                 -> u32       // 500
+prey_count()                 -> u32       // 2000
 predator_count()             -> u32       // 10
 reset(seed)                  -> void
 step(dt)                     -> void
@@ -112,8 +112,7 @@ elite_ptr()                  -> usize     // Float32Array, ELITE_COUNT * 267
 elite_count()                -> u32       // 8
 genome_len()                 -> u32       // 267
 genome_input_ptr()           -> usize     // writable Float32Array for importing elites
-import_elites()              -> void
-reset_with_elites(seed, fraction) -> void
+reset_with_elites(seed, fraction) -> void // installs them, then seeds prey
 ```
 
 ### Render row (8 floats)
@@ -124,7 +123,7 @@ reset_with_elites(seed, fraction) -> void
 
 ### Stats row (8 floats)
 
-`time, maxGeneration, deaths, births, bestEnergy, avgEnergy, preyAlive, predatorEats`
+`time, maxGeneration, deaths, births, bestFitness, avgEnergy, preyAlive, eats`
 
 ### Event row (6 floats)
 
@@ -136,7 +135,7 @@ reset_with_elites(seed, fraction) -> void
 
 ```js
 const sim = await ZigSimulation.create({ seed: 1234 });
-sim.prey;              // 500, from wasm
+sim.prey;              // 2000, from wasm
 sim.predators;         // 10, from wasm
 
 sim.step(dt);          // one fixed tick, or sim.stepMany(5, dt)
@@ -145,7 +144,7 @@ sim.ids;               // Uint32Array view
 sim.stats;             // Float32Array view
 sim.events;            // Float32Array view
 sim.elites;            // Float32Array view of current elite pool
-sim.reset(1235);       // optional, trained by default
+sim.reset({ seed: 1235 });  // optional, trained by default
 ```
 
 By default `create()`/`reset()` load `zig/trained-genome.js` into the input
@@ -166,7 +165,9 @@ zig build train               # 432000 ticks, write trained-genome.js
 ./zig-out/bin/trainer --seed 1234 --ticks 432000 --out trained-genome.js
 ```
 
-Progress is printed every simulated minute. The top 8 genomes by fitness are
+Progress is printed every `chunk` ticks (6000 by default = 100 simulated
+seconds); `zig build train -Dseed=N -Dticks=N -Dchunk=N` overrides the defaults.
+The top 8 genomes by fitness are
 written as a JS module (~27 KB) with `meta` (including `preyCount` and
 `predatorCount` from the same Zig constants) and `elites` exports. Native and
 wasm builds share source but floating-point results may differ in the last
@@ -188,7 +189,7 @@ Headless Node script loads `zig/zig-out/bin/sim.wasm` directly and runs 10k–60
 
 - population matches Zig's `prey_count()` + `predator_count()`;
 - no NaN/Inf in positions, velocities, energies or weights;
-- energy stays within `[0, maxEnergy]`;
+- energy is finite and prey die at/below 0;
 - births/deaths counters increase and events are well-formed;
 - same seed produces the same snapshot hash;
 - step time stays under ~8 ms for the Zig-defined population;

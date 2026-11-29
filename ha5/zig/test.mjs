@@ -38,7 +38,7 @@ function check(s) {
   const predators = api.predator_count();
   const expected = prey + predators;
   assert.equal(s.count, expected, 'render count matches Zig population constants');
-  assert.equal(s.render.length, expected * 8);
+  assert.equal(s.render.length, expected * api.render_stride());
   assert.equal(s.ids.length, expected);
   assert.equal(s.stats[6], prey, 'prey population stays at the Zig constant');
 
@@ -48,7 +48,7 @@ function check(s) {
 
   assert.equal(new Set(s.ids).size, expected, 'agent ids are unique');
   for (let i = 0; i < s.count; i++) {
-    const b = i * 8;
+    const b = i * api.render_stride();
     const dirLen = Math.hypot(s.render[b + 3], s.render[b + 4], s.render[b + 5]);
     assert.ok(Math.abs(dirLen - 1) < 1e-3, 'direction is normalized');
     assert.ok(s.render[b + 7] === 0 || s.render[b + 7] === 1, 'kind is 0 or 1');

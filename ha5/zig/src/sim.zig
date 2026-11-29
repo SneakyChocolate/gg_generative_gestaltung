@@ -13,11 +13,12 @@ pub const VERSION: u32 = 3;
 pub const PREY_COUNT: usize = 2000;
 pub const PREDATOR_COUNT: usize = 10;
 
-const MAX_AGENTS: usize = 2048;
-comptime {
-    if (PREY_COUNT + PREDATOR_COUNT > MAX_AGENTS) @compileError("population exceeds MAX_AGENTS");
-}
-const FIXED_DT: f32 = 1.0 / 60.0;
+// Fixed-size wasm arrays hold exactly the configured population. Counts are
+// compile-time constants, so no spare capacity or runtime ceiling is needed.
+const MAX_AGENTS: usize = PREY_COUNT + PREDATOR_COUNT;
+
+// Shared with the native trainer so headless and browser runs use one clock.
+pub const DT: f32 = 1.0 / 60.0;
 
 // Rendering / ABI layouts.
 const RENDER_STRIDE: u32 = 8;
@@ -49,7 +50,7 @@ const PRED_MAX_ACCEL: f32 = 20;
 const DRAG: f32 = 0.8;
 const REGEN: f32 = 3;
 const ACCEL_COST: f32 = 0.05;
-const WALL_PENALTY: f32 = 2;
+const WALL_PENALTY: f32 = 30;
 const MAX_ENERGY: f32 = 100;
 const INITIAL_ENERGY: f32 = 100;
 const EAT_RADIUS: f32 = 1.2;
@@ -131,8 +132,6 @@ var elite_generation: [ELITE_COUNT]u32 = undefined;
 var elite_fitness: [ELITE_COUNT]f32 = undefined;
 var genome_input: [ELITE_COUNT * WEIGHT_COUNT]f32 = undefined;
 
-var num_prey: usize = PREY_COUNT;
-var num_predators: usize = PREDATOR_COUNT;
 var sim_time: f32 = 0;
 var accumulator: f32 = 0;
 var next_id: u32 = 1;
@@ -245,7 +244,7 @@ fn cellIndex(p: Vec3) usize {
 
 fn rebuildGrid() void {
     for (&grid_heads) |*head| head.* = -1;
-    for (0..num_prey) |i| {
+    for (0..PREY_COUNT) |i| {
         const c = cellIndex(agents[i].pos);
         grid_next[i] = grid_heads[c];
         grid_heads[c] = @intCast(i);
@@ -264,7 +263,7 @@ fn buildInput(idx: usize, input: *[INPUTS]f32) void {
     var best_dist2: f32 = 1e30;
     var pred_rel_pos = Vec3{};
     var pred_rel_vel = Vec3{};
-    for (num_prey..num_prey + num_predators) |j| {
+    for (PREY_COUNT..PREY_COUNT + PREDATOR_COUNT) |j| {
         const rel = agents[j].pos.sub(self.pos);
         const d2 = rel.lengthSq();
         if (d2 < best_dist2) {
@@ -358,34 +357,30 @@ fn bounce(a: *Agent, energy_penalty: bool) void {
     for (0..3) |axis| {
         const p = coord(a.pos, axis);
         const limit = half_extent[axis];
-        if (p > limit) {
-            setCoord(&a.pos, axis, limit);
-            setCoord(&a.vel, axis, -coord(a.vel, axis) * 0.5);
-            if (energy_penalty) a.energy -= WALL_PENALTY;
-        } else if (p < -limit) {
-            setCoord(&a.pos, axis, -limit);
-            setCoord(&a.vel, axis, -coord(a.vel, axis) * 0.5);
-            if (energy_penalty) a.energy -= WALL_PENALTY;
-        }
+        if (p >= -limit and p <= limit) continue;
+
+        setCoord(&a.pos, axis, if (p > limit) limit else -limit);
+        setCoord(&a.vel, axis, -coord(a.vel, axis) * 0.5);
+        if (energy_penalty) a.energy -= WALL_PENALTY;
     }
 }
 
 fn selectParent(exclude: usize) usize {
     var total: f32 = 0;
-    for (0..num_prey) |i| {
+    for (0..PREY_COUNT) |i| {
         if (i == exclude or !agents[i].alive) continue;
         total += agents[i].fitness + 0.01;
     }
 
     if (total <= 0) {
-        for (0..num_prey) |i| {
+        for (0..PREY_COUNT) |i| {
             if (i != exclude and agents[i].alive) return i;
         }
         return 0;
     }
 
     var pick = randomFloat() * total;
-    for (0..num_prey) |i| {
+    for (0..PREY_COUNT) |i| {
         if (i == exclude or !agents[i].alive) continue;
         pick -= agents[i].fitness + 0.01;
         if (pick <= 0) return i;
@@ -444,7 +439,7 @@ fn respawn(idx: usize, cause: u8, parent_opt: ?usize) void {
 }
 
 fn trackBest() void {
-    for (0..num_prey) |i| {
+    for (0..PREY_COUNT) |i| {
         const f = agents[i].fitness;
         if (f <= elite_fitness[ELITE_COUNT - 1]) continue;
 
@@ -464,7 +459,7 @@ fn trackBest() void {
 /// Overwrite part of the prey population with mutated elites, for loading
 /// pretrained weights while keeping diversity.
 fn seedFromElites(fraction: f32) void {
-    const count: usize = @intFromFloat(@as(f32, @floatFromInt(num_prey)) * clamp01(fraction));
+    const count: usize = @intFromFloat(@as(f32, @floatFromInt(PREY_COUNT)) * clamp01(fraction));
     for (0..count) |i| {
         const pick: usize = @intFromFloat(randomFloat() * @as(f32, @floatFromInt(ELITE_COUNT)));
         const e = @min(pick, ELITE_COUNT - 1);
@@ -478,7 +473,7 @@ fn seedFromElites(fraction: f32) void {
 }
 
 fn refreshOutputs() void {
-    const total = num_prey + num_predators;
+    const total = PREY_COUNT + PREDATOR_COUNT;
     var energy_sum: f32 = 0;
     var max_generation: u32 = 0;
 
@@ -501,11 +496,11 @@ fn refreshOutputs() void {
             render_buffer[b + 5] = 1;
         }
 
-        render_buffer[b + 6] = if (i < num_prey) clamp01(a.energy / MAX_ENERGY) else 1;
-        render_buffer[b + 7] = if (i < num_prey) 0 else 1;
+        render_buffer[b + 6] = if (i < PREY_COUNT) clamp01(a.energy / MAX_ENERGY) else 1;
+        render_buffer[b + 7] = if (i < PREY_COUNT) 0 else 1;
         ids_buffer[i] = a.id;
 
-        if (i < num_prey) {
+        if (i < PREY_COUNT) {
             energy_sum += a.energy;
             max_generation = @max(max_generation, a.generation);
         }
@@ -516,8 +511,8 @@ fn refreshOutputs() void {
     stats_buffer[2] = @floatFromInt(deaths_total);
     stats_buffer[3] = @floatFromInt(births_total);
     stats_buffer[4] = best_fitness;
-    stats_buffer[5] = if (num_prey > 0) energy_sum / @as(f32, @floatFromInt(num_prey)) else 0;
-    stats_buffer[6] = @floatFromInt(num_prey);
+    stats_buffer[5] = if (PREY_COUNT > 0) energy_sum / @as(f32, @floatFromInt(PREY_COUNT)) else 0;
+    stats_buffer[6] = @floatFromInt(PREY_COUNT);
     stats_buffer[7] = @floatFromInt(eats_total);
 }
 
@@ -537,7 +532,7 @@ fn tick(h: f32) void {
     rebuildGrid();
 
     // Prey: NN decides thrust, energy pays for it, then integrate.
-    for (0..num_prey) |i| {
+    for (0..PREY_COUNT) |i| {
         var a = &agents[i];
         var input: [INPUTS]f32 = undefined;
         buildInput(i, &input);
@@ -569,13 +564,13 @@ fn tick(h: f32) void {
 
     // Predators: predictive nearest-prey chase. Faster and stronger than prey,
     // but still less agile (lower accel and a slew-rate limit).
-    for (num_prey..num_prey + num_predators) |i| {
+    for (PREY_COUNT..PREY_COUNT + PREDATOR_COUNT) |i| {
         var a = &agents[i];
 
         var target = Vec3{};
         var target_vel = Vec3{};
         var best_dist2: f32 = 1e30;
-        for (0..num_prey) |j| {
+        for (0..PREY_COUNT) |j| {
             const rel = agents[j].pos.sub(a.pos);
             const d2 = rel.lengthSq();
             if (d2 < best_dist2) {
@@ -613,7 +608,7 @@ fn tick(h: f32) void {
     // Predation: proximity + cooldown, no physical collision. The catch
     // radius is wider behind the predator, so trailing in its wake is risky.
     if (!in_grace) {
-        for (num_prey..num_prey + num_predators) |pi| {
+        for (PREY_COUNT..PREY_COUNT + PREDATOR_COUNT) |pi| {
             const pred = agents[pi];
             if (pred.cooldown > 0) continue;
 
@@ -628,7 +623,7 @@ fn tick(h: f32) void {
                 fz = pred.vel.z * inv;
             }
 
-            for (0..num_prey) |i| {
+            for (0..PREY_COUNT) |i| {
                 const rel = agents[i].pos.sub(pred.pos);
                 const d2 = rel.lengthSq();
                 var radius = EAT_RADIUS;
@@ -709,8 +704,6 @@ export fn predator_count() u32 {
 
 export fn reset(seed: u32) void {
     rng_state = @as(u64, seed) | 1;
-    num_prey = PREY_COUNT;
-    num_predators = PREDATOR_COUNT;
 
     sim_time = 0;
     accumulator = 0;
@@ -732,8 +725,8 @@ export fn reset(seed: u32) void {
         for (&elite_weights[e]) |*w| w.* = 0;
     }
 
-    for (0..num_prey) |i| initPrey(i);
-    for (0..num_predators) |i| initPredator(num_prey + i);
+    for (0..PREY_COUNT) |i| initPrey(i);
+    for (0..PREDATOR_COUNT) |i| initPredator(PREY_COUNT + i);
 
     trackBest();
     refreshOutputs();
@@ -787,10 +780,6 @@ fn loadInputElites() void {
     best_fitness = 0;
 }
 
-export fn import_elites() void {
-    loadInputElites();
-}
-
 export fn reset_with_elites(seed: u32, fraction: f32) void {
     // `reset` clears the elite pool, so reload the imported genomes afterwards.
     reset(seed);
@@ -803,14 +792,14 @@ export fn step(dt: f32) void {
     if (!(dt > 0)) return;
     accumulator += @min(dt, 0.1);
     var steps: u32 = 0;
-    while (accumulator >= FIXED_DT and steps < 4) : (steps += 1) {
-        tick(FIXED_DT);
-        accumulator -= FIXED_DT;
+    while (accumulator >= DT and steps < 4) : (steps += 1) {
+        tick(DT);
+        accumulator -= DT;
     }
 }
 
 export fn stepMany(n: u32, dt: f32) void {
-    const h = if (dt > 0) @min(dt, 0.05) else FIXED_DT;
+    const h = if (dt > 0) @min(dt, 0.05) else DT;
     var i: u32 = 0;
     while (i < n) : (i += 1) tick(h);
     accumulator = 0;
@@ -821,7 +810,7 @@ export fn render_ptr() usize {
 }
 
 export fn render_count() u32 {
-    return @intCast(num_prey + num_predators);
+    return @intCast(PREY_COUNT + PREDATOR_COUNT);
 }
 
 export fn render_stride() u32 {

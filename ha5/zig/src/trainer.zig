@@ -9,8 +9,6 @@
 const std = @import("std");
 const sim = @import("sim.zig");
 
-const DT: f32 = 1.0 / 60.0;
-
 pub fn main(init: std.process.Init) !void {
     const io = init.io;
     const arena = init.arena.allocator();
@@ -18,7 +16,7 @@ pub fn main(init: std.process.Init) !void {
 
     var seed: u32 = 1234;
     var ticks: u32 = 432_000;
-    var chunk: u32 = 6_000; // progress print every simulated minute
+    var chunk: u32 = 6_000; // progress line every 100 simulated seconds
     var out_path: []const u8 = "trained-genome.js";
 
     var i: usize = 1;
@@ -51,7 +49,7 @@ pub fn main(init: std.process.Init) !void {
 
     try stdout.print(
         "training {d} ticks ({d:.1} sim minutes), seed={d}, prey={d}, predators={d}\n",
-        .{ ticks, @as(f64, @floatFromInt(ticks)) * @as(f64, DT) / 60.0, seed, sim.PREY_COUNT, sim.PREDATOR_COUNT },
+        .{ ticks, @as(f64, @floatFromInt(ticks)) * @as(f64, sim.DT) / 60.0, seed, sim.PREY_COUNT, sim.PREDATOR_COUNT },
     );
 
     sim.resetSim(seed);
@@ -60,7 +58,7 @@ pub fn main(init: std.process.Init) !void {
     var done: u32 = 0;
     while (done < ticks) {
         const n = @min(chunk, ticks - done);
-        sim.stepSim(n, DT);
+        sim.stepSim(n, sim.DT);
         done += n;
 
         const s = sim.stats();

@@ -22,14 +22,15 @@ committed so teammates only need Zig if they change simulation code.
 
 ## Defaults
 
-- 500 prey + 10 predators, tank half-extents `(30, 15, 20)`. Defined once in
+- 2000 prey + 10 predators, tank half-extents `(30, 15, 20)`. Defined once in
   `src/sim.zig` (`PREY_COUNT`, `PREDATOR_COUNT`); JS and the trainer read them.
+  The fixed-size wasm arrays use exactly `PREY_COUNT + PREDATOR_COUNT` slots.
 - Prey: max speed 12, max accel 18. Predators: max speed 40, max accel 20,
-  predictive scripted chase, immortal, eat radius 3.2 (up to ~5.8 behind the
+  predictive scripted chase, immortal, eat radius 1.2 (up to ~2.16 behind the
   predator) with 0.01 s cooldown.
 - Energy: `energy += regen*dt - 0.05 * ||thrust||² * dt`, with `regen = 3`.
   Drag is `0.8/s`, so holding speed requires thrust. Braking costs energy too.
-  Wall bounces cost 2 energy.
+  Wall bounces cost 30 energy per axis crossed.
 - Brains: 18 inputs → 12 hidden → 3 thrust outputs (`tanh`, 267 weights).
 - Evolution: random genomes, 5 s grace period, then on death a child clones
   one alive prey's weights with gaussian mutation (`p=0.08`, `σ=0.25`,
@@ -47,17 +48,24 @@ cd zig
 ./zig-out/bin/trainer --seed 1234 --ticks 432000 --chunk 36000 --out trained-genome.js
 ```
 
-`zig build train` runs those defaults. 432,000 ticks are two simulated hours
-and take roughly 70 seconds. Progress is printed every chunk. The top eight
-genomes by fitness are written to `trained-genome.js` (~27 KB):
+`zig build train` runs those defaults. 432,000 ticks are two simulated hours;
+wall-clock time scales with the prey count (~7 minutes at 2000 prey). Progress
+is printed every chunk. The top eight genomes by fitness are written to
+`trained-genome.js` (~27 KB):
 
 ```js
-export const meta = { version: 3, seed: 1234, ticks: 432000, preyCount: 500, predatorCount: 10, ... };
+export const meta = { version: 3, seed: 1234, ticks: 432000, preyCount: 2000, predatorCount: 10, ... };
 export const elites = new Float32Array([ /* 8 * 267 floats */ ]);
 ```
 
+`zig build train` also accepts `-Dseed=N`, `-Dticks=N` and `-Dchunk=N` for
+one-off runs, e.g. `zig build train -Dseed=42 -Dticks=60000`. Use
+`zig build trainer` to keep the binary and pass arbitrary flags directly.
+
 Regenerate the asset when simulation constants change. `../wasm.js` imports it
 by default and seeds 20% of prey from mutated elites while leaving 80% random.
+It also rejects an asset whose `version`, `preyCount` or `predatorCount` no
+longer matches the wasm module.
 
 ## Exported wasm functions
 
@@ -74,7 +82,7 @@ by default and seeds 20% of prey from mutated elites while leaving 80% random.
 | `stats_ptr()` / `stats_stride()` | `Float32Array`, 8 floats |
 | `event_ptr()` / `event_stride()` / `event_count()` | `Float32Array`, 6 floats per event |
 | `elite_ptr()` / `elite_count()` / `genome_len()` | read current elite pool |
-| `genome_input_ptr()` / `import_elites()` | write 8 × 267 floats, then install them |
+| `genome_input_ptr()` | write 8 × 267 floats; installed by `reset_with_elites()` |
 
 ### Render row (8 floats)
 
@@ -100,7 +108,7 @@ import { ZigSimulation, loadZig, trainedMeta } from '../wasm.js';
 
 const api = await loadZig(); // raw functions, e.g. api.version()
 const sim = await ZigSimulation.create({ seed: 1234 });
-sim.prey;              // 500, read from wasm
+sim.prey;              // 2000, read from wasm
 sim.predators;         // 10, read from wasm
 
 sim.step(dt);          // or sim.stepMany(5, dt)

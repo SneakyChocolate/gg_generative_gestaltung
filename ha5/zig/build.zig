@@ -41,7 +41,6 @@ pub fn build(b: *std.Build) void {
         "elite_count",
         "genome_len",
         "genome_input_ptr",
-        "import_elites",
         "reset_with_elites",
     };
 
@@ -66,9 +65,19 @@ pub fn build(b: *std.Build) void {
         .dependOn(&b.addInstallArtifact(trainer, .{}).step);
 
     // `zig build train` runs 2 simulated hours and writes trained-genome.js.
+    // Override with e.g. `zig build train -Dseed=42 -Dticks=600000 -Dchunk=10000`.
+    const seed = b.option(u32, "seed", "Trainer RNG seed") orelse 1234;
+    const ticks = b.option(u32, "ticks", "Ticks to train (60 ticks = 1 sim second)") orelse 432_000;
+    const chunk = b.option(u32, "chunk", "Ticks between progress lines") orelse 6_000;
+
     const run_trainer = b.addRunArtifact(trainer);
     run_trainer.setCwd(b.path("."));
-    run_trainer.addArgs(&.{ "--seed", "1234", "--ticks", "432000", "--out", "trained-genome.js" });
+    run_trainer.addArgs(&.{
+        "--seed", b.fmt("{d}", .{seed}),
+        "--ticks", b.fmt("{d}", .{ticks}),
+        "--chunk", b.fmt("{d}", .{chunk}),
+        "--out", "trained-genome.js",
+    });
     b.step("train", "Run headless training and write trained-genome.js")
         .dependOn(&run_trainer.step);
 }

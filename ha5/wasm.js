@@ -58,6 +58,17 @@ export class ZigSimulation {
     this.trainedFraction = trainedFraction;
 
     if (trained) {
+      // The asset is generated from sim.zig; reject stale ones after a rebuild.
+      if (trainedMeta.version !== this.api.version()) {
+        throw new Error(`trained-genome.js is ABI v${trainedMeta.version}, wasm is v${this.api.version()}`);
+      }
+      if (trainedMeta.preyCount !== this.api.prey_count() || trainedMeta.predatorCount !== this.api.predator_count()) {
+        throw new Error(
+          `trained-genome.js was trained for ${trainedMeta.preyCount} prey / ${trainedMeta.predatorCount} predators, ` +
+          `but wasm uses ${this.api.prey_count()} / ${this.api.predator_count()}`,
+        );
+      }
+
       const needed = this.api.elite_count() * this.api.genome_len();
       if (trainedElites.length !== needed) {
         throw new Error(`trained-genome.js has ${trainedElites.length} weights, expected ${needed}`);
