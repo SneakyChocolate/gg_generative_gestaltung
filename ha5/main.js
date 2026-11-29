@@ -20,7 +20,7 @@ const SURFACE_Y = -TANK.y / 2 + TANK.y * 3;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(WATER_COLOR);
-scene.fog = new THREE.FogExp2(WATER_COLOR, 0.05);
+scene.fog = new THREE.FogExp2(WATER_COLOR, 0.015);
 
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 500);
 camera.position.set(0, 0, 55);
@@ -132,8 +132,11 @@ const snow = new THREE.Points(snowGeometry, new THREE.ShaderMaterial({
     box: { value: SNOW_BOX },
     drift: { value: new THREE.Vector3(0.15, -0.35, 0.1) },
     scale: { value: innerHeight * renderer.getPixelRatio() / 2 },
+    ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
   },
+  fog: true,
   vertexShader: /* glsl */`
+    #include <fog_pars_vertex>
     uniform float time;
     uniform float box;
     uniform vec3 drift;
@@ -147,13 +150,17 @@ const snow = new THREE.Points(snowGeometry, new THREE.ShaderMaterial({
       vAlpha = smoothstep(0.3, 4.0, dist) * (1.0 - smoothstep(box * 0.25, box * 0.5, length(p - cameraPosition)));
       gl_PointSize = 0.12 * scale / max(dist, 0.1);
       gl_Position = projectionMatrix * mv;
+      vec4 mvPosition = mv;
+      #include <fog_vertex>
     }`,
   fragmentShader: /* glsl */`
+    #include <fog_pars_fragment>
     varying float vAlpha;
     void main() {
       float d = length(gl_PointCoord - 0.5);
       float a = (1.0 - smoothstep(0.1, 0.5, d)) * vAlpha * 0.25;
       gl_FragColor = vec4(vec3(0.2, 0.3, 0.34), a);
+      #include <fog_fragment>
     }`,
   transparent: true,
   depthWrite: false,

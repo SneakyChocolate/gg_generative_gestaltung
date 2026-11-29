@@ -1,0 +1,169 @@
+// Quellen: Deussen et al. (1998), Realistic Modeling and Rendering of Plant Ecosystems, SIGGRAPH (Dichtekarten statt gleichmäßiger Streuung);
+// Bridson (2007), Fast Poisson Disk Sampling in Arbitrary Dimensions, SIGGRAPH Sketches (Platzierung der Büschel);
+// Boulanger, Pattanaik, Bouatouch (2009), Rendering Grass in Real Time with Dynamic Lighting, IEEE CG&A 29(1) (Spitzen, Biegung, Lichtdurchlässigkeit der Halme)
+import * as THREE from 'three';
+import { noise2, smoothstep, flatnessAt, poissonDisk } from './noise.js';
+
+export const plantUniforms = { plantTime: { value: 0 } };
+
+const vertexDeclarations = /* glsl */`
+uniform float plantTime;
+attribute vec4 aSeed;
+varying float vT;
+varying float vX;
+vec3 plantLocal(vec3 world) {
+  return transpose(mat3(instanceMatrix)) * world;
+}
+`;
+
+const fragmentDeclarations = /* glsl */`
+varying float vT;
+varying float vX;
+`;
+
+const seagrassVertex = /* glsl */`#include <begin_vertex>
+  float t = position.y;
+  vT = t;
+  vX = position.x * 2.0;
+  float taper = 1.0 - pow(t, 3.0) * 0.95;
+  transformed.x = position.x * aSeed.w * taper;
+  transformed.y = t * aSeed.z;
+  transformed.z = aSeed.y * t * t * aSeed.z * 0.35;
+  vec3 base = instanceMatrix[3].xyz;
+  float wave = sin(plantTime * 1.3 + base.x * 0.12 + base.z * 0.08 + aSeed.x * 2.0) * 0.5 + 0.6;
+  float flutter = sin(plantTime * 3.1 + aSeed.x * 6.2831 + t * 4.0) * 0.2;
+  vec3 offset = (vec3(1.0, 0.0, 0.35) * wave + vec3(-0.35, 0.0, 1.0) * flutter) * t * t * aSeed.z * 0.18;
+  transformed += plantLocal(offset);`;
+
+const seagrassFragment = /* glsl */`#include <color_fragment>
+  diffuseColor.rgb *= mix(vec3(0.5, 0.65, 0.45), vec3(1.7, 1.55, 0.8), smoothstep(0.3, 1.0, vT));
+  diffuseColor.rgb *= (0.4 + 0.6 * smoothstep(0.0, 0.25, vT)) * (1.0 - 0.3 * smoothstep(0.3, 0.0, abs(vX)));
+  totalEmissiveRadiance += diffuseColor.rgb * (0.1 + 0.4 * vT);`;
+
+const kelpVertex = /* glsl */`#include <begin_vertex>
+  float t = position.y;
+  float height = aSeed.z;
+  float stipe = smoothstep(0.0, 0.18, t);
+  vT = t;
+  vX = position.x * 2.0;
+  float width = aSeed.w * mix(0.12, 1.0, stipe) * (1.0 - pow(t, 4.0) * 0.85);
+  float ruffle = 1.0 + 0.22 * sin(t * height * 5.0 + aSeed.x * 6.2831) * stipe;
+  float twist = t * height * 0.25 + aSeed.x * 6.2831;
+  float across = position.x * width * ruffle;
+  transformed.x = across * cos(twist);
+  transformed.y = t * height;
+  transformed.z = across * sin(twist) + aSeed.y * t * t * height * 0.15 + sin(t * height * 0.6 + aSeed.x * 6.2831) * 0.35 * stipe;
+  vec3 base = instanceMatrix[3].xyz;
+  float wave = sin(plantTime * 0.6 + base.x * 0.05 + base.z * 0.04 - t * 1.5) * 0.6 + 0.8;
+  float flutter = sin(plantTime * 1.7 + aSeed.x * 6.2831 - t * 3.0) * 0.25;
+  vec3 offset = (vec3(1.0, 0.0, 0.35) * wave + vec3(-0.35, 0.0, 1.0) * flutter) * t * t * height * 0.15;
+  transformed += plantLocal(offset);`;
+
+const kelpFragment = /* glsl */`#include <color_fragment>
+  diffuseColor.rgb *= mix(vec3(0.45, 0.4, 0.3), vec3(1.2, 1.1, 0.7), smoothstep(0.1, 1.0, vT));
+  diffuseColor.rgb *= 1.0 - 0.25 * smoothstep(0.2, 0.0, abs(vX)) * smoothstep(0.1, 0.3, vT);
+  totalEmissiveRadiance += diffuseColor.rgb * (0.08 + 0.35 * vT);`;
+
+function createMaterial(key, vertex, fragment) {
+  const material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, side: THREE.DoubleSide });
+  material.onBeforeCompile = shader => {
+    shader.uniforms.plantTime = plantUniforms.plantTime;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\n' + vertexDeclarations)
+      .replace('#include <begin_vertex>', vertex);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\n' + fragmentDeclarations)
+      .replace('#include <color_fragment>', fragment);
+  };
+  material.customProgramCacheKey = () => key;
+  return material;
+}
+
+function createInstances(segments, material, plants) {
+  const geometry = new THREE.PlaneGeometry(1, 1, 1, segments);
+  geometry.translate(0, 0.5, 0);
+  const seeds = new Float32Array(plants.length * 4);
+  const mesh = new THREE.InstancedMesh(geometry, material, plants.length);
+  const dummy = new THREE.Object3D();
+  const color = new THREE.Color();
+  plants.forEach((p, i) => {
+    dummy.position.set(p.x, p.y, p.z);
+    dummy.rotation.set(0, p.yaw, 0);
+    dummy.updateMatrix();
+    mesh.setMatrixAt(i, dummy.matrix);
+    mesh.setColorAt(i, color.setHSL(p.hue, p.saturation, p.lightness));
+    seeds.set([p.phase, p.bend, p.height, p.width], i * 4);
+  });
+  geometry.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seeds, 4));
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+export function createSeagrass(heightAt, vent, random) {
+  const RANGE = 65;
+  const blades = [];
+  poissonDisk(RANGE * 2, RANGE * 2, 1.5, random).forEach(([px, pz]) => {
+    const x = px - RANGE;
+    const z = pz - RANGE;
+    const patch = smoothstep(0.45, 0.7, noise2(x * 0.05 + 3, z * 0.05 + 8) * 0.7 + noise2(x * 0.17, z * 0.17) * 0.3);
+    const flat = smoothstep(0.82, 0.95, flatnessAt(heightAt, x, z));
+    if (random() > patch * flat || Math.hypot(x - vent.x, z - vent.z) < 5) return;
+    const olive = noise2(x * 0.03 + 50, z * 0.03) > 0.55;
+    const clumpHeight = 1 + 2.2 * patch * random();
+    const count = 5 + Math.floor(random() * 6);
+    for (let i = 0; i < count; i++) {
+      const angle = random() * Math.PI * 2;
+      const distance = random() * 0.4;
+      const bx = x + Math.cos(angle) * distance;
+      const bz = z + Math.sin(angle) * distance;
+      blades.push({
+        x: bx,
+        y: heightAt(bx, bz) - 0.05,
+        z: bz,
+        yaw: random() * Math.PI * 2,
+        phase: random(),
+        bend: 0.4 + random() * 0.8,
+        height: clumpHeight * (0.6 + random() * 0.8),
+        width: 0.05 * (0.8 + random() * 0.4),
+        hue: (olive ? 0.15 : 0.28) + random() * 0.05,
+        saturation: 0.45,
+        lightness: 0.12 + random() * 0.1,
+      });
+    }
+  });
+  return createInstances(6, createMaterial('seagrass', seagrassVertex, seagrassFragment), blades);
+}
+
+export function createKelp(heightAt, vent, random) {
+  const stalks = [];
+  poissonDisk(150, 150, 16, random)
+    .map(([px, pz]) => [px - 75, pz - 75])
+    .filter(([x, z]) => {
+      const r = Math.hypot(x, z);
+      return r > 24 && r < 70 && flatnessAt(heightAt, x, z) > 0.8 && Math.hypot(x - vent.x, z - vent.z) > 10 && Math.hypot(x, z - 55) > 22;
+    })
+    .slice(0, 24)
+    .forEach(([x, z]) => {
+      const count = 8 + Math.floor(random() * 12);
+      for (let i = 0; i < count; i++) {
+        const angle = random() * Math.PI * 2;
+        const distance = Math.sqrt(random()) * 3.5;
+        const sx = x + Math.cos(angle) * distance;
+        const sz = z + Math.sin(angle) * distance;
+        stalks.push({
+          x: sx,
+          y: heightAt(sx, sz) - 0.1,
+          z: sz,
+          yaw: random() * Math.PI * 2,
+          phase: random(),
+          bend: 0.5 + random(),
+          height: 10 + random() * 14,
+          width: 0.22 + random() * 0.2,
+          hue: 0.11 + random() * 0.03,
+          saturation: 0.6,
+          lightness: 0.07 + random() * 0.05,
+        });
+      }
+    });
+  return createInstances(28, createMaterial('kelp', kelpVertex, kelpFragment), stalks);
+}
