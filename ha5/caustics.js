@@ -3,10 +3,12 @@
 // Voronoi (hash2, animierte Feature-Punkte, F2 - F1 als Kantenabstand) angelehnt an Inigo Quilez, https://iquilezles.org/articles/voronoilines/
 export const causticUniforms = {
   causticTime: { value: 0 },
+  causticSurfaceY: { value: 0 },
 };
 
 const fragmentFunctions = /* glsl */`
 uniform float causticTime;
+uniform float causticSurfaceY;
 uniform float causticStrength;
 varying vec3 vCausticWorld;
 
@@ -46,6 +48,7 @@ float caustic(vec2 xz) {
 export function addCaustics(material, strength) {
   material.onBeforeCompile = shader => {
     shader.uniforms.causticTime = causticUniforms.causticTime;
+    shader.uniforms.causticSurfaceY = causticUniforms.causticSurfaceY;
     shader.uniforms.causticStrength = { value: strength };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vCausticWorld;')
@@ -59,7 +62,7 @@ export function addCaustics(material, strength) {
       .replace('#include <common>', '#include <common>\n' + fragmentFunctions)
       .replace('#include <opaque_fragment>', /* glsl */`
         float causticUp = clamp((vec4(normal, 0.0) * viewMatrix).y, 0.0, 1.0);
-        outgoingLight += vec3(0.4, 0.7, 0.85) * caustic(vCausticWorld.xz) * causticUp * causticStrength;
+        outgoingLight += vec3(0.4, 0.7, 0.85) * caustic(vCausticWorld.xz) * causticUp * causticStrength * exp(-max(causticSurfaceY - vCausticWorld.y, 0.0) * 0.015);
         #include <opaque_fragment>`);
   };
 }

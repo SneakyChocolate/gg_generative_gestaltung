@@ -87,7 +87,7 @@ const surfaceShader = {
       float t = causticTime;
       float n = sin(p.x * 0.31 + t * 0.4) * sin(p.y * 0.27 - t * 0.3) + 0.6 * sin((p.x - p.y) * 0.53 + t * 0.7);
       float spots = smoothstep(0.35, 1.1, n);
-      float d = distance(vWorld, cameraPosition) * 0.025;
+      float d = distance(vWorld, cameraPosition) * 0.008;
       gl_FragColor = vec4(vec3(spots * exp(-d * d)), 1.0);
     }`,
 };
@@ -133,7 +133,7 @@ export class GodRaysPass extends Pass {
     camera.getWorldDirection(this.forward);
     const horizontal = Math.hypot(this.forward.x, this.forward.z) || 1;
     this.light.set(this.forward.x / horizontal * 30, 0, this.forward.z / horizontal * 30).add(camera.position);
-    this.light.y = this.surfaceY + 30;
+    this.light.y = camera.position.y + 45;
     const facing = this.forward.dot(this.light.clone().sub(camera.position).normalize());
     this.light.project(camera);
     this.scatter.material.uniforms.lightUv.value.set(this.light.x * 0.5 + 0.5, this.light.y * 0.5 + 0.5);

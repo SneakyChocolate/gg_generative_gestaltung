@@ -8,7 +8,8 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { VignetteShader } from 'three/addons/shaders/VignetteShader.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { addZigSchool } from './zig-demo.js';
-import { addCaustics, causticUniforms } from './caustics.js';
+import { causticUniforms } from './caustics.js';
+import { createSeabed } from './seabed.js';
 import { GodRaysPass } from './godrays.js';
 import { createDebugPanel } from './debug.js';
 import { createCameraPath } from './camera-path.js';
@@ -19,7 +20,7 @@ const SURFACE_Y = -TANK.y / 2 + TANK.y * 3;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(WATER_COLOR);
-scene.fog = new THREE.FogExp2(WATER_COLOR, 0.05);
+scene.fog = new THREE.FogExp2(WATER_COLOR, 0.015);
 
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 500);
 camera.position.set(0, 0, 55);
@@ -116,14 +117,8 @@ const sun = new THREE.DirectionalLight(0xcfeeff, 2.0);
 sun.position.set(0, 40, 0);
 scene.add(sun);
 
-const floor = new THREE.Mesh(
-  new THREE.PlaneGeometry(300, 300),
-  new THREE.MeshStandardMaterial({ color: 0x2a2820, roughness: 1 })
-);
-floor.rotation.x = -Math.PI / 2;
-floor.position.y = -TANK.y / 2;
-addCaustics(floor.material, 0.08);
-scene.add(floor);
+const seabed = createSeabed(scene, -TANK.y / 2, WATER_COLOR);
+causticUniforms.causticSurfaceY.value = SURFACE_Y;
 
 // Quelle: three.js Points + ShaderMaterial, https://threejs.org/docs/#api/en/objects/Points, https://threejs.org/docs/#api/en/materials/ShaderMaterial
 const SNOW_COUNT = 4000;
@@ -137,8 +132,11 @@ const snow = new THREE.Points(snowGeometry, new THREE.ShaderMaterial({
     box: { value: SNOW_BOX },
     drift: { value: new THREE.Vector3(0.15, -0.35, 0.1) },
     scale: { value: innerHeight * renderer.getPixelRatio() / 2 },
+    ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
   },
+  fog: true,
   vertexShader: /* glsl */`
+    #include <fog_pars_vertex>
     uniform float time;
     uniform float box;
     uniform vec3 drift;
@@ -152,20 +150,24 @@ const snow = new THREE.Points(snowGeometry, new THREE.ShaderMaterial({
       vAlpha = smoothstep(0.3, 4.0, dist) * (1.0 - smoothstep(box * 0.25, box * 0.5, length(p - cameraPosition)));
       gl_PointSize = 0.12 * scale / max(dist, 0.1);
       gl_Position = projectionMatrix * mv;
+      vec4 mvPosition = mv;
+      #include <fog_vertex>
     }`,
   fragmentShader: /* glsl */`
+    #include <fog_pars_fragment>
     varying float vAlpha;
     void main() {
       float d = length(gl_PointCoord - 0.5);
       float a = (1.0 - smoothstep(0.1, 0.5, d)) * vAlpha * 0.25;
       gl_FragColor = vec4(vec3(0.2, 0.3, 0.34), a);
+      #include <fog_fragment>
     }`,
   transparent: true,
   depthWrite: false,
 }));
 snow.frustumCulled = false;
 scene.add(snow);
-composer.insertPass(new GodRaysPass(scene, camera, SURFACE_Y, [snow]), 1);
+composer.insertPass(new GodRaysPass(scene, camera, SURFACE_Y, [snow, seabed.bubbles]), 1);
 
 export const agents = [];
 
@@ -179,6 +181,7 @@ renderer.setAnimationLoop(() => {
   waterPass.uniforms.time.value = clock.elapsedTime;
   snow.material.uniforms.time.value = clock.elapsedTime;
   causticUniforms.causticTime.value = clock.elapsedTime;
+  seabed.update(clock.elapsedTime);
   if (postprocessing) composer.render(dt);
   else renderer.render(scene, camera);
 });
