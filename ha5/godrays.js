@@ -26,7 +26,6 @@ const scatterShader = {
     march: { value: 1 },
     density: { value: 0.9 },
     decay: { value: 0.97 },
-    weight: { value: 0.04 },
     exposure: { value: 1.0 },
   },
   vertexShader,
@@ -36,7 +35,6 @@ const scatterShader = {
     uniform float march;
     uniform float density;
     uniform float decay;
-    uniform float weight;
     uniform float exposure;
     varying vec2 vUv;
     // Quelle: Jorge Jimenez (2014), Next Generation Post Processing in Call of Duty: Advanced Warfare, SIGGRAPH,
@@ -49,13 +47,19 @@ const scatterShader = {
       vec2 uv = vUv + delta * interleavedGradientNoise(gl_FragCoord.xy);
       float illumination = 1.0;
       vec3 color = vec3(0.0);
+      float visibleWeight = 0.0;
       for (int i = 0; i < ${SAMPLES}; i++) {
         uv -= delta;
-        if (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0)
-          color += texture2D(tOcclusion, uv).rgb * illumination * weight;
+        if (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) {
+          color += texture2D(tOcclusion, uv).rgb * illumination;
+          visibleWeight += illumination;
+        }
         illumination *= decay;
       }
-      gl_FragColor = vec4(color * exposure, 1.0);
+      // Mittel ueber die sichtbaren Samples statt Summe: sonst werden die Strahlen staerker,
+      // sobald die Oberflaeche beim Hochschauen mehr Bildflaeche einnimmt.
+      float fullWeight = (1.0 - pow(decay, float(${SAMPLES}))) / max(1.0 - decay, 1e-5);
+      gl_FragColor = vec4(color / max(visibleWeight, 0.5 * fullWeight) * exposure, 1.0);
     }`,
 };
 
@@ -87,19 +91,33 @@ const blendShader = {
   uniforms: {
     tDiffuse: { value: null },
     tRays: { value: null },
+    tDepth: { value: null },
     rayColor: { value: new THREE.Color(0xffffff) },
     intensity: { value: 1.0 },
+    cameraNear: { value: 0.1 },
+    cameraFar: { value: 500 },
   },
   vertexShader,
   fragmentShader: /* glsl */`
     uniform sampler2D tDiffuse;
     uniform sampler2D tRays;
+    uniform sampler2D tDepth;
     uniform vec3 rayColor;
     uniform float intensity;
+    uniform float cameraNear;
+    uniform float cameraFar;
     varying vec2 vUv;
+    float viewDistance(float depth) {
+      float z = depth * 2.0 - 1.0;
+      return (2.0 * cameraNear * cameraFar) / (cameraFar + cameraNear - z * (cameraFar - cameraNear));
+    }
     void main() {
       vec4 texel = texture2D(tDiffuse, vUv);
-      gl_FragColor = vec4(texel.rgb + texture2D(tRays, vUv).rgb * rayColor * intensity, texel.a);
+      // Strahlen erst hinter der nahen Szene sichtbar, sonst wirken sie wie ein Filter vor der Linse.
+      float dist = viewDistance(texture2D(tDepth, vUv).x);
+      float depthFade = smoothstep(20.0, 90.0, dist);
+      vec3 rays = texture2D(tRays, vUv).rgb * rayColor * intensity * depthFade;
+      gl_FragColor = vec4(texel.rgb + rays, texel.a);
     }`,
 };
 
@@ -107,36 +125,47 @@ const MAX_LIGHT_RADIUS = 1.2;
 // Gleiches Muster wie die Boden-Caustics, nur gröber: die Kanten waeren bei 1/4 Aufloesung zu duenn fuer Strahlen.
 const BEAM_SCALE = 0.35;
 const BEAM_GAIN = 1.6;
-const ANTISOLAR_STRENGTH = 0.6;
 
-const surfaceShader = {
+// Bildschirmfuellende Lichtquelle: statt einer echten Ebene an der Oberflaeche wird der
+// Schnittpunkt des Blickstrahls mit y = surfaceY analytisch berechnet. So ist das Lichtfeld
+// auch vorhanden, wenn die Oberflaeche ausserhalb des Blickfelds liegt.
+const sourceShader = {
   uniforms: {
     ...waterUniforms,
     causticTime: causticUniforms.causticTime,
     causticSurfaceY: causticUniforms.causticSurfaceY,
     causticSunDir: causticUniforms.causticSunDir,
+    projectionInverse: { value: new THREE.Matrix4() },
+    cameraWorld: { value: new THREE.Matrix4() },
+    cameraPos: { value: new THREE.Vector3() },
   },
-  vertexShader: /* glsl */`
-    varying vec3 vWorld;
-    void main() {
-      vec4 world = modelMatrix * vec4(position, 1.0);
-      vWorld = world.xyz;
-      gl_Position = projectionMatrix * viewMatrix * world;
-    }`,
+  vertexShader,
   fragmentShader: /* glsl */`
-    varying vec3 vWorld;
+    varying vec2 vUv;
+    uniform mat4 projectionInverse;
+    uniform mat4 cameraWorld;
+    uniform vec3 cameraPos;
     const float BEAM_SCALE = ${BEAM_SCALE.toFixed(2)};
     const float BEAM_GAIN = ${BEAM_GAIN.toFixed(2)};
     ${absorbChunk}
     ${causticChunk}
     void main() {
-      float spots = BEAM_GAIN * caustic(vWorld.xz * BEAM_SCALE);
-      gl_FragColor = vec4(spots * pathTransmission(distance(vWorld, cameraPosition)), 1.0);
+      vec4 clip = vec4(vUv * 2.0 - 1.0, 1.0, 1.0);
+      vec4 view = projectionInverse * clip;
+      vec3 dir = normalize((cameraWorld * vec4(view.xyz / view.w, 0.0)).xyz);
+      float depth = max(causticSurfaceY - cameraPos.y, 0.0);
+      float t = min(depth / max(abs(dir.y), 0.15), 200.0);
+      // Abwaerts gerichtete Strahlen nutzen den Rueckweg nach oben, damit auch dort Licht ankommt.
+      // Breiter Uebergang am Horizont, sonst wischt das Muster in einem schmalen Band ueber 400 Einheiten.
+      float side = smoothstep(-0.15, 0.15, dir.y) * 2.0 - 1.0;
+      vec2 p = cameraPos.xz + dir.xz * side * t;
+      float spots = BEAM_GAIN * caustic(p * BEAM_SCALE);
+      gl_FragColor = vec4(spots * pathTransmission(depth), 1.0);
     }`,
 };
 
 export class GodRaysPass extends Pass {
-  constructor(scene, camera, surfaceY, hidden, strength = 1.0, resolution = 0.5) {
+  constructor(scene, camera, surfaceY, hidden, strength = 0.05, resolution = 0.5) {
     super();
     this.scene = scene;
     this.camera = camera;
@@ -146,21 +175,19 @@ export class GodRaysPass extends Pass {
     this.surfaceY = surfaceY;
 
     this.occlusionTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+    this.occlusionTarget.depthTexture = new THREE.DepthTexture(1, 1);
     this.raysTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
     this.blurTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
     this.blackMaterial = new THREE.MeshBasicMaterial({ color: 0x000000 });
 
-    this.lightScene = new THREE.Scene();
-    const surface = this.surface = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), new THREE.ShaderMaterial(surfaceShader));
-    surface.rotation.x = Math.PI / 2;
-    surface.position.y = surfaceY;
-    this.lightScene.add(surface);
+    this.source = new FullScreenQuad(new THREE.ShaderMaterial({ ...sourceShader, depthTest: false, depthWrite: false }));
 
     this.scatter = new FullScreenQuad(new THREE.ShaderMaterial(scatterShader));
     this.scatter.material.uniforms.tOcclusion.value = this.occlusionTarget.texture;
     this.blur = new FullScreenQuad(new THREE.ShaderMaterial(blurShader));
     this.blend = new FullScreenQuad(new THREE.ShaderMaterial(blendShader));
     this.blend.material.uniforms.tRays.value = this.raysTarget.texture;
+    this.blend.material.uniforms.tDepth.value = this.occlusionTarget.depthTexture;
 
     this.view = new THREE.Vector3();
   }
@@ -184,23 +211,27 @@ export class GodRaysPass extends Pass {
 
   updateLight() {
     const camera = this.camera;
-    this.surface.position.x = camera.position.x;
-    this.surface.position.z = camera.position.z;
-    // Sonne als Punkt im Unendlichen: Bildschirmrichtung aus dem View-Space, Abstand begrenzt, damit die
-    // Strahlen nicht zu parallelen Strichen zerfallen. Liegt die Sonne hinter der Kamera, laufen die Strahlen
-    // zum Gegenpunkt (anticrepuscular) zusammen; gesampelt wird dann vom Gegenpunkt weg, also Richtung Oberflaeche.
+    camera.updateMatrixWorld();
+    const source = this.source.material.uniforms;
+    source.projectionInverse.value.copy(camera.projectionMatrixInverse);
+    source.cameraWorld.value.copy(camera.matrixWorld);
+    source.cameraPos.value.copy(camera.position);
+    this.blend.material.uniforms.cameraNear.value = camera.near;
+    this.blend.material.uniforms.cameraFar.value = camera.far;
+    // Sonne als Punkt im Unendlichen: projizierte Richtung aus dem View-Space. Statt die Richtung zu
+    // normieren (Springt beim Kreuzen der Blickachse um 180 Grad) wird ein stetig saettigender Offset
+    // verwendet. |depth| haelt den Wert auch beim Wechsel vor/hinter der Kamera kontinuierlich.
     this.view.copy(causticUniforms.causticSunDir.value).transformDirection(camera.matrixWorldInverse);
     const e = camera.projectionMatrix.elements;
-    const sx = this.view.x * e[0];
-    const sy = this.view.y * e[5];
-    const depth = -this.view.z;
-    const march = depth >= 0 ? 1 : -1;
-    const planar = Math.hypot(sx, sy) || 1e-6;
-    const radius = Math.min(0.5 * planar / Math.max(Math.abs(depth), 1e-6), MAX_LIGHT_RADIUS) * march / planar;
+    const depth = Math.abs(this.view.z);
+    const sx = this.view.x * e[0] / (depth + 0.5);
+    const sy = this.view.y * e[5] / (depth + 0.5);
+    const planar = Math.hypot(sx, sy);
+    const scale = MAX_LIGHT_RADIUS / (MAX_LIGHT_RADIUS + planar);
     const uniforms = this.scatter.material.uniforms;
-    uniforms.lightUv.value.set(0.5 + sx * radius, 0.5 + sy * radius);
-    uniforms.march.value = march;
-    this.blend.material.uniforms.intensity.value = this.strength * (march > 0 ? 1 : ANTISOLAR_STRENGTH);
+    uniforms.lightUv.value.set(0.5 + sx * scale, 0.5 + sy * scale);
+    uniforms.march.value = 1;
+    this.blend.material.uniforms.intensity.value = this.strength;
   }
 
   render(renderer, writeBuffer, readBuffer) {
@@ -224,7 +255,7 @@ export class GodRaysPass extends Pass {
       renderer.autoClear = false;
       renderer.setRenderTarget(this.occlusionTarget);
       renderer.clear();
-      renderer.render(this.lightScene, this.camera);
+      this.source.render(renderer);
       renderer.render(this.scene, this.camera);
       renderer.autoClear = autoClear;
       this.scene.background = background;
@@ -244,10 +275,12 @@ export class GodRaysPass extends Pass {
   }
 
   dispose() {
+    this.occlusionTarget.depthTexture.dispose();
     this.occlusionTarget.dispose();
     this.raysTarget.dispose();
     this.blurTarget.dispose();
     this.blackMaterial.dispose();
+    this.source.dispose();
     this.scatter.dispose();
     this.blur.dispose();
     this.blend.dispose();
