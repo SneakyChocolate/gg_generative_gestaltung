@@ -11,6 +11,7 @@ import { addZigSchool, banking, fishCausticScale, fishSpeed } from './zig-demo.j
 import { waterUniforms, absorbChunk, flowChunk, createSnellSurface } from './water.js';
 import { causticUniforms } from './caustics.js';
 import { createSeabed } from './seabed.js';
+import { plantUniforms } from './plants.js';
 import { GodRaysPass } from './godrays.js';
 import { createDebugPanel } from './debug.js';
 import { createPerf } from './perf.js';
@@ -27,6 +28,8 @@ const SNOW_FLOW_DISPLACE = 2.5;
 const KEY_ABSORPTION = 'Digit1';
 const KEY_SNELL = 'Digit2';
 const KEY_FLOW = 'Digit5';
+const KEY_TRANSLUCENCY = 'Digit6';
+const KEY_SPORE = 'Digit7';
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(WATER_COLOR);
@@ -144,6 +147,7 @@ const debug = createDebugPanel(camera, fish, {
     ['roll max', 0, 1, 0.01, banking, 'rollMax'],
     ['fish caustic', 1, 8, 0.1, fishCausticScale, 'value'],
     ['fish speed', 0, 1, 0.01, fishSpeed, 'value'],
+    ['translucency', 0, 2, 0.05, plantUniforms.translucency, 'value'],
   ],
 });
 addEventListener('keydown', e => {
@@ -189,12 +193,15 @@ const surface = createSnellSurface(SURFACE_Y);
 scene.add(surface);
 const savedAbsorb = { value: 0 };
 const savedFlow = { value: 0 };
+const savedTranslucency = { value: 0 };
 const swap = (uniform, saved) => { [uniform.value, saved.value] = [saved.value, uniform.value]; };
 addEventListener('keydown', e => {
   if (e.repeat) return;
   if (e.code === KEY_ABSORPTION) swap(waterUniforms.uAbsorbStrength, savedAbsorb);
   if (e.code === KEY_SNELL) surface.visible = !surface.visible;
   if (e.code === KEY_FLOW) swap(waterUniforms.uFlowMix, savedFlow);
+  if (e.code === KEY_TRANSLUCENCY) swap(plantUniforms.translucency, savedTranslucency);
+  if (e.code === KEY_SPORE) seabed.spores.visible = !seabed.spores.visible;
 });
 renderer.shadowMap.needsUpdate = true;
 
@@ -258,7 +265,7 @@ const snow = new THREE.Points(snowGeometry, new THREE.ShaderMaterial({
 }));
 snow.frustumCulled = false;
 scene.add(snow);
-composer.insertPass(new GodRaysPass(scene, camera, SURFACE_Y, [snow, seabed.bubbles, surface]), 1);
+composer.insertPass(new GodRaysPass(scene, camera, SURFACE_Y, [snow, seabed.bubbles, seabed.spores, surface]), 1);
 
 // Quelle: Jimenez et al. (2016), Practical Real-Time Strategies for Accurate Indirect Occlusion, SIGGRAPH; three.js GTAOPass
 const ambientOcclusion = new GTAOPass(scene, camera, innerWidth, innerHeight);

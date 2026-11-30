@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fischschwarm (ha5) – Technik auf einen Blick</title>
+<style>
+:root {
+  --ink: #1a1d24;
+  --muted: #5b6270;
+  --paper: #fff;
+  --rule: #d8dde5;
+  --soft: #f3f5f9;
+  --blue: #1f4fd8;
+  --orange: #d9480f;
+  --blue-soft: #e8eefc;
+  --orange-soft: #fdeee6;
+}
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body {
+  margin: 0;
+  background: #e9ebf0;
+  color: var(--ink);
+  font: 15px/1.55 -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+.page {
+  max-width: 980px;
+  margin: 24px auto;
+  padding: 34px 42px 28px;
+  background: var(--paper);
+  box-shadow: 0 2px 14px rgba(0,0,0,.10);
+}
+h1 { font-size: 29px; line-height: 1.15; letter-spacing: -0.01em; margin: 0 0 10px; }
+.lead { font-size: 16px; color: var(--muted); margin: 0 0 18px; max-width: 78ch; }
+.stats { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 24px; }
+.stat {
+  border: 1px solid var(--rule);
+  border-radius: 20px;
+  background: var(--soft);
+  padding: 5px 13px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.stat b { color: var(--blue); }
+h2 { font-size: 18px; margin: 26px 0 10px; padding-bottom: 6px; border-bottom: 2px solid var(--ink); }
+h3 { font-size: 14px; margin: 0 0 6px; }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+th, td { padding: 7px 10px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--rule); }
+th { background: var(--soft); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+tr.group td { background: var(--blue-soft); color: var(--blue); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; padding: 5px 10px; }
+td.name { font-weight: 600; width: 27%; }
+td.src { width: 23%; color: var(--muted); font-size: 12px; }
+code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 11.5px; }
+figure { margin: 14px 0 20px; break-inside: avoid; }
+figcaption { font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+svg.fig { width: 100%; height: auto; display: block; }
+.svgt { font: 13px -apple-system, "Segoe UI", Arial, sans-serif; fill: var(--ink); }
+.svts { font: 11px -apple-system, "Segoe UI", Arial, sans-serif; fill: var(--muted); }
+.svtl { fill: #d9f2ff; }
+.svto { fill: #ffd48a; }
+.tb { font-weight: 700; }
+.tblue { fill: var(--blue); }
+.torange { fill: var(--orange); }
+.box { fill: #fff; stroke: #94a3b8; stroke-width: 1.4; }
+.box.cpu { fill: var(--blue-soft); stroke: var(--blue); }
+.box.gpu { fill: var(--orange-soft); stroke: var(--orange); }
+.arrow { stroke: #64748b; stroke-width: 1.6; marker-end: url(#ah); fill: none; }
+details.more {
+  margin: 24px 0 20px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--soft);
+  break-inside: avoid;
+}
+details.more > summary {
+  cursor: pointer;
+  padding: 13px 16px;
+  font-weight: 700;
+  list-style: none;
+}
+details.more > summary::-webkit-details-marker { display: none; }
+details.more > summary::after { content: "▸"; float: right; color: var(--blue); }
+details.more[open] > summary::after { content: "▾"; }
+details.more > summary span { font-weight: 400; color: var(--muted); font-size: 12.5px; }
+.more-body { padding: 4px 20px 12px; border-top: 1px solid var(--rule); background: #fff; }
+.more-body h3 { color: var(--blue); margin-top: 16px; }
+.more-body ul { margin: 0; padding-left: 20px; }
+.more-body li { margin: 0 0 7px; font-size: 13.5px; break-inside: avoid; }
+.sources { font-size: 12px; color: var(--muted); border-top: 1px solid var(--rule); padding-top: 12px; margin: 0; }
+@media (max-width: 760px) {
+  .page { margin: 0; padding: 22px 16px; box-shadow: none; }
+  th, td { padding: 6px; }
+  td.name, td.src { width: auto; }
+  .more-body { padding: 4px 12px 12px; }
+}
+@media print {
+  body { background: #fff; }
+  .page { margin: 0; box-shadow: none; max-width: none; padding: 0; }
+  details.more > summary::after { content: ""; }
+}
+@page { size: A4; margin: 16mm; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker></defs></svg>
+
+<main class="page">
+
+<h1>Fischschwarm (ha5)<br>Technik auf einen Blick</h1>
+<p class="lead">Ein Unterwasser-Schwarm aus 2000 Beutefischen und 15 Räubern. Die Simulation läuft in Zig/WebAssembly, das Bild entsteht mit three.js. Hier steht jede Technik in einem Satz – die Einzelheiten gibt es nur beim Öffnen der Karte.</p>
+<div class="stats">
+  <span class="stat"><b>2015</b> Fische</span>
+  <span class="stat"><b>18 → 12 → 3</b> Neuronen</span>
+  <span class="stat"><b>267</b> Gewichte</span>
+  <span class="stat"><b>7</b> Post-Pässe</span>
+</div>
+
+<h2>Die Techniken</h2>
+<table>
+  <tr><th>Technik</th><th>Was sie tut</th><th>Wo</th></tr>
+  <tr class="group"><td colspan="3">Simulation &amp; KI</td></tr>
+  <tr><td class="name">Zig → WebAssembly</td><td>Hält alle Fischzustände in einer Simulation; JavaScript liest nur Ansichten für die Darstellung.</td><td class="src"><code>sim.zig</code>, <code>wasm.js</code></td></tr>
+  <tr><td class="name">Räumliches Hash-Gitter</td><td>17³ Zellen mit 12 Einheiten Kantenlänge: Nachbarn kommen nur aus nahen Zellen statt aus allen 2000 Fischen.</td><td class="src"><code>sim.zig</code></td></tr>
+  <tr><td class="name">Neuronales Gehirn + Evolution</td><td>Alle Beutefische nutzen dasselbe 18→12→3-Netz; Nachkommen mutieren die Gewichte, die acht besten bleiben als Eliten erhalten.</td><td class="src"><code>sim.zig</code>, <code>trained-genome.js</code></td></tr>
+  <tr><td class="name">Energie, Jagd, Flucht</td><td>Schub kostet Energie, Räuber verfolgen vorausschauend die nächste Beute; bei Energie 0 stirbt ein Fisch und ein Nachkomme rückt nach.</td><td class="src"><code>sim.zig</code></td></tr>
+  <tr class="group"><td colspan="3">Wasser &amp; Licht</td></tr>
+  <tr><td class="name">Voronoi-Caustics</td><td>Zwei überlagerte Zellmuster erzeugen tanzende Lichtnetze auf Boden, Fischen und Pflanzen – in der Tiefe weich gezeichnet.</td><td class="src"><code>caustics.js</code></td></tr>
+  <tr><td class="name">God Rays</td><td>Ein Sichtbarkeits-Pass und 64 Schritte pro Pixel erzeugen Lichtschäfte; halbe Auflösung und Gauß-Filter halten das Bild ruhig.</td><td class="src"><code>godrays.js</code></td></tr>
+  <tr><td class="name">Beer–Lambert-Absorption</td><td>Rot verschwindet schneller als Blau: Farbe und Streulicht werden pro Farbkanal nach Distanz und Wassertiefe berechnet.</td><td class="src"><code>water.js</code></td></tr>
+  <tr><td class="name">Snell's Window</td><td>12 Wellen plus Fresnel von der Luftseite: direkt über der Kamera ist die Oberfläche hell, zur Seite hin spiegelt sie die Tiefe.</td><td class="src"><code>water.js</code></td></tr>
+  <tr><td class="name">Curl-Noise-Strömung</td><td>Ein wirbelfreies Strömungsfeld bewegt Seegras, Blasen und 4000 Schwebeteilchen im selben Takt.</td><td class="src"><code>water.js</code>, <code>plants.js</code></td></tr>
+  <tr class="group"><td colspan="3">Darstellung &amp; Kamera</td></tr>
+  <tr><td class="name">Instancing + Banking</td><td>Alle Fische sind Instanzen desselben Netzes; der Schwanz wackelt im Shader, in Kurven neigt sich der Körper und die Oberseite bleibt oben.</td><td class="src"><code>zig-demo.js</code>, <code>fish.js</code></td></tr>
+  <tr><td class="name">Prozedurale Szene</td><td>Meeresboden, Felsen, Seegras und Fischhaut entstehen aus Rauschen – dazu 900 Blasen am heißen Schlot.</td><td class="src"><code>terrain.js</code>, <code>rocks.js</code>, <code>seabed.js</code></td></tr>
+  <tr><td class="name">Post-Processing &amp; Kamera</td><td>Sieben Pässe (God Rays, GTAO, Bloom, Verzerrung, Vignette …) formen den Look; die Kamera folgt einem Fisch oder fährt Spline-Route.</td><td class="src"><code>main.js</code>, <code>camera-path.js</code></td></tr>
+</table>
+
+<h2>Drei Bilder statt drei Absätze</h2>
+
+<figure>
+<svg class="fig" viewBox="0 0 720 112" role="img" aria-label="Datenfluss von der Zig-Simulation zum Bild" xmlns="http://www.w3.org/2000/svg">
+  <text x="8" y="16" class="svts tb tblue">CPU</text>
+  <rect x="8" y="24" width="176" height="52" rx="6" class="box cpu"/>
+  <text x="96" y="45" class="svgt tb" text-anchor="middle">Zig / WebAssembly</text>
+  <text x="96" y="62" class="svts" text-anchor="middle">1 Tick = 1/60 s</text>
+  <line x1="184" y1="50" x2="214" y2="50" class="arrow"/>
+  <rect x="216" y="24" width="158" height="52" rx="6" class="box cpu"/>
+  <text x="295" y="45" class="svgt tb" text-anchor="middle">TypedArray</text>
+  <text x="295" y="62" class="svts" text-anchor="middle">8 Floats + id pro Fisch</text>
+  <line x1="374" y1="50" x2="404" y2="50" class="arrow"/>
+  <text x="412" y="16" class="svts tb torange">GPU</text>
+  <rect x="412" y="24" width="142" height="52" rx="6" class="box gpu"/>
+  <text x="483" y="45" class="svgt tb" text-anchor="middle">InstancedMesh</text>
+  <text x="483" y="62" class="svts" text-anchor="middle">2015 Fische</text>
+  <line x1="554" y1="50" x2="584" y2="50" class="arrow"/>
+  <rect x="586" y="24" width="126" height="52" rx="6" class="box gpu"/>
+  <text x="649" y="45" class="svgt tb" text-anchor="middle">Post-Pässe</text>
+  <text x="649" y="62" class="svts" text-anchor="middle">→ Bildschirm</text>
+  <text x="8" y="98" class="svts">Simulation und Darstellung sind getrennt: JavaScript schreibt nie in den Fischzustand.</text>
+</svg>
+<figcaption>Zig berechnet, three.js zeichnet. Die Brücke ist ein flacher Zahlenblock pro Fisch – deshalb bleibt der Austausch billig.</figcaption>
+</figure>
+
+<figure>
+<svg class="fig" viewBox="0 0 720 196" role="img" aria-label="Neuronales Gehirn der Beutefische" xmlns="http://www.w3.org/2000/svg">
+  <text x="8" y="18" class="svts tb">18 Eingänge</text>
+  <rect x="8" y="26" width="172" height="22" rx="4" class="box cpu"/><text x="18" y="41" class="svts">Geschwindigkeit</text>
+  <rect x="8" y="52" width="172" height="22" rx="4" class="box cpu"/><text x="18" y="67" class="svts">Energie</text>
+  <rect x="8" y="78" width="172" height="22" rx="4" class="box cpu"/><text x="18" y="93" class="svts">nächster Räuber</text>
+  <rect x="8" y="104" width="172" height="22" rx="4" class="box cpu"/><text x="18" y="119" class="svts">Nachbarn</text>
+  <rect x="8" y="130" width="172" height="22" rx="4" class="box cpu"/><text x="18" y="145" class="svts">letzter Schub</text>
+  <rect x="8" y="156" width="172" height="22" rx="4" class="box cpu"/><text x="18" y="171" class="svts">Abstand zum Zentrum</text>
+  <line x1="180" y1="101" x2="242" y2="101" class="arrow"/>
+  <rect x="244" y="60" width="164" height="82" rx="8" class="box"/>
+  <text x="326" y="90" class="svgt tb" text-anchor="middle">12 Hidden</text>
+  <text x="326" y="110" class="svts" text-anchor="middle">tanh · 267 Gewichte</text>
+  <text x="326" y="128" class="svts" text-anchor="middle">geteilt für alle Fische</text>
+  <line x1="408" y1="101" x2="470" y2="101" class="arrow"/>
+  <rect x="472" y="60" width="164" height="82" rx="8" class="box gpu"/>
+  <text x="554" y="90" class="svgt tb" text-anchor="middle">3 Ausgänge</text>
+  <text x="554" y="110" class="svts" text-anchor="middle">Schub x / y / z</text>
+  <text x="554" y="128" class="svts" text-anchor="middle">→ Bewegung</text>
+</svg>
+<figcaption>Ein kleines Netz entscheidet pro Tick, wohin der Fisch schwimmt. Sterben Fische, werden die Gewichte des Nachkommen leicht verändert – über viele Generationen entsteht brauchbares Schwarmverhalten.</figcaption>
+</figure>
+
+<figure>
+<svg class="fig" viewBox="0 0 720 214" role="img" aria-label="Licht im Wasser: Oberfläche, Strahlen, Caustics, Absorption" xmlns="http://www.w3.org/2000/svg">
+  <defs><linearGradient id="waterg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#17485c"/><stop offset="1" stop-color="#041621"/></linearGradient></defs>
+  <rect x="0" y="28" width="720" height="152" fill="url(#waterg)"/>
+  <line x1="0" y1="49" x2="720" y2="49" stroke="#8ecae6" stroke-width="2"/>
+  <text x="8" y="43" class="svts">Oberfläche</text>
+  <path d="M330,49 L390,49 L470,180 L250,180 Z" fill="#ffffff" opacity="0.10"/>
+  <text x="360" y="70" class="svgt tb svtl" text-anchor="middle">Snell-Fenster</text>
+  <path d="M120,49 L182,180 M170,49 L232,180 M540,49 L480,180 M590,49 L530,180" stroke="#d9f2ff" stroke-width="2" opacity="0.45"/>
+  <text x="105" y="120" class="svts svtl">God Rays</text>
+  <rect x="0" y="180" width="720" height="34" fill="#2a2f3a"/>
+  <path d="M10,191 q12,-7 24,0 t24,0 t24,0 t24,0 t24,0 t24,0 t24,0 t24,0 t24,0 t24,0 t24,0 t24,0 t24,0 t24,0 t24,0 t24,0 t24,0 t24,0 t24,0 t24,0 t24,0 t24,0 t24,0 t24,0 t24,0 t24,0 t24,0 t24,0 t24,0" fill="none" stroke="#ffd48a" stroke-width="1.6" opacity="0.65"/>
+  <text x="8" y="208" class="svts svto">Caustics auf dem Boden</text>
+  <text x="530" y="208" class="svts svto">Rot → Blau mit der Tiefe</text>
+</svg>
+<figcaption>Ein Lichtstrahl von oben: Fenster, Schäfte und Lichtnetze nutzen dieselbe Wasserfarbe. Weit entfernt bleibt nur noch Blau – das erzeugt die Tiefe.</figcaption>
+</figure>
+
+<details class="more">
+  <summary>Wie es funktioniert – kurz erklärt <span>(standardmäßig geschlossen)</span></summary>
+  <div class="more-body">
+    <h3>Simulation</h3>
+    <ul>
+      <li><b>Feste Schritte:</b> Ein Tick ist 1/60 Sekunde, höchstens vier Ticks pro Frame. Seed und Zustand liegen in Zig – gleicher Seed ergibt dieselbe Simulation.</li>
+      <li><b>Schnelle Nachbarsuche:</b> Zustände liegen in getrennten Arrays; ein Gitter aus 17³ Zellen à 12 Einheiten begrenzt die Suche auf die direkte Nachbarschaft.</li>
+      <li><b>Gehirn:</b> 18 Werte (eigene Geschwindigkeit, Energie, nächster Räuber, mittlere Nachbargeschwindigkeit, letzter Schub, Zentrumsabstand) gehen in 12 verdeckte Neuronen und drei Schubwerte.</li>
+      <li><b>Energie:</b> Schub kostet proportional zum Quadrat der Beschleunigung, Regeneration bringt 3/s; außerhalb von Radius 50 saugt die Strömung Energie, der Boden bei y = −15 kostet 70 Energie pro Treffer.</li>
+      <li><b>Räuber &amp; Fortpflanzung:</b> Sie jagen mit begrenzter Wendegeschwindigkeit, fressen im Umkreis von 3,6 Einheiten und setzen sofort einen Nachkommen; Mutation verändert nur Gewichte, nicht die Grundwerte.</li>
+      <li><b>Training:</b> Ein nativer Zig-Trainer läuft 432.000 Ticks (zwei Simulationsstunden) und exportiert die acht besten Genome; der Browser startet damit.</li>
+    </ul>
+    <h3>Wasser &amp; Licht</h3>
+    <ul>
+      <li><b>Absorption:</b> sigma = (0,06 / 0,018 / 0,013) für Rot/Grün/Blau; das Licht, das fehlt, wird als Wasserfarbe zurückgegeben, statt schwarz zu werden.</li>
+      <li><b>Curl Noise:</b> Die Ableitung eines Simplex-Rauschens ergibt ein wirbelfreies Feld – dieselbe Bewegung für Schwebeteilchen, Pflanzen und Blasen.</li>
+      <li><b>Snell's Window:</b> Fresnel wird von der Luftseite berechnet; ab etwa 48° gibt es Totalreflexion. Zwölf Wellen mit Dispersionsrelation lassen den Rand der Scheibe wackeln.</li>
+      <li><b>Caustics:</b> Zwei Voronoi-Ebenen (F2 − F1) bilden die hellen Kanten; mit der Tiefe werden sie breiter und flacher, aber nicht dunkler.</li>
+      <li><b>God Rays:</b> Die halbe Auflösung, ein Interleaved-Gradient-Noise-Startversatz und ein 9-Tap-Gauß in zwei Richtungen nehmen das Korn heraus; schwenkende Occluder halten die Schatten lebendig.</li>
+      <li><b>Gemeinsame Regeln:</b> Alle Shader hooks kommen in derselben Reihenfolge: Farbe → Caustics → Absorption → Rim Light → Nebel. Ein Schalter pro Effekt erlaubt den Vorher/Nachher-Vergleich.</li>
+    </ul>
+    <h3>Darstellung &amp; Werkzeuge</h3>
+    <ul>
+      <li><b>Fische:</b> 14 Ringe × 10 Seiten, prozedurale Flossen und ein Canvas-Texturatlas für Schuppen und Augen; Schwanzwedeln und Rim Light sitzen im Shader, Material ist MatCap oder MeshPhysicalMaterial.</li>
+      <li><b>Orientierung:</b> Die Basis kommt aus dem Welt-U-Vektor statt aus der kürzesten Rotation – dadurch kippt kein Fisch kopfüber; die Kurvenneigung kommt aus der Drehgeschwindigkeit.</li>
+      <li><b>Umgebung:</b> Statt einer HDR-Datei erzeugt PMREM eine Unterwasser-Umgebung aus einer Gradientenkugel: oben hell, am Horizont Wasserfarbe, unten dunkel.</li>
+      <li><b>Bildkette:</b> RenderPass → God Rays → GTAO → Bloom → Wasser-Verzerrung → Vignette → OutputPass; MSAA mit vier Samples nur unter Pixel-Ratio 2, damit das Bild nicht flimmert.</li>
+      <li><b>Kamera &amp; Messung:</b> Catmull-Rom-Pfad mit 6 Punkten oder weiche Fisch-Verfolgung; ein Panel zeigt GPU-/CPU-Zeiten, 1%-Low-FPS und einen 10-Sekunden-Benchmark.</li>
+    </ul>
+  </div>
+</details>
+
+<p class="sources">Quellen: Shiffman, Coding Challenge 124 / <i>The Nature of Code</i> · Mitchell, GPU Gems 3, Kap. 13 (2007) · Stam, <i>Random Caustics</i> (1996) · Wallace, <i>Realtime Caustics in WebGL</i> (2011) · three.js-Dokumentation · Zig-WebAssembly-Dokumentation. Alle Quellen sind zusätzlich im Quelltext genannt.</p>
+
+</main>
+</body>
+</html>
