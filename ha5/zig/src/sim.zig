@@ -11,7 +11,7 @@ pub const VERSION: u32 = 3;
 // Single source of truth for population sizes. JS reads these through the
 // exports below; the native trainer uses the same constants.
 pub const PREY_COUNT: usize = 2000;
-pub const PREDATOR_COUNT: usize = 3;
+pub const PREDATOR_COUNT: usize = 15;
 
 // Fixed-size wasm arrays hold exactly the configured population. Counts are
 // compile-time constants, so no spare capacity or runtime ceiling is needed.
@@ -65,7 +65,7 @@ const MAX_ENERGY: f32 = 100;
 const INITIAL_ENERGY: f32 = 100;
 // Eat radius tracks the 3× bigger predator model in zig-demo.js.
 const EAT_RADIUS: f32 = 3.6;
-const EAT_COOLDOWN: f32 = 0.001;
+const EAT_COOLDOWN: f32 = 0.5;
 const GRACE_TIME: f32 = 5;
 const PERCEPTION: f32 = 12;
 const MAX_NEIGHBORS: usize = 8;
