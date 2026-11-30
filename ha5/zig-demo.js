@@ -20,8 +20,10 @@ const BANK_PREDATOR_ROLL_MAX = 0.15; // Räuber kaum geneigt: träge, nicht flat
 const BANK_RESPONSE = 6;
 const KEY_BANKING = 'Digit3';
 const KEY_FISH_CAUSTICS = 'Digit4';
+const FISH_SPEED_STEPS = [1, 0.2, 0];
 
 export const fishCausticScale = { value: FISH_CAUSTIC_SCALE };
+export const fishSpeed = { value: 1 };
 export const banking = {
   enabled: true,
   gain: BANK_GAIN,
@@ -30,6 +32,7 @@ export const banking = {
 };
 
 // Quelle: Fresnel-Term nach Schlick-Approximation, C. Schlick (1994), An Inexpensive BRDF Model for Physically-based Rendering
+// Setzt addAbsorption voraus: der Rand wird mit derselben Transmission gedaempft, ferne Fische leuchten nicht mehr cyan.
 function addRimLight(material, color, power, strength) {
   const previous = material.onBeforeCompile;
   material.onBeforeCompile = (shader, renderer) => {
@@ -40,7 +43,7 @@ function addRimLight(material, color, power, strength) {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform vec3 rimColor;\nuniform float rimPower;\nuniform float rimStrength;')
       .replace('#include <opaque_fragment>', /* glsl */`
-        outgoingLight += rimColor * rimStrength * pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), rimPower);
+        outgoingLight += rimColor * rimStrength * waterTransmission(vWaterWorld) * pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), rimPower);
         #include <opaque_fragment>`);
   };
 }
@@ -110,8 +113,12 @@ export async function addZigSchool(scene, agents, settings = {}, follow) {
   addRimLight(matcap, RIM_COLOR, RIM_POWER, RIM_STRENGTH);
   addRimLight(predatorMatcap, RIM_COLOR, RIM_POWER, RIM_STRENGTH);
 
+  const occluder = new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide });
+  addSwimWag(occluder);
+
   const instanced = (mat, n) => {
     const mesh = new THREE.InstancedMesh(geometry, mat, n);
+    mesh.userData.occluder = occluder;
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.frustumCulled = false;
     scene.add(mesh);
@@ -130,6 +137,7 @@ export async function addZigSchool(scene, agents, settings = {}, follow) {
   let glowing = false;
   addEventListener('keydown', e => {
     if (e.code === 'KeyG') glowing = !glowing;
+    if (e.code === 'KeyT') fishSpeed.value = FISH_SPEED_STEPS[(FISH_SPEED_STEPS.indexOf(fishSpeed.value) + 1) % FISH_SPEED_STEPS.length];
     if (e.code === KEY_BANKING) banking.enabled = !banking.enabled;
     if (e.code === KEY_FISH_CAUSTICS) fishCausticScale.value = fishCausticScale.value === 1 ? FISH_CAUSTIC_SCALE : 1;
   });
@@ -173,6 +181,7 @@ export async function addZigSchool(scene, agents, settings = {}, follow) {
 
   agents.push({
     update(dt) {
+      dt *= fishSpeed.value;
       sim.step(dt);
 
       const data = sim.render; // refreshed view, safe after wasm growth

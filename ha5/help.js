@@ -16,12 +16,13 @@ const GROUPS = [
     ['K', 'Checkpoint setzen'],
     ['L', 'Pfad abspielen / stoppen'],
     ['X', 'Pfad löschen'],
-    ['E', 'Pfad exportieren'],
+    ['E', 'Pfad exportieren (bei offenem Debug-Panel)'],
   ]],
   ['Darstellung', [
     ['P', 'Postprocessing an/aus'],
     ['M', 'Material: Physical / Matcap'],
     ['G', 'Räuber-Glühen an/aus'],
+    ['T', 'Fische Tempo: 100% → 20% → Stopp (Debug-Panel: fish speed, fein)'],
   ]],
   ['Effekte (vorher/nachher)', [
     ['1', 'Tiefenabsorption'],

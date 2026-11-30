@@ -4,7 +4,8 @@
 // https://github.com/mrdoob/three.js/blob/r160/examples/webgl_postprocessing_godrays.html
 import * as THREE from 'three';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { causticUniforms } from './caustics.js';
+import { causticUniforms, causticChunk } from './caustics.js';
+import { waterUniforms, absorbChunk } from './water.js';
 
 const SAMPLES = 64;
 
@@ -19,6 +20,7 @@ const scatterShader = {
   uniforms: {
     tOcclusion: { value: null },
     lightUv: { value: new THREE.Vector2() },
+    march: { value: 1 },
     density: { value: 0.9 },
     decay: { value: 0.97 },
     weight: { value: 0.04 },
@@ -28,13 +30,14 @@ const scatterShader = {
   fragmentShader: /* glsl */`
     uniform sampler2D tOcclusion;
     uniform vec2 lightUv;
+    uniform float march;
     uniform float density;
     uniform float decay;
     uniform float weight;
     uniform float exposure;
     varying vec2 vUv;
     void main() {
-      vec2 delta = (vUv - lightUv) * density / float(${SAMPLES});
+      vec2 delta = (vUv - lightUv) * march * density / float(${SAMPLES});
       vec2 uv = vUv + delta * fract(sin(dot(vUv, vec2(12.9898, 78.233))) * 43758.5453);
       float illumination = 1.0;
       vec3 color = vec3(0.0);
@@ -52,7 +55,7 @@ const blendShader = {
   uniforms: {
     tDiffuse: { value: null },
     tRays: { value: null },
-    rayColor: { value: new THREE.Color(0x9fdcff) },
+    rayColor: { value: new THREE.Color(0xffffff) },
     intensity: { value: 1.0 },
   },
   vertexShader,
@@ -68,9 +71,18 @@ const blendShader = {
     }`,
 };
 
+const MAX_LIGHT_RADIUS = 1.2;
+// Gleiches Muster wie die Boden-Caustics, nur gröber: die Kanten waeren bei 1/4 Aufloesung zu duenn fuer Strahlen.
+const BEAM_SCALE = 0.35;
+const BEAM_GAIN = 1.6;
+const ANTISOLAR_STRENGTH = 0.6;
+
 const surfaceShader = {
   uniforms: {
+    ...waterUniforms,
     causticTime: causticUniforms.causticTime,
+    causticSurfaceY: causticUniforms.causticSurfaceY,
+    causticSunDir: causticUniforms.causticSunDir,
   },
   vertexShader: /* glsl */`
     varying vec3 vWorld;
@@ -80,15 +92,14 @@ const surfaceShader = {
       gl_Position = projectionMatrix * viewMatrix * world;
     }`,
   fragmentShader: /* glsl */`
-    uniform float causticTime;
     varying vec3 vWorld;
+    const float BEAM_SCALE = ${BEAM_SCALE.toFixed(2)};
+    const float BEAM_GAIN = ${BEAM_GAIN.toFixed(2)};
+    ${absorbChunk}
+    ${causticChunk}
     void main() {
-      vec2 p = vWorld.xz;
-      float t = causticTime;
-      float n = sin(p.x * 0.31 + t * 0.4) * sin(p.y * 0.27 - t * 0.3) + 0.6 * sin((p.x - p.y) * 0.53 + t * 0.7);
-      float spots = smoothstep(0.35, 1.1, n);
-      float d = distance(vWorld, cameraPosition) * 0.008;
-      gl_FragColor = vec4(vec3(spots * exp(-d * d)), 1.0);
+      float spots = BEAM_GAIN * caustic(vWorld.xz * BEAM_SCALE);
+      gl_FragColor = vec4(spots * pathTransmission(distance(vWorld, cameraPosition)), 1.0);
     }`,
 };
 
@@ -107,7 +118,7 @@ export class GodRaysPass extends Pass {
     this.blackMaterial = new THREE.MeshBasicMaterial({ color: 0x000000 });
 
     this.lightScene = new THREE.Scene();
-    const surface = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), new THREE.ShaderMaterial(surfaceShader));
+    const surface = this.surface = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), new THREE.ShaderMaterial(surfaceShader));
     surface.rotation.x = Math.PI / 2;
     surface.position.y = surfaceY;
     this.lightScene.add(surface);
@@ -117,8 +128,7 @@ export class GodRaysPass extends Pass {
     this.blend = new FullScreenQuad(new THREE.ShaderMaterial(blendShader));
     this.blend.material.uniforms.tRays.value = this.raysTarget.texture;
 
-    this.forward = new THREE.Vector3();
-    this.light = new THREE.Vector3();
+    this.view = new THREE.Vector3();
   }
 
   setSize(width, height) {
@@ -130,14 +140,23 @@ export class GodRaysPass extends Pass {
 
   updateLight() {
     const camera = this.camera;
-    camera.getWorldDirection(this.forward);
-    const horizontal = Math.hypot(this.forward.x, this.forward.z) || 1;
-    this.light.set(this.forward.x / horizontal * 30, 0, this.forward.z / horizontal * 30).add(camera.position);
-    this.light.y = camera.position.y + 45;
-    const facing = this.forward.dot(this.light.clone().sub(camera.position).normalize());
-    this.light.project(camera);
-    this.scatter.material.uniforms.lightUv.value.set(this.light.x * 0.5 + 0.5, this.light.y * 0.5 + 0.5);
-    this.blend.material.uniforms.intensity.value = this.strength * THREE.MathUtils.smoothstep(facing, 0.0, 0.35);
+    this.surface.position.x = camera.position.x;
+    this.surface.position.z = camera.position.z;
+    // Sonne als Punkt im Unendlichen: Bildschirmrichtung aus dem View-Space, Abstand begrenzt, damit die
+    // Strahlen nicht zu parallelen Strichen zerfallen. Liegt die Sonne hinter der Kamera, laufen die Strahlen
+    // zum Gegenpunkt (anticrepuscular) zusammen; gesampelt wird dann vom Gegenpunkt weg, also Richtung Oberflaeche.
+    this.view.copy(causticUniforms.causticSunDir.value).transformDirection(camera.matrixWorldInverse);
+    const e = camera.projectionMatrix.elements;
+    const sx = this.view.x * e[0];
+    const sy = this.view.y * e[5];
+    const depth = -this.view.z;
+    const march = depth >= 0 ? 1 : -1;
+    const planar = Math.hypot(sx, sy) || 1e-6;
+    const radius = Math.min(0.5 * planar / Math.max(Math.abs(depth), 1e-6), MAX_LIGHT_RADIUS) * march / planar;
+    const uniforms = this.scatter.material.uniforms;
+    uniforms.lightUv.value.set(0.5 + sx * radius, 0.5 + sy * radius);
+    uniforms.march.value = march;
+    this.blend.material.uniforms.intensity.value = this.strength * (march > 0 ? 1 : ANTISOLAR_STRENGTH);
   }
 
   render(renderer, writeBuffer, readBuffer) {
@@ -145,13 +164,19 @@ export class GodRaysPass extends Pass {
     const visible = this.blend.material.uniforms.intensity.value > 0;
 
     if (visible) {
-      const { background, fog, overrideMaterial } = this.scene;
+      const { background, fog } = this.scene;
       const autoClear = renderer.autoClear;
       const wasVisible = this.hidden.map(o => o.visible);
       this.hidden.forEach(o => (o.visible = false));
+      // Eigene Occluder (userData.occluder) behalten Wedeln und Strömung, sonst stehen die Silhouetten still.
+      const swapped = [];
+      this.scene.traverseVisible(o => {
+        if (!o.isMesh) return;
+        swapped.push(o, o.material);
+        o.material = o.userData.occluder ?? this.blackMaterial;
+      });
       this.scene.background = null;
       this.scene.fog = null;
-      this.scene.overrideMaterial = this.blackMaterial;
       renderer.autoClear = false;
       renderer.setRenderTarget(this.occlusionTarget);
       renderer.clear();
@@ -160,7 +185,7 @@ export class GodRaysPass extends Pass {
       renderer.autoClear = autoClear;
       this.scene.background = background;
       this.scene.fog = fog;
-      this.scene.overrideMaterial = overrideMaterial;
+      for (let i = 0; i < swapped.length; i += 2) swapped[i].material = swapped[i + 1];
       this.hidden.forEach((o, i) => (o.visible = wasVisible[i]));
 
       renderer.setRenderTarget(this.raysTarget);

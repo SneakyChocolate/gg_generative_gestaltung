@@ -1,17 +1,20 @@
 // Quellen: Jos Stam (1996), Random Caustics: Natural Textures and Turbulent Water;
 // Evan Wallace (2011), Rendering Realtime Caustics in WebGL, https://medium.com/@evanwallace/rendering-realtime-caustics-in-webgl-2a99a29a0b2c
 // Voronoi (hash2, animierte Feature-Punkte, F2 - F1 als Kantenabstand) angelehnt an Inigo Quilez, https://iquilezles.org/articles/voronoilines/
+import * as THREE from 'three';
+
+// Eine Wasseroberflaeche fuer alle Lichteffekte: Boden-Caustics, God Rays und Snell's Window
+// nutzen dasselbe Muster caustic() und dieselbe Sonnenrichtung.
 export const causticUniforms = {
   causticTime: { value: 0 },
   causticSurfaceY: { value: 0 },
+  causticSunDir: { value: new THREE.Vector3(0, 1, 0) },
 };
 
-const fragmentFunctions = /* glsl */`
+export const causticChunk = /* glsl */`
 uniform float causticTime;
 uniform float causticSurfaceY;
-uniform float causticStrength;
-uniform float causticScale;
-varying vec3 vCausticWorld;
+uniform vec3 causticSunDir;
 
 vec2 causticHash(vec2 p) {
   p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
@@ -44,17 +47,32 @@ float caustic(vec2 xz) {
   float b = causticLayer(mat2(0.8, -0.6, 0.6, 0.8) * xz * 0.31 + 17.3, causticTime * -0.8);
   return 0.5 * (a + b) + a * b;
 }
+
+// Punkt der Oberflaeche, von dem das Sonnenlicht zu world gebrochen wird.
+vec2 causticSurfacePoint(vec3 world) {
+  return world.xz + causticSunDir.xz / causticSunDir.y * (causticSurfaceY - world.y);
+}
+`;
+
+const fragmentFunctions = causticChunk + /* glsl */`
+uniform float causticStrength;
+uniform float causticScale;
+uniform float causticWrap;
+varying vec3 vCausticWorld;
 `;
 
 // scale: Musterdichte, Fische brauchen feinere Zellen als der Boden (T13).
-export function addCaustics(material, strength, scale = { value: 1 }) {
+// wrap: 1 = Licht unabhaengig von der Normalen, fuer senkrechte, durchscheinende Pflanzenblaetter.
+export function addCaustics(material, strength, scale = { value: 1 }, wrap = 0) {
   const previous = material.onBeforeCompile;
   material.onBeforeCompile = (shader, renderer) => {
     previous(shader, renderer);
     shader.uniforms.causticScale = scale;
     shader.uniforms.causticTime = causticUniforms.causticTime;
     shader.uniforms.causticSurfaceY = causticUniforms.causticSurfaceY;
+    shader.uniforms.causticSunDir = causticUniforms.causticSunDir;
     shader.uniforms.causticStrength = { value: strength };
+    shader.uniforms.causticWrap = { value: wrap };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vCausticWorld;')
       .replace('#include <project_vertex>', /* glsl */`#include <project_vertex>
@@ -66,8 +84,8 @@ export function addCaustics(material, strength, scale = { value: 1 }) {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\n' + fragmentFunctions)
       .replace('#include <opaque_fragment>', /* glsl */`
-        float causticUp = clamp((vec4(normal, 0.0) * viewMatrix).y, 0.0, 1.0);
-        outgoingLight += vec3(0.4, 0.7, 0.85) * caustic(vCausticWorld.xz * causticScale) * causticUp * causticStrength * exp(-max(causticSurfaceY - vCausticWorld.y, 0.0) * 0.015);
+        float causticUp = clamp(mix(dot((vec4(normal, 0.0) * viewMatrix).xyz, causticSunDir), 1.0, causticWrap), 0.0, 1.0);
+        outgoingLight += vec3(0.4, 0.7, 0.85) * caustic(causticSurfacePoint(vCausticWorld) * causticScale) * causticUp * causticStrength * exp(-max(causticSurfaceY - vCausticWorld.y, 0.0) * 0.015);
         #include <opaque_fragment>`);
   };
 }

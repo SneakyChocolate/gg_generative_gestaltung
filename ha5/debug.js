@@ -53,6 +53,9 @@ export function createDebugPanel(camera, settings, { onShow, path, params = [] }
   const fmt = v => v.toFixed(2).padStart(7);
 
   return {
+    get open() {
+      return !root.hidden;
+    },
     toggle() {
       root.hidden = !root.hidden;
       if (!root.hidden) onShow?.();

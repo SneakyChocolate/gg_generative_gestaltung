@@ -7,8 +7,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { VignetteShader } from 'three/addons/shaders/VignetteShader.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
-import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { addZigSchool, banking, fishCausticScale } from './zig-demo.js';
+import { addZigSchool, banking, fishCausticScale, fishSpeed } from './zig-demo.js';
 import { waterUniforms, absorbChunk, flowChunk, createSnellSurface } from './water.js';
 import { causticUniforms } from './caustics.js';
 import { createSeabed } from './seabed.js';
@@ -21,7 +20,8 @@ import { createHelp } from './help.js';
 
 const WATER_COLOR = 0x0e2a36;
 export const TANK = new THREE.Vector3(60, 30, 40);
-const SURFACE_Y = -TANK.y / 2 + TANK.y * 3;
+const SURFACE_Y = 75;
+const SHADOW_INTERVAL = 3;
 const SNOW_FLOW_DISPLACE = 2.5;
 const KEY_ABSORPTION = 'Digit1';
 const KEY_SNELL = 'Digit2';
@@ -44,13 +44,34 @@ renderer.shadowMap.type = THREE.VSMShadowMap;
 renderer.shadowMap.autoUpdate = false;
 document.body.appendChild(renderer.domElement);
 
-// HDRI: "Kloppenheim 02" von Greg Zaal, Poly Haven, CC0, https://polyhaven.com/a/kloppenheim_02
+// Unterwasser-Umgebung statt Landhimmel-HDRI: hell zur Oberflaeche, Wasserfarbe am Horizont, dunkel nach unten.
+// Quelle: three.js PMREMGenerator.fromScene, https://threejs.org/docs/#api/en/extras/PMREMGenerator
 const pmrem = new THREE.PMREMGenerator(renderer);
-new RGBELoader().load('assets/kloppenheim_02_1k.hdr', hdr => {
-  scene.environment = pmrem.fromEquirectangular(hdr).texture;
-  hdr.dispose();
-  pmrem.dispose();
-});
+const environment = new THREE.Scene();
+environment.add(new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), new THREE.ShaderMaterial({
+  side: THREE.BackSide,
+  uniforms: {
+    water: { value: new THREE.Color(WATER_COLOR) },
+    surface: { value: new THREE.Color(0.45, 0.75, 0.85) },
+  },
+  vertexShader: /* glsl */`
+    varying vec3 vDir;
+    void main() {
+      vDir = position;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }`,
+  fragmentShader: /* glsl */`
+    uniform vec3 water;
+    uniform vec3 surface;
+    varying vec3 vDir;
+    void main() {
+      float y = normalize(vDir).y;
+      vec3 color = mix(water, surface, smoothstep(0.0, 1.0, y)) * mix(1.0, 0.2, smoothstep(0.0, -0.7, y));
+      gl_FragColor = vec4(color, 1.0);
+    }`,
+})));
+scene.environment = pmrem.fromScene(environment, 0.04).texture;
+pmrem.dispose();
 
 // Quelle: three.js EffectComposer, https://threejs.org/docs/#examples/en/postprocessing/EffectComposer
 const composer = new EffectComposer(renderer);
@@ -62,7 +83,6 @@ const waterPass = new ShaderPass({
   uniforms: {
     tDiffuse: { value: null },
     time: { value: 0 },
-    tint: { value: new THREE.Color(0.9, 1.1, 1.0) },
   },
   vertexShader: /* glsl */`
     varying vec2 vUv;
@@ -73,13 +93,12 @@ const waterPass = new ShaderPass({
   fragmentShader: /* glsl */`
     uniform sampler2D tDiffuse;
     uniform float time;
-    uniform vec3 tint;
     varying vec2 vUv;
     void main() {
-      vec2 uv = vUv;
-      uv.x += sin(uv.y * 10.0 + time) * 0.002;
-      vec4 texel = texture2D(tDiffuse, uv);
-      gl_FragColor = vec4(texel.rgb * tint, texel.a);
+      vec2 uv = vUv + 0.0012 * vec2(
+        sin(vUv.y * 23.0 + time * 1.3) + sin(vUv.y * 41.0 - time * 0.9),
+        sin(vUv.x * 19.0 - time * 1.1) + sin(vUv.x * 37.0 + time * 0.7));
+      gl_FragColor = texture2D(tDiffuse, uv);
     }`,
 });
 waterPass.name = 'water';
@@ -119,6 +138,7 @@ const debug = createDebugPanel(camera, fish, {
     ['bank gain', 0, 1, 0.01, banking, 'gain'],
     ['roll max', 0, 1, 0.01, banking, 'rollMax'],
     ['fish caustic', 1, 8, 0.1, fishCausticScale, 'value'],
+    ['fish speed', 0, 1, 0.01, fishSpeed, 'value'],
   ],
 });
 addEventListener('keydown', e => {
@@ -127,7 +147,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyK') path.add();
   if (e.code === 'KeyL') path.playing ? path.stop() : path.play();
   if (e.code === 'KeyX') path.clear();
-  if (e.code === 'KeyE') path.exportJson();
+  if (e.code === 'KeyE' && debug.open) path.exportJson();
 });
 path.loadDefault();
 
@@ -155,8 +175,9 @@ sun.shadow.bias = -0.0003;
 sun.shadow.normalBias = 0.3;
 scene.add(sun);
 
-const seabed = createSeabed(scene, -TANK.y / 2, WATER_COLOR);
+const seabed = createSeabed(scene, -TANK.y / 2);
 causticUniforms.causticSurfaceY.value = SURFACE_Y;
+causticUniforms.causticSunDir.value.copy(sun.position).normalize();
 waterUniforms.uSurfaceY.value = SURFACE_Y;
 waterUniforms.uWaterColor.value.set(WATER_COLOR);
 const surface = createSnellSurface(SURFACE_Y);
@@ -251,9 +272,11 @@ window.perf = perf;
 export const agents = [];
 
 const clock = new THREE.Clock();
+let frame = 0;
 renderer.setAnimationLoop(() => {
   perf.begin();
   const dt = clock.getDelta();
+  if (++frame % SHADOW_INTERVAL === 0) renderer.shadowMap.needsUpdate = true;
   agents.forEach(a => a.update?.(dt));
   if (path.playing) path.update(dt);
   else if (followCam.active) followCam.update(dt);

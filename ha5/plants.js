@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { noise2, smoothstep, flatnessAt, poissonDisk } from './noise.js';
 import { waterUniforms, flowChunk, addAbsorption } from './water.js';
+import { addCaustics } from './caustics.js';
 
 export const plantUniforms = { plantTime: { value: 0 } };
 
@@ -16,6 +17,8 @@ vec3 plantLocal(vec3 world) {
   return transpose(mat3(instanceMatrix)) * world;
 }
 `;
+
+const PLANT_CAUSTIC = 0.15;
 
 const fragmentDeclarations = /* glsl */`
 varying float vT;
@@ -83,6 +86,7 @@ function createMaterial(key, vertex, fragment) {
       .replace('#include <common>', '#include <common>\n' + fragmentDeclarations)
       .replace('#include <color_fragment>', fragment);
   };
+  addCaustics(material, PLANT_CAUSTIC, undefined, 1);
   addAbsorption(material);
   material.customProgramCacheKey = () => key;
   return material;
@@ -90,6 +94,13 @@ function createMaterial(key, vertex, fragment) {
 
 function createDepthMaterial(key, vertex) {
   const material = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  material.onBeforeCompile = shader => patchVertex(shader, vertex);
+  material.customProgramCacheKey = () => key;
+  return material;
+}
+
+function createOccluderMaterial(key, vertex) {
+  const material = new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide });
   material.onBeforeCompile = shader => patchVertex(shader, vertex);
   material.customProgramCacheKey = () => key;
   return material;
@@ -148,6 +159,7 @@ export function createSeagrass(heightAt, vent, random) {
     }
   });
   const mesh = createInstances(6, createMaterial('seagrass', seagrassVertex, seagrassFragment), blades);
+  mesh.userData.occluder = createOccluderMaterial('seagrass-occluder', seagrassVertex);
   mesh.receiveShadow = true;
   return mesh;
 }
@@ -185,6 +197,7 @@ export function createKelp(heightAt, vent, random) {
     });
   const mesh = createInstances(28, createMaterial('kelp', kelpVertex, kelpFragment), stalks);
   mesh.customDepthMaterial = createDepthMaterial('kelp-depth', kelpVertex);
+  mesh.userData.occluder = createOccluderMaterial('kelp-occluder', kelpVertex);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   return mesh;

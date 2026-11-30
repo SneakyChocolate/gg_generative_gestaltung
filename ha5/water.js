@@ -1,7 +1,10 @@
 // Gemeinsame Wasserwerte und GLSL-Chunks (Integrationsvertrag, material/06-tickets-erweiterungen.md).
 import * as THREE from 'three';
+import { causticUniforms, causticChunk } from './caustics.js';
 
-const ABSORB_SIGMA = new THREE.Vector3(0.06, 0.018, 0.006);
+// sigma_B passend zur Wasserfarbe 0x0e2a36 (Kuestenwasser, G/B ~ 0.62): was nach ~90 Einheiten uebrig bleibt,
+// hat denselben Farbton wie das Streulicht. Mit 0.006 (Hochsee) wurden Strahlen und Fenster koenigsblau.
+const ABSORB_SIGMA = new THREE.Vector3(0.06, 0.018, 0.013);
 const ABSORB_STRENGTH = 1;
 const ABSORB_DEPTH_RANGE = 100;
 const FLOW_SCALE = 0.05;
@@ -10,6 +13,7 @@ const FLOW_STRENGTH = 0.35;
 const SKY_COLOR = new THREE.Color(1.0, 0.96, 0.88).multiplyScalar(0.9);
 const SURFACE_WAVE = 0.07;
 const DEEP_REFLECTION = 0.55;
+const WINDOW_CAUSTIC = 0.35;
 
 export const waterUniforms = {
   uTime: { value: 0 },
@@ -34,13 +38,32 @@ uniform float uDepthRange;
 uniform float uSurfaceY;
 uniform vec3 uWaterColor;
 
-vec3 absorb(vec3 color, float dist, float worldY) {
+// Beer-Lambert ueber die volle Weglaenge. Fuer Licht, das von der Oberflaeche kommt: es durchquert
+// die ganze Wassersaeule, der Tiefenfaktor der Objekte gilt dafuer nicht.
+vec3 pathTransmission(float dist) {
+  return mix(vec3(1.0), exp(-uAbsorb * dist), uAbsorbStrength);
+}
+
+vec3 transmission(float dist, float worldY) {
   float depthFactor = 1.0 - smoothstep(uSurfaceY - uDepthRange, uSurfaceY, worldY);
-  vec3 transmission = exp(-uAbsorb * dist * depthFactor);
-  return color * mix(vec3(1.0), transmission, uAbsorbStrength);
+  return pathTransmission(dist * depthFactor);
+}
+
+// Was verschluckt wird, ersetzt das Streulicht des Wassers: Fernes laeuft in die Wasserfarbe
+// (wie Fog und Hintergrund) statt nach Schwarz.
+vec3 inscatter(vec3 color, vec3 t) {
+  return color * t + uWaterColor * (1.0 - t);
+}
+
+vec3 absorb(vec3 color, float dist, float worldY) {
+  return inscatter(color, transmission(dist, worldY));
 }
 
 // Mittlere Hoehe des Sichtstrahls, damit die Wassersaeule zwischen Kamera und Fragment zaehlt.
+vec3 waterTransmission(vec3 worldPos) {
+  return transmission(distance(cameraPosition, worldPos), 0.5 * (worldPos.y + cameraPosition.y));
+}
+
 vec3 waterAbsorb(vec3 color, vec3 worldPos) {
   return absorb(color, distance(cameraPosition, worldPos), 0.5 * (worldPos.y + cameraPosition.y));
 }
@@ -142,6 +165,8 @@ export function addAbsorption(material) {
 
 // T12 – Quellen: Tessendorf (2001), Simulating Ocean Water, SIGGRAPH Course Notes; Snellius-Brechung
 // Wasser (1.33) -> Luft (1.0); Fresnel nach Schlick (1994), An Inexpensive BRDF Model for Physically-based Rendering.
+// Schlick vom dichteren Medium aus mit dem Winkel auf der Luftseite: R steigt zum Grenzwinkel stetig auf 1,
+// das Fenster dunkelt also zum Rand hin ab statt hart abzubrechen. Jenseits des Grenzwinkels: Totalreflexion.
 export function createSnellSurface(surfaceY) {
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2000, 2000), new THREE.ShaderMaterial({
     uniforms: {
@@ -149,6 +174,10 @@ export function createSnellSurface(surfaceY) {
       skyColor: { value: SKY_COLOR },
       waveStrength: { value: SURFACE_WAVE },
       deepReflection: { value: DEEP_REFLECTION },
+      windowCaustic: { value: WINDOW_CAUSTIC },
+      causticTime: causticUniforms.causticTime,
+      causticSurfaceY: causticUniforms.causticSurfaceY,
+      causticSunDir: causticUniforms.causticSunDir,
     },
     vertexShader: /* glsl */`
       varying vec3 vWorld;
@@ -162,10 +191,11 @@ export function createSnellSurface(surfaceY) {
       uniform vec3 skyColor;
       uniform float waveStrength;
       uniform float deepReflection;
+      uniform float windowCaustic;
       varying vec3 vWorld;
       ${absorbChunk}
-      const float THETA_C = 0.8507;
-      const float EDGE = 0.05;
+      ${causticChunk}
+      const float ETA = 1.333;
       const float F0 = 0.0201;
       void main() {
         vec2 p = vWorld.xz;
@@ -176,12 +206,13 @@ export function createSnellSurface(surfaceY) {
         vec3 n = normalize(vec3(slope.x * waveStrength, -1.0, slope.y * waveStrength));
         vec3 toEye = normalize(cameraPosition - vWorld);
         float cosTheta = clamp(dot(toEye, n), 0.0, 1.0);
-        float fresnel = F0 + (1.0 - F0) * pow(1.0 - cosTheta, 5.0);
-        float cone = 1.0 - smoothstep(THETA_C - EDGE, THETA_C, acos(cosTheta));
+        float sinT2 = ETA * ETA * (1.0 - cosTheta * cosTheta);
+        float cosT = sqrt(max(1.0 - sinT2, 0.0));
+        float fresnel = sinT2 >= 1.0 ? 1.0 : F0 + (1.0 - F0) * pow(1.0 - cosT, 5.0);
         float dist = distance(cameraPosition, vWorld);
         vec3 deep = uWaterColor * mix(deepReflection, 1.0, smoothstep(0.0, 250.0, dist));
-        vec3 window = waterAbsorb(mix(skyColor, deep, fresnel), vWorld);
-        gl_FragColor = vec4(mix(deep, window, cone), 1.0);
+        vec3 sky = skyColor * (1.0 + windowCaustic * caustic(p));
+        gl_FragColor = vec4(inscatter(mix(sky, deep, fresnel), pathTransmission(dist)), 1.0);
       }`,
   }));
   mesh.rotation.x = Math.PI / 2;

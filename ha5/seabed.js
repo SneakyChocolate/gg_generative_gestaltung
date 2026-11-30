@@ -3,11 +3,13 @@ import { createTerrain } from './terrain.js';
 import { createSeagrass, createKelp, plantUniforms } from './plants.js';
 import { createRocks } from './rocks.js';
 import { createHeightField, mulberry32 } from './noise.js';
+import { waterUniforms, absorbChunk, flowChunk, addAbsorption } from './water.js';
 
 const VENT = { x: -18, z: -8 };
 const BUBBLE_HEIGHT = 30;
 const BUBBLE_COUNT = 900;
 const BUBBLE_CYCLE = 25;
+const BUBBLE_FLOW = 1.2;
 const FAR_GROUPS = 10;
 const FAR_PER_GROUP = 12;
 const FORWARD = new THREE.Vector3(0, 0, 1);
@@ -22,16 +24,29 @@ function createVent(heightAt) {
   const glowGeometry = new THREE.CircleGeometry(1.4, 32);
   glowGeometry.rotateX(-Math.PI / 2);
   const glow = new THREE.Mesh(glowGeometry, new THREE.ShaderMaterial({
-    uniforms: { time: bubbleTime },
+    uniforms: {
+      time: bubbleTime,
+      ...waterUniforms,
+      ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
+    },
+    fog: true,
     vertexShader: /* glsl */`
+      #include <fog_pars_vertex>
       varying vec2 vUv;
+      varying vec3 vWorld;
       void main() {
         vUv = uv;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
+        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
       }`,
     fragmentShader: /* glsl */`
+      #include <fog_pars_fragment>
       uniform float time;
       varying vec2 vUv;
+      varying vec3 vWorld;
+      ${absorbChunk}
       float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float noise(vec2 p) {
         vec2 i = floor(p);
@@ -44,7 +59,8 @@ function createVent(heightAt) {
         float n = 0.5 * noise(p * 1.5 + vec2(time * 0.1, -time * 0.07)) + 0.5 * noise(p * 3.0 - time * 0.12);
         float hot = 1.0 - smoothstep(0.0, 0.3, abs(n - 0.5));
         vec3 color = mix(vec3(0.35, 0.05, 0.0), vec3(1.0, 0.28, 0.04) * 2.5, hot) + vec3(1.0, 0.7, 0.2) * pow(hot, 4.0) * 2.0;
-        gl_FragColor = vec4(color, smoothstep(0.5, 0.3, length(vUv - 0.5)));
+        gl_FragColor = vec4(waterAbsorb(color, vWorld), smoothstep(0.5, 0.3, length(vUv - 0.5)));
+        #include <fog_fragment>
       }`,
     transparent: true,
   }));
@@ -63,6 +79,8 @@ function createVent(heightAt) {
       time: bubbleTime,
       scale: bubbleScale,
       origin: { value: new THREE.Vector3(VENT.x, y + 1.1, VENT.z) },
+      flowDisplace: { value: BUBBLE_FLOW },
+      ...waterUniforms,
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
     },
     fog: true,
@@ -71,9 +89,12 @@ function createVent(heightAt) {
       uniform float time;
       uniform float scale;
       uniform vec3 origin;
+      uniform float flowDisplace;
       varying float vAlpha;
       varying float vHeat;
       varying float vSquash;
+      varying vec3 vWorld;
+      ${flowChunk}
       float hash(float n) { return fract(sin(n) * 43758.5453); }
       void main() {
         float height = ${BUBBLE_HEIGHT.toFixed(1)};
@@ -95,6 +116,8 @@ function createVent(heightAt) {
           cos(angle) * spread + cos(spin) * wobble + drift,
           min(h, height),
           sin(angle) * spread + sin(spin) * wobble);
+        p += waterFlow(p.xz) * uFlowMix * flowDisplace * k * k;
+        vWorld = p;
 
         float diameter = (0.05 + size * 0.45) * (1.0 + 0.5 * k);
         vec4 mv = viewMatrix * vec4(p, 1.0);
@@ -111,6 +134,8 @@ function createVent(heightAt) {
       varying float vAlpha;
       varying float vHeat;
       varying float vSquash;
+      varying vec3 vWorld;
+      ${absorbChunk}
       void main() {
         vec2 c = (gl_PointCoord - 0.5) * vec2(2.0, -2.0);
         c.y /= 1.0 - vSquash;
@@ -122,7 +147,7 @@ function createVent(heightAt) {
         vec3 water = vec3(0.6, 0.82, 0.92);
         vec3 color = mix(water, vec3(1.0, 0.5, 0.18), vHeat);
         vec3 light = color * (rim + caustic + 0.06) + vec3(1.0) * highlight;
-        gl_FragColor = vec4(light, (rim * 0.75 + caustic + highlight + 0.06) * vAlpha);
+        gl_FragColor = vec4(waterAbsorb(light, vWorld), (rim * 0.75 + caustic + highlight + 0.06) * vAlpha);
         #include <fog_fragment>
       }`,
     transparent: true,
@@ -134,15 +159,16 @@ function createVent(heightAt) {
   return { group, light, bubbles };
 }
 
-function createFarFish(waterColor) {
+function createFarFish() {
   const geometry = new THREE.ConeGeometry(0.065, 0.6, 6);
   geometry.rotateX(Math.PI / 2);
   const count = FAR_GROUPS * FAR_PER_GROUP;
-  const mesh = new THREE.InstancedMesh(geometry, new THREE.MeshBasicMaterial(), count);
+  const material = new THREE.MeshBasicMaterial({ color: 0x061419 });
+  addAbsorption(material);
+  const mesh = new THREE.InstancedMesh(geometry, material, count);
   mesh.frustumCulled = false;
 
   const fish = [];
-  const dark = new THREE.Color(0x061419);
   for (let g = 0; g < FAR_GROUPS; g++) {
     const radius = 60 + Math.random() * 60;
     const group = {
@@ -158,7 +184,6 @@ function createFarFish(waterColor) {
         radiusOffset: (Math.random() - 0.5) * 6,
         yOffset: (Math.random() - 0.5) * 6,
       });
-      mesh.setColorAt(g * FAR_PER_GROUP + i, dark.clone().lerp(waterColor, (radius - 60) / 60 * 0.8));
     }
   }
 
@@ -181,11 +206,11 @@ function createFarFish(waterColor) {
   return { mesh, update };
 }
 
-export function createSeabed(scene, floorY, waterColor) {
+export function createSeabed(scene, floorY) {
   const random = mulberry32(7);
   const heightAt = createHeightField(floorY, VENT);
   const vent = createVent(heightAt);
-  const farFish = createFarFish(new THREE.Color(waterColor));
+  const farFish = createFarFish();
   const terrain = createTerrain(heightAt, VENT);
   const seagrass = createSeagrass(heightAt, VENT, random);
   const kelp = createKelp(heightAt, VENT, random);
