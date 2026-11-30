@@ -52,7 +52,7 @@ export class ZigSimulation {
    * evolved elites in zig/trained-genome.js and keeps the rest random.
    * Pass `trained: false` for a fresh run from random genomes.
    */
-  reset({ seed = 1, trained = true, trainedFraction = 0.2 } = {}) {
+  reset({ seed = 1, trained = true, trainedFraction = 1.0 } = {}) {
     this.seed = seed;
     this.trained = trained;
     this.trainedFraction = trainedFraction;

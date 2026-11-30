@@ -11,7 +11,7 @@ pub const VERSION: u32 = 3;
 // Single source of truth for population sizes. JS reads these through the
 // exports below; the native trainer uses the same constants.
 pub const PREY_COUNT: usize = 2000;
-pub const PREDATOR_COUNT: usize = 10;
+pub const PREDATOR_COUNT: usize = 3;
 
 // Fixed-size wasm arrays hold exactly the configured population. Counts are
 // compile-time constants, so no spare capacity or runtime ceiling is needed.
