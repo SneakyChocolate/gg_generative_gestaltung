@@ -20,7 +20,7 @@ import { createHelp } from './help.js';
 
 const WATER_COLOR = 0x0e2a36;
 export const TANK = new THREE.Vector3(60, 30, 40);
-const SURFACE_Y = 75;
+const SURFACE_Y = 105;
 const SHADOW_INTERVAL = 3;
 const MSAA_SAMPLES = 4;
 const SNOW_FLOW_DISPLACE = 2.5;
