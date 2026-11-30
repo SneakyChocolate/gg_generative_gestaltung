@@ -165,7 +165,7 @@ const sourceShader = {
 };
 
 export class GodRaysPass extends Pass {
-  constructor(scene, camera, surfaceY, hidden, strength = 0.05, resolution = 0.5) {
+  constructor(scene, camera, surfaceY, hidden, strength = 0.02, resolution = 0.5) {
     super();
     this.scene = scene;
     this.camera = camera;
