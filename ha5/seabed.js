@@ -4,6 +4,7 @@ import { createSeagrass, createKelp, plantUniforms } from './plants.js';
 import { createRocks } from './rocks.js';
 import { createHeightField, mulberry32 } from './noise.js';
 import { waterUniforms, absorbChunk, flowChunk, addAbsorption } from './water.js';
+import { createFishGeometry } from './fish.js';
 
 const VENT = { x: -18, z: -8 };
 const BUBBLE_HEIGHT = 30;
@@ -160,8 +161,7 @@ function createVent(heightAt) {
 }
 
 function createFarFish() {
-  const geometry = new THREE.ConeGeometry(0.065, 0.6, 6);
-  geometry.rotateX(Math.PI / 2);
+  const geometry = createFishGeometry();
   const count = FAR_GROUPS * FAR_PER_GROUP;
   const material = new THREE.MeshBasicMaterial({ color: 0x061419 });
   addAbsorption(material);
