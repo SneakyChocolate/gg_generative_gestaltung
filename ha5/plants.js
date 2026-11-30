@@ -6,7 +6,7 @@ import { noise2, smoothstep, flatnessAt, poissonDisk } from './noise.js';
 import { waterUniforms, flowChunk, addAbsorption } from './water.js';
 import { addCaustics } from './caustics.js';
 
-export const plantUniforms = { plantTime: { value: 0 } };
+export const plantUniforms = { plantTime: { value: 0 }, translucency: { value: 1 } };
 
 const vertexDeclarations = /* glsl */`
 uniform float plantTime;
@@ -21,9 +21,16 @@ vec3 plantLocal(vec3 world) {
 const PLANT_CAUSTIC = 0.15;
 
 const fragmentDeclarations = /* glsl */`
+uniform float translucency;
 varying float vT;
 varying float vX;
 `;
+
+// Quelle: Barré-Brisebois & Bouchard (2011), Approximating Translucency, GDC / SIGGRAPH Course.
+const leafTranslucency = /* glsl */`
+  float backLight = pow(clamp(dot(normalize(cameraPosition - vCausticWorld), -causticSunDir), 0.0, 1.0), 3.0);
+  totalEmissiveRadiance += vec3(0.1, 0.45, 0.35) * backLight * smoothstep(0.0, 1.0, abs(vX))
+    * mix(0.4, 1.0, vT) * translucency;`;
 
 const seagrassVertex = /* glsl */`#include <begin_vertex>
   float t = position.y;
@@ -43,7 +50,8 @@ const seagrassVertex = /* glsl */`#include <begin_vertex>
 const seagrassFragment = /* glsl */`#include <color_fragment>
   diffuseColor.rgb *= mix(vec3(0.5, 0.65, 0.45), vec3(1.7, 1.55, 0.8), smoothstep(0.3, 1.0, vT));
   diffuseColor.rgb *= (0.4 + 0.6 * smoothstep(0.0, 0.25, vT)) * (1.0 - 0.3 * smoothstep(0.3, 0.0, abs(vX)));
-  totalEmissiveRadiance += diffuseColor.rgb * (0.1 + 0.4 * vT);`;
+  totalEmissiveRadiance += diffuseColor.rgb * (0.1 + 0.4 * vT);
+  ${leafTranslucency}`;
 
 const kelpVertex = /* glsl */`#include <begin_vertex>
   float t = position.y;
@@ -68,7 +76,8 @@ const kelpVertex = /* glsl */`#include <begin_vertex>
 const kelpFragment = /* glsl */`#include <color_fragment>
   diffuseColor.rgb *= mix(vec3(0.45, 0.4, 0.3), vec3(1.2, 1.1, 0.7), smoothstep(0.1, 1.0, vT));
   diffuseColor.rgb *= 1.0 - 0.25 * smoothstep(0.2, 0.0, abs(vX)) * smoothstep(0.1, 0.3, vT);
-  totalEmissiveRadiance += diffuseColor.rgb * (0.08 + 0.35 * vT);`;
+  totalEmissiveRadiance += diffuseColor.rgb * (0.08 + 0.35 * vT);
+  ${leafTranslucency}`;
 
 function patchVertex(shader, vertex) {
   shader.uniforms.plantTime = plantUniforms.plantTime;
@@ -82,6 +91,7 @@ function createMaterial(key, vertex, fragment) {
   const material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, side: THREE.DoubleSide });
   material.onBeforeCompile = shader => {
     patchVertex(shader, vertex);
+    shader.uniforms.translucency = plantUniforms.translucency;
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\n' + fragmentDeclarations)
       .replace('#include <color_fragment>', fragment);
