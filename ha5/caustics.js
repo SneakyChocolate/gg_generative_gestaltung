@@ -10,6 +10,7 @@ const fragmentFunctions = /* glsl */`
 uniform float causticTime;
 uniform float causticSurfaceY;
 uniform float causticStrength;
+uniform float causticScale;
 varying vec3 vCausticWorld;
 
 vec2 causticHash(vec2 p) {
@@ -45,8 +46,12 @@ float caustic(vec2 xz) {
 }
 `;
 
-export function addCaustics(material, strength) {
-  material.onBeforeCompile = shader => {
+// scale: Musterdichte, Fische brauchen feinere Zellen als der Boden (T13).
+export function addCaustics(material, strength, scale = { value: 1 }) {
+  const previous = material.onBeforeCompile;
+  material.onBeforeCompile = (shader, renderer) => {
+    previous(shader, renderer);
+    shader.uniforms.causticScale = scale;
     shader.uniforms.causticTime = causticUniforms.causticTime;
     shader.uniforms.causticSurfaceY = causticUniforms.causticSurfaceY;
     shader.uniforms.causticStrength = { value: strength };
@@ -62,7 +67,7 @@ export function addCaustics(material, strength) {
       .replace('#include <common>', '#include <common>\n' + fragmentFunctions)
       .replace('#include <opaque_fragment>', /* glsl */`
         float causticUp = clamp((vec4(normal, 0.0) * viewMatrix).y, 0.0, 1.0);
-        outgoingLight += vec3(0.4, 0.7, 0.85) * caustic(vCausticWorld.xz) * causticUp * causticStrength * exp(-max(causticSurfaceY - vCausticWorld.y, 0.0) * 0.015);
+        outgoingLight += vec3(0.4, 0.7, 0.85) * caustic(vCausticWorld.xz * causticScale) * causticUp * causticStrength * exp(-max(causticSurfaceY - vCausticWorld.y, 0.0) * 0.015);
         #include <opaque_fragment>`);
   };
 }

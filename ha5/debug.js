@@ -17,7 +17,7 @@ function slider(label, min, max, step, value) {
  * moves and tunes the fish scale live. Population sizes are defined in Zig.
  * `settings` = { scale }; `onShow` runs when opened.
  */
-export function createDebugPanel(camera, settings, { onShow, path } = {}) {
+export function createDebugPanel(camera, settings, { onShow, path, params = [] } = {}) {
   const root = document.createElement('div');
   root.id = 'debug';
   root.hidden = true;
@@ -31,6 +31,15 @@ export function createDebugPanel(camera, settings, { onShow, path } = {}) {
   const loadRow = document.createElement('label');
   loadRow.append('path file ', load);
   root.append(pose, scale.row, loadRow);
+  params.forEach(([label, min, max, step, target, key]) => {
+    const row = slider(`${label} `, min, max, step, target[key]);
+    row.output.textContent = (+target[key]).toFixed(3);
+    row.input.addEventListener('input', () => {
+      target[key] = +row.input.value;
+      row.output.textContent = target[key].toFixed(3);
+    });
+    root.append(row.row);
+  });
   document.body.append(root);
 
   const show = (output, value) => { output.textContent = value; };

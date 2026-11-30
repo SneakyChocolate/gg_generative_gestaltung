@@ -8,7 +8,8 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { VignetteShader } from 'three/addons/shaders/VignetteShader.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { addZigSchool } from './zig-demo.js';
+import { addZigSchool, banking, fishCausticScale } from './zig-demo.js';
+import { waterUniforms, absorbChunk, flowChunk, createSnellSurface } from './water.js';
 import { causticUniforms } from './caustics.js';
 import { createSeabed } from './seabed.js';
 import { GodRaysPass } from './godrays.js';
@@ -21,6 +22,10 @@ import { createHelp } from './help.js';
 const WATER_COLOR = 0x0e2a36;
 export const TANK = new THREE.Vector3(60, 30, 40);
 const SURFACE_Y = -TANK.y / 2 + TANK.y * 3;
+const SNOW_FLOW_DISPLACE = 2.5;
+const KEY_ABSORPTION = 'Digit1';
+const KEY_SNELL = 'Digit2';
+const KEY_FLOW = 'Digit5';
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(WATER_COLOR);
@@ -98,9 +103,23 @@ const fish = { scale: 1 };
 const followCam = createFollowCam(camera);
 createHelp();
 const path = createCameraPath(camera);
+const sigma = waterUniforms.uAbsorb.value;
 const debug = createDebugPanel(camera, fish, {
   onShow: () => controls.unlock(),
   path,
+  params: [
+    ['absorb', 0, 1, 0.05, waterUniforms.uAbsorbStrength, 'value'],
+    ['sigma R', 0, 0.4, 0.005, sigma, 'x'],
+    ['sigma G', 0, 0.15, 0.002, sigma, 'y'],
+    ['sigma B', 0, 0.05, 0.001, sigma, 'z'],
+    ['depth range', 20, 200, 5, waterUniforms.uDepthRange, 'value'],
+    ['flow', 0, 1.5, 0.05, waterUniforms.uFlowStrength, 'value'],
+    ['flow scale', 0.01, 0.2, 0.005, waterUniforms.uFlowScale, 'value'],
+    ['flow speed', 0, 0.5, 0.01, waterUniforms.uFlowSpeed, 'value'],
+    ['bank gain', 0, 1, 0.01, banking, 'gain'],
+    ['roll max', 0, 1, 0.01, banking, 'rollMax'],
+    ['fish caustic', 1, 8, 0.1, fishCausticScale, 'value'],
+  ],
 });
 addEventListener('keydown', e => {
   if (e.repeat) return;
@@ -138,6 +157,19 @@ scene.add(sun);
 
 const seabed = createSeabed(scene, -TANK.y / 2, WATER_COLOR);
 causticUniforms.causticSurfaceY.value = SURFACE_Y;
+waterUniforms.uSurfaceY.value = SURFACE_Y;
+waterUniforms.uWaterColor.value.set(WATER_COLOR);
+const surface = createSnellSurface(SURFACE_Y);
+scene.add(surface);
+const savedAbsorb = { value: 0 };
+const savedFlow = { value: 0 };
+const swap = (uniform, saved) => { [uniform.value, saved.value] = [saved.value, uniform.value]; };
+addEventListener('keydown', e => {
+  if (e.repeat) return;
+  if (e.code === KEY_ABSORPTION) swap(waterUniforms.uAbsorbStrength, savedAbsorb);
+  if (e.code === KEY_SNELL) surface.visible = !surface.visible;
+  if (e.code === KEY_FLOW) swap(waterUniforms.uFlowMix, savedFlow);
+});
 renderer.shadowMap.needsUpdate = true;
 
 // Quelle: three.js Points + ShaderMaterial, https://threejs.org/docs/#api/en/objects/Points, https://threejs.org/docs/#api/en/materials/ShaderMaterial
@@ -152,6 +184,8 @@ const snow = new THREE.Points(snowGeometry, new THREE.ShaderMaterial({
     box: { value: SNOW_BOX },
     drift: { value: new THREE.Vector3(0.15, -0.35, 0.1) },
     scale: { value: innerHeight * renderer.getPixelRatio() / 2 },
+    flowDisplace: { value: SNOW_FLOW_DISPLACE },
+    ...waterUniforms,
     ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
   },
   fog: true,
@@ -161,10 +195,19 @@ const snow = new THREE.Points(snowGeometry, new THREE.ShaderMaterial({
     uniform float box;
     uniform vec3 drift;
     uniform float scale;
+    uniform float flowDisplace;
     varying float vAlpha;
-    void main() {
+    varying vec3 vWorld;
+    ${flowChunk}
+    vec3 wrap(vec3 p) {
       vec3 halfBox = vec3(box * 0.5);
-      vec3 p = mod(position + time * drift - cameraPosition + halfBox, box) + cameraPosition - halfBox;
+      return mod(p - cameraPosition + halfBox, box) + cameraPosition - halfBox;
+    }
+    void main() {
+      vec3 p = wrap(position + time * drift);
+      float edge = 1.0 - smoothstep(box * 0.3, box * 0.5, length(p - cameraPosition));
+      p = wrap(p + waterFlow(p.xz) * uFlowMix * flowDisplace * edge);
+      vWorld = p;
       vec4 mv = viewMatrix * vec4(p, 1.0);
       float dist = -mv.z;
       vAlpha = smoothstep(0.3, 4.0, dist) * (1.0 - smoothstep(box * 0.25, box * 0.5, length(p - cameraPosition)));
@@ -176,10 +219,12 @@ const snow = new THREE.Points(snowGeometry, new THREE.ShaderMaterial({
   fragmentShader: /* glsl */`
     #include <fog_pars_fragment>
     varying float vAlpha;
+    varying vec3 vWorld;
+    ${absorbChunk}
     void main() {
       float d = length(gl_PointCoord - 0.5);
       float a = (1.0 - smoothstep(0.1, 0.5, d)) * vAlpha * 0.25;
-      gl_FragColor = vec4(vec3(0.2, 0.3, 0.34), a);
+      gl_FragColor = vec4(waterAbsorb(vec3(0.2, 0.3, 0.34), vWorld), a);
       #include <fog_fragment>
     }`,
   transparent: true,
@@ -187,7 +232,7 @@ const snow = new THREE.Points(snowGeometry, new THREE.ShaderMaterial({
 }));
 snow.frustumCulled = false;
 scene.add(snow);
-composer.insertPass(new GodRaysPass(scene, camera, SURFACE_Y, [snow, seabed.bubbles]), 1);
+composer.insertPass(new GodRaysPass(scene, camera, SURFACE_Y, [snow, seabed.bubbles, surface]), 1);
 
 // Quelle: Jimenez et al. (2016), Practical Real-Time Strategies for Accurate Indirect Occlusion, SIGGRAPH; three.js GTAOPass
 const ambientOcclusion = new GTAOPass(scene, camera, innerWidth, innerHeight);
@@ -217,6 +262,7 @@ renderer.setAnimationLoop(() => {
   waterPass.uniforms.time.value = clock.elapsedTime;
   snow.material.uniforms.time.value = clock.elapsedTime;
   causticUniforms.causticTime.value = clock.elapsedTime;
+  waterUniforms.uTime.value = clock.elapsedTime;
   seabed.update(clock.elapsedTime);
   if (postprocessing) composer.render(dt);
   else perf.time('scene', () => renderer.render(scene, camera));

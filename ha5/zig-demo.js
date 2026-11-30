@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { ZigSimulation, RENDER_STRIDE } from './wasm.js';
 import { addCaustics } from './caustics.js';
+import { addAbsorption } from './water.js';
 import { FISH_LENGTH, createFishGeometry, createFishTexture, addSwimWag, fishUniforms } from './fish.js';
 
 const SEED = 1234;
@@ -12,6 +13,21 @@ const RIM_POWER = 3.0;
 const RIM_STRENGTH = 0.6;
 const PREDATOR_SCALE = 5.4; // 3× the old 1.8; keep in sync with sim's eat radius
 const PREDATOR_GLOW = 0.2; // dimmed emissive colour, no more 12–16 pulse
+const FISH_CAUSTIC_SCALE = 4.5; // Bodenzellen 3–4.5 Einheiten -> ca. 0.7–1.0 auf dem Fisch (T13)
+const BANK_GAIN = 0.25;
+const BANK_ROLL_MAX = 0.5;
+const BANK_PREDATOR_ROLL_MAX = 0.15; // Räuber kaum geneigt: träge, nicht flatterhaft wie Beute
+const BANK_RESPONSE = 6;
+const KEY_BANKING = 'Digit3';
+const KEY_FISH_CAUSTICS = 'Digit4';
+
+export const fishCausticScale = { value: FISH_CAUSTIC_SCALE };
+export const banking = {
+  enabled: true,
+  gain: BANK_GAIN,
+  rollMax: BANK_ROLL_MAX,
+  predatorRollMax: BANK_PREDATOR_ROLL_MAX,
+};
 
 // Quelle: Fresnel-Term nach Schlick-Approximation, C. Schlick (1994), An Inexpensive BRDF Model for Physically-based Rendering
 function addRimLight(material, color, power, strength) {
@@ -73,20 +89,24 @@ export async function addZigSchool(scene, agents, settings = {}, follow) {
   predatorMaterial.color.copy(PREDATOR_COLOR);
   predatorMaterial.emissive.copy(PREDATOR_COLOR).multiplyScalar(PREDATOR_GLOW);
   predatorMaterial.emissiveMap = fishMap;
-  addCaustics(material, 0.8);
-  addCaustics(predatorMaterial, 0.8);
+  addCaustics(material, 0.8, fishCausticScale);
+  addCaustics(predatorMaterial, 0.8, fishCausticScale);
   addSwimWag(material);
   addSwimWag(predatorMaterial);
+  addAbsorption(material);
+  addAbsorption(predatorMaterial);
   addRimLight(material, RIM_COLOR, RIM_POWER, RIM_STRENGTH);
   addRimLight(predatorMaterial, RIM_COLOR, RIM_POWER, RIM_STRENGTH);
 
   const matcap = new THREE.MeshMatcapMaterial({ matcap: createMatcapTexture(), map: fishMap, side: THREE.DoubleSide });
   const predatorMatcap = matcap.clone();
   predatorMatcap.color.copy(PREDATOR_COLOR).multiplyScalar(1.5);
-  addCaustics(matcap, 0.8);
-  addCaustics(predatorMatcap, 0.8);
+  addCaustics(matcap, 0.8, fishCausticScale);
+  addCaustics(predatorMatcap, 0.8, fishCausticScale);
   addSwimWag(matcap);
   addSwimWag(predatorMatcap);
+  addAbsorption(matcap);
+  addAbsorption(predatorMatcap);
   addRimLight(matcap, RIM_COLOR, RIM_POWER, RIM_STRENGTH);
   addRimLight(predatorMatcap, RIM_COLOR, RIM_POWER, RIM_STRENGTH);
 
@@ -110,12 +130,46 @@ export async function addZigSchool(scene, agents, settings = {}, follow) {
   let glowing = false;
   addEventListener('keydown', e => {
     if (e.code === 'KeyG') glowing = !glowing;
+    if (e.code === KEY_BANKING) banking.enabled = !banking.enabled;
+    if (e.code === KEY_FISH_CAUSTICS) fishCausticScale.value = fishCausticScale.value === 1 ? FISH_CAUSTIC_SCALE : 1;
   });
+
+  // T14 – Quelle: Tu & Terzopoulos (1994), Artificial Fishes: Physics, Locomotion, Perception, Behavior, SIGGRAPH.
+  // Zustand pro Slot: Slots sind in sim.zig fest, ids wachsen bei jedem Respawn. Neue id -> Zustand zurücksetzen.
+  const slotIds = new Uint32Array(sim.count);
+  const previousDirections = new Float32Array(sim.count * 3);
+  const rolls = new Float32Array(sim.count);
+  const rollQuaternion = new THREE.Quaternion();
 
   const dummy = new THREE.Object3D();
   const direction = new THREE.Vector3();
   let time = 0;
   const scaleSetting = settings.scale ?? 1;
+
+  // omega = Winkel(dPrev, dNow) / dt, Vorzeichen aus cross(dPrev, dNow).y; Neigung folgt geglättet.
+  function bank(i, id, isPredator, dt) {
+    const b = i * 3;
+    if (slotIds[i] !== id) {
+      slotIds[i] = id;
+      rolls[i] = 0;
+      previousDirections[b] = direction.x;
+      previousDirections[b + 1] = direction.y;
+      previousDirections[b + 2] = direction.z;
+    }
+    const px = previousDirections[b];
+    const py = previousDirections[b + 1];
+    const pz = previousDirections[b + 2];
+    const angle = Math.acos(THREE.MathUtils.clamp(px * direction.x + py * direction.y + pz * direction.z, -1, 1));
+    const turn = Math.sign(pz * direction.x - px * direction.z);
+    const omega = dt > 0 ? (angle / dt) * turn : 0;
+    const rollMax = isPredator ? banking.predatorRollMax : banking.rollMax;
+    const target = banking.enabled ? THREE.MathUtils.clamp(-omega * banking.gain, -rollMax, rollMax) : 0;
+    rolls[i] += (target - rolls[i]) * (1 - Math.exp(-dt * BANK_RESPONSE));
+    previousDirections[b] = direction.x;
+    previousDirections[b + 1] = direction.y;
+    previousDirections[b + 2] = direction.z;
+    return rolls[i];
+  }
 
   agents.push({
     update(dt) {
@@ -135,7 +189,9 @@ export async function addZigSchool(scene, agents, settings = {}, follow) {
 
         direction.set(data[b + 3], data[b + 4], data[b + 5]);
         if (direction.lengthSq() > 1e-6) {
-          dummy.quaternion.setFromUnitVectors(FORWARD, direction.normalize());
+          direction.normalize();
+          dummy.quaternion.setFromUnitVectors(FORWARD, direction);
+          dummy.quaternion.multiply(rollQuaternion.setFromAxisAngle(FORWARD, bank(i, ids[i], isPredator, dt)));
           if (ids[i] === follow?.id) follow.direction.copy(direction);
         }
 
