@@ -6,6 +6,8 @@ import { FISH_LENGTH, createFishGeometry, createFishTexture, addSwimWag, fishUni
 
 const SEED = 1234;
 const FORWARD = new THREE.Vector3(0, 0, 1);
+const WORLD_UP = new THREE.Vector3(0, 1, 0);
+const MAX_VERTICAL_HEADING = 0.99; // avoids a degenerate up basis when heading straight up/down
 const PREY_COLOR = new THREE.Color(0xffd166);
 const PREDATOR_COLOR = new THREE.Color(0xff4422);
 const RIM_COLOR = new THREE.Color(0x5fd8ff);
@@ -151,6 +153,10 @@ export async function addZigSchool(scene, agents, settings = {}, follow) {
 
   const dummy = new THREE.Object3D();
   const direction = new THREE.Vector3();
+  const forward = new THREE.Vector3();
+  const right = new THREE.Vector3();
+  const up = new THREE.Vector3();
+  const orientation = new THREE.Matrix4();
   let time = 0;
   const scaleSetting = settings.scale ?? 1;
 
@@ -199,7 +205,14 @@ export async function addZigSchool(scene, agents, settings = {}, follow) {
         direction.set(data[b + 3], data[b + 4], data[b + 5]);
         if (direction.lengthSq() > 1e-6) {
           direction.normalize();
-          dummy.quaternion.setFromUnitVectors(FORWARD, direction);
+          // Keep the dorsal fin up: derive the basis from world up instead of the shortest rotation.
+          forward.copy(direction);
+          forward.y = THREE.MathUtils.clamp(forward.y, -MAX_VERTICAL_HEADING, MAX_VERTICAL_HEADING);
+          forward.normalize();
+          right.crossVectors(WORLD_UP, forward).normalize();
+          up.crossVectors(forward, right);
+          orientation.makeBasis(right, up, forward);
+          dummy.quaternion.setFromRotationMatrix(orientation);
           dummy.quaternion.multiply(rollQuaternion.setFromAxisAngle(FORWARD, bank(i, ids[i], isPredator, dt)));
           if (ids[i] === follow?.id) follow.direction.copy(direction);
         }
