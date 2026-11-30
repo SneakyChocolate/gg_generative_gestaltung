@@ -6,7 +6,8 @@ import { createHeightField, mulberry32 } from './noise.js';
 
 const VENT = { x: -18, z: -8 };
 const BUBBLE_HEIGHT = 30;
-const BUBBLE_COUNT = 400;
+const BUBBLE_COUNT = 900;
+const BUBBLE_CYCLE = 25;
 const FAR_GROUPS = 10;
 const FAR_PER_GROUP = 12;
 const FORWARD = new THREE.Vector3(0, 0, 1);
@@ -72,19 +73,35 @@ function createVent(heightAt) {
       uniform vec3 origin;
       varying float vAlpha;
       varying float vHeat;
+      varying float vSquash;
+      float hash(float n) { return fract(sin(n) * 43758.5453); }
       void main() {
         float height = ${BUBBLE_HEIGHT.toFixed(1)};
-        float h = mod(time * (1.5 + position.x * 2.0) + position.y * height, height);
-        float k = h / height;
-        float spread = 1.5 * (1.0 + k * 2.0);
+        float cycle = ${BUBBLE_CYCLE.toFixed(1)};
+        float size = position.z * position.z * position.z;
+        float speed = 1.2 + 4.0 * sqrt(size);
+        float trickle = step(0.7, hash(position.x * 91.7));
+        float release = mix(floor(position.y * 14.0) / 14.0 + position.x * 0.015, position.y, trickle);
+        float age = mod(time + release * cycle, cycle);
+        float h = age * speed;
+        float k = clamp(h / height, 0.0, 1.0);
+
+        float angle = hash(position.y * 47.3 + position.x) * 6.2831;
+        float spread = sqrt(position.x) * (0.25 + k * 2.2);
+        float wobble = 0.03 + size * 0.35;
+        float spin = age * (5.0 + size * 4.0) + angle;
+        float drift = sin(time * 0.25 + h * 0.12) * k * k * 1.8;
         vec3 p = origin + vec3(
-          (position.x - 0.5) * spread + sin(h * 1.7 + position.y * 6.2831) * 0.25,
-          h,
-          (position.z - 0.5) * spread + cos(h * 1.3 + position.x * 6.2831) * 0.25);
+          cos(angle) * spread + cos(spin) * wobble + drift,
+          min(h, height),
+          sin(angle) * spread + sin(spin) * wobble);
+
+        float diameter = (0.05 + size * 0.45) * (1.0 + 0.5 * k);
         vec4 mv = viewMatrix * vec4(p, 1.0);
-        gl_PointSize = (0.12 + position.z * 0.2) * (1.0 + k) * scale / max(-mv.z, 0.1);
-        vAlpha = smoothstep(0.0, 0.03, k) * (1.0 - smoothstep(0.8, 1.0, k));
-        vHeat = 1.0 - k;
+        gl_PointSize = diameter * scale / max(-mv.z, 0.1);
+        vAlpha = smoothstep(0.0, 0.01, k) * (1.0 - smoothstep(0.96, 1.0, k));
+        vHeat = exp(-k * 5.0);
+        vSquash = size * 0.4 * (1.0 + 0.35 * sin(age * 14.0 + angle));
         gl_Position = projectionMatrix * mv;
         vec4 mvPosition = mv;
         #include <fog_vertex>
@@ -93,11 +110,19 @@ function createVent(heightAt) {
       #include <fog_pars_fragment>
       varying float vAlpha;
       varying float vHeat;
+      varying float vSquash;
       void main() {
-        float d = length(gl_PointCoord - 0.5);
-        float shape = smoothstep(0.5, 0.4, d) * (0.3 + 0.7 * smoothstep(0.2, 0.45, d));
-        vec3 color = mix(vec3(0.6, 0.8, 0.9), vec3(1.0, 0.55, 0.2), vHeat * vHeat);
-        gl_FragColor = vec4(color, shape * vAlpha * 0.6);
+        vec2 c = (gl_PointCoord - 0.5) * vec2(2.0, -2.0);
+        c.y /= 1.0 - vSquash;
+        float d = length(c);
+        if (d > 1.0) discard;
+        float rim = smoothstep(0.55, 0.92, d) * smoothstep(1.0, 0.9, d);
+        float highlight = smoothstep(0.28, 0.0, length(c - vec2(-0.32, 0.42)));
+        float caustic = smoothstep(0.35, 0.0, length(c - vec2(0.15, -0.55))) * 0.35;
+        vec3 water = vec3(0.6, 0.82, 0.92);
+        vec3 color = mix(water, vec3(1.0, 0.5, 0.18), vHeat);
+        vec3 light = color * (rim + caustic + 0.06) + vec3(1.0) * highlight;
+        gl_FragColor = vec4(light, (rim * 0.75 + caustic + highlight + 0.06) * vAlpha);
         #include <fog_fragment>
       }`,
     transparent: true,
