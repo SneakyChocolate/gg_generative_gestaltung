@@ -22,6 +22,7 @@ const WATER_COLOR = 0x0e2a36;
 export const TANK = new THREE.Vector3(60, 30, 40);
 const SURFACE_Y = 75;
 const SHADOW_INTERVAL = 3;
+const MSAA_SAMPLES = 4;
 const SNOW_FLOW_DISPLACE = 2.5;
 const KEY_ABSORPTION = 'Digit1';
 const KEY_SNELL = 'Digit2';
@@ -74,7 +75,11 @@ scene.environment = pmrem.fromScene(environment, 0.04).texture;
 pmrem.dispose();
 
 // Quelle: three.js EffectComposer, https://threejs.org/docs/#examples/en/postprocessing/EffectComposer
-const composer = new EffectComposer(renderer);
+// antialias wirkt nur ohne Composer; bei Pixel Ratio 2 kostet MSAA ~13 fps, dort aus.
+// Quelle: three.js WebGLRenderTarget.samples, https://threejs.org/docs/#api/en/renderers/WebGLRenderTarget
+const samples = renderer.getPixelRatio() < 2 ? MSAA_SAMPLES : 0;
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples }));
+composer.setSize(innerWidth, innerHeight);
 composer.addPass(new RenderPass(scene, camera));
 // Quelle: three.js UnrealBloomPass, https://threejs.org/docs/#examples/en/postprocessing/UnrealBloomPass
 composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.6, 0.4, 0.85));

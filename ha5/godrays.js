@@ -8,6 +8,9 @@ import { causticUniforms, causticChunk } from './caustics.js';
 import { waterUniforms, absorbChunk } from './water.js';
 
 const SAMPLES = 64;
+// Strahlenpuffer wird nach dem Scatter separabel weichgezeichnet (Radius in Texeln des Puffers).
+const BLUR_RADIUS = 4;
+const BLUR_SIGMA = 2.0;
 
 const vertexShader = /* glsl */`
   varying vec2 vUv;
@@ -36,9 +39,14 @@ const scatterShader = {
     uniform float weight;
     uniform float exposure;
     varying vec2 vUv;
+    // Quelle: Jorge Jimenez (2014), Next Generation Post Processing in Call of Duty: Advanced Warfare, SIGGRAPH,
+    // http://www.iryoku.com/next-generation-post-processing-in-call-of-duty-advanced-warfare
+    float interleavedGradientNoise(vec2 pixel) {
+      return fract(52.9829189 * fract(dot(pixel, vec2(0.06711056, 0.00583715))));
+    }
     void main() {
       vec2 delta = (vUv - lightUv) * march * density / float(${SAMPLES});
-      vec2 uv = vUv + delta * fract(sin(dot(vUv, vec2(12.9898, 78.233))) * 43758.5453);
+      vec2 uv = vUv + delta * interleavedGradientNoise(gl_FragCoord.xy);
       float illumination = 1.0;
       vec3 color = vec3(0.0);
       for (int i = 0; i < ${SAMPLES}; i++) {
@@ -48,6 +56,30 @@ const scatterShader = {
         illumination *= decay;
       }
       gl_FragColor = vec4(color * exposure, 1.0);
+    }`,
+};
+
+// Separabler Gauß (erst horizontal, dann vertikal). Quelle: Daniel Rákos (2010), Efficient Gaussian blur with linear sampling,
+// https://www.rastergrid.com/blog/2010/09/efficient-gaussian-blur-with-linear-sampling/
+const blurShader = {
+  uniforms: {
+    tInput: { value: null },
+    texelStep: { value: new THREE.Vector2() },
+  },
+  vertexShader,
+  fragmentShader: /* glsl */`
+    uniform sampler2D tInput;
+    uniform vec2 texelStep;
+    varying vec2 vUv;
+    void main() {
+      vec3 sum = vec3(0.0);
+      float total = 0.0;
+      for (int i = -${BLUR_RADIUS}; i <= ${BLUR_RADIUS}; i++) {
+        float w = exp(-float(i * i) / ${(2 * BLUR_SIGMA * BLUR_SIGMA).toFixed(2)});
+        sum += texture2D(tInput, vUv + texelStep * float(i)).rgb * w;
+        total += w;
+      }
+      gl_FragColor = vec4(sum / total, 1.0);
     }`,
 };
 
@@ -104,7 +136,7 @@ const surfaceShader = {
 };
 
 export class GodRaysPass extends Pass {
-  constructor(scene, camera, surfaceY, hidden, strength = 1.0, resolution = 0.25) {
+  constructor(scene, camera, surfaceY, hidden, strength = 1.0, resolution = 0.5) {
     super();
     this.scene = scene;
     this.camera = camera;
@@ -115,6 +147,7 @@ export class GodRaysPass extends Pass {
 
     this.occlusionTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
     this.raysTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
+    this.blurTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
     this.blackMaterial = new THREE.MeshBasicMaterial({ color: 0x000000 });
 
     this.lightScene = new THREE.Scene();
@@ -125,6 +158,7 @@ export class GodRaysPass extends Pass {
 
     this.scatter = new FullScreenQuad(new THREE.ShaderMaterial(scatterShader));
     this.scatter.material.uniforms.tOcclusion.value = this.occlusionTarget.texture;
+    this.blur = new FullScreenQuad(new THREE.ShaderMaterial(blurShader));
     this.blend = new FullScreenQuad(new THREE.ShaderMaterial(blendShader));
     this.blend.material.uniforms.tRays.value = this.raysTarget.texture;
 
@@ -136,6 +170,16 @@ export class GodRaysPass extends Pass {
     const h = Math.max(1, Math.round(height * this.resolution));
     this.occlusionTarget.setSize(w, h);
     this.raysTarget.setSize(w, h);
+    this.blurTarget.setSize(w, h);
+  }
+
+  blurPass(renderer, source, target, dx, dy) {
+    const { width, height } = source;
+    const uniforms = this.blur.material.uniforms;
+    uniforms.tInput.value = source.texture;
+    uniforms.texelStep.value.set(dx / width, dy / height);
+    renderer.setRenderTarget(target);
+    this.blur.render(renderer);
   }
 
   updateLight() {
@@ -190,6 +234,8 @@ export class GodRaysPass extends Pass {
 
       renderer.setRenderTarget(this.raysTarget);
       this.scatter.render(renderer);
+      this.blurPass(renderer, this.raysTarget, this.blurTarget, 1, 0);
+      this.blurPass(renderer, this.blurTarget, this.raysTarget, 0, 1);
     }
 
     this.blend.material.uniforms.tDiffuse.value = readBuffer.texture;
@@ -200,8 +246,10 @@ export class GodRaysPass extends Pass {
   dispose() {
     this.occlusionTarget.dispose();
     this.raysTarget.dispose();
+    this.blurTarget.dispose();
     this.blackMaterial.dispose();
     this.scatter.dispose();
+    this.blur.dispose();
     this.blend.dispose();
   }
 }

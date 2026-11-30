@@ -11,6 +11,14 @@ export const causticUniforms = {
   causticSunDir: { value: new THREE.Vector3(0, 1, 0) },
 };
 
+// Mit der Tiefe verschmieren die Brennlinien (Sonnenscheibe, Streuung) und der Kontrast faellt,
+// die mittlere Helligkeit bleibt: Caustics verteilen Licht nur um.
+const CAUSTIC_EDGE = 0.4;
+const CAUSTIC_EDGE_DEEP = 0.65;
+const CAUSTIC_SOFT_DEPTH = 60.0;
+const CAUSTIC_FLATTEN = 0.25;
+const CAUSTIC_MEAN = 0.41;
+
 export const causticChunk = /* glsl */`
 uniform float causticTime;
 uniform float causticSurfaceY;
@@ -37,15 +45,23 @@ float causticEdge(vec2 p, float t) {
   return f2 - f1;
 }
 
-float causticLayer(vec2 p, float t) {
+float causticLayer(vec2 p, float t, float width) {
   p += 0.35 * sin(p.yx * 1.7 + t * 0.6);
-  return pow(1.0 - smoothstep(0.0, 0.4, causticEdge(p, t)), 3.0);
+  return pow(1.0 - smoothstep(0.0, width, causticEdge(p, t)), 3.0);
+}
+
+// Breitere Linie, gleicher Lichtfluss: Mittelwert waechst ~linear mit width, daher * EDGE / width.
+float causticAt(vec2 xz, float depth) {
+  float soft = 1.0 - exp(-depth / ${CAUSTIC_SOFT_DEPTH.toFixed(2)});
+  float width = mix(${CAUSTIC_EDGE.toFixed(2)}, ${CAUSTIC_EDGE_DEEP.toFixed(2)}, soft);
+  float a = causticLayer(xz * 0.22, causticTime * 0.55, width);
+  float b = causticLayer(mat2(0.8, -0.6, 0.6, 0.8) * xz * 0.31 + 17.3, causticTime * -0.8, width);
+  float c = (0.5 * (a + b) + a * b) * ${CAUSTIC_EDGE.toFixed(2)} / width;
+  return mix(c, ${CAUSTIC_MEAN.toFixed(2)}, soft * ${CAUSTIC_FLATTEN.toFixed(2)});
 }
 
 float caustic(vec2 xz) {
-  float a = causticLayer(xz * 0.22, causticTime * 0.55);
-  float b = causticLayer(mat2(0.8, -0.6, 0.6, 0.8) * xz * 0.31 + 17.3, causticTime * -0.8);
-  return 0.5 * (a + b) + a * b;
+  return causticAt(xz, 0.0);
 }
 
 // Punkt der Oberflaeche, von dem das Sonnenlicht zu world gebrochen wird.
@@ -85,7 +101,8 @@ export function addCaustics(material, strength, scale = { value: 1 }, wrap = 0) 
       .replace('#include <common>', '#include <common>\n' + fragmentFunctions)
       .replace('#include <opaque_fragment>', /* glsl */`
         float causticUp = clamp(mix(dot((vec4(normal, 0.0) * viewMatrix).xyz, causticSunDir), 1.0, causticWrap), 0.0, 1.0);
-        outgoingLight += vec3(0.4, 0.7, 0.85) * caustic(causticSurfacePoint(vCausticWorld) * causticScale) * causticUp * causticStrength * exp(-max(causticSurfaceY - vCausticWorld.y, 0.0) * 0.015);
+        float causticDepth = max(causticSurfaceY - vCausticWorld.y, 0.0);
+        outgoingLight += vec3(0.4, 0.7, 0.85) * causticAt(causticSurfacePoint(vCausticWorld) * causticScale, causticDepth) * causticUp * causticStrength * exp(-causticDepth * 0.015);
         #include <opaque_fragment>`);
   };
 }

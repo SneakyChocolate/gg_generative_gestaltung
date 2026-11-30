@@ -10,8 +10,12 @@ const ABSORB_DEPTH_RANGE = 100;
 const FLOW_SCALE = 0.05;
 const FLOW_SPEED = 0.1;
 const FLOW_STRENGTH = 0.35;
-const SKY_COLOR = new THREE.Color(1.0, 0.96, 0.88).multiplyScalar(0.9);
-const SURFACE_WAVE = 0.07;
+const SKY_COLOR = new THREE.Color(1.0, 0.96, 0.88).multiplyScalar(0.4);
+const SURFACE_WAVE = 0.05;
+const SURFACE_WAVE_COUNT = 12;
+const SURFACE_WAVE_K0 = 1.5;
+const SURFACE_WAVE_LACUNARITY = 1.25;
+const SURFACE_WAVE_GAIN = 0.92;
 const DEEP_REFLECTION = 0.55;
 const WINDOW_CAUSTIC = 0.35;
 
@@ -200,9 +204,18 @@ export function createSnellSurface(surfaceY) {
       void main() {
         vec2 p = vWorld.xz;
         float t = uTime;
-        vec2 slope = vec2(
-          0.6 * sin(p.x * 0.21 + t * 0.9) + 0.3 * sin((p.x + p.y) * 0.43 - t * 1.3) + 0.1 * sin(p.x * 1.1 + p.y * 0.7 + t * 2.1),
-          0.6 * sin(p.y * 0.19 - t * 0.8) + 0.3 * sin((p.x - p.y) * 0.37 + t * 1.1) + 0.1 * sin(p.y * 1.3 - p.x * 0.5 + t * 1.9));
+        vec2 slope = vec2(0.0);
+        float px = length(fwidth(p));
+        for (int i = 0; i < ${SURFACE_WAVE_COUNT}; i++) {
+          float k = ${SURFACE_WAVE_K0.toFixed(3)} * pow(${SURFACE_WAVE_LACUNARITY.toFixed(3)}, float(i));
+          float angle = float(i) * 2.39996 + 0.4;
+          vec2 dir = vec2(cos(angle), sin(angle));
+          // Quelle: Tiefwasser-Dispersion omega = sqrt(g k), Tessendorf (2001)
+          float phase = k * dot(dir, p) - sqrt(9.81 * k) * t + float(i) * 1.7;
+          float antiAlias = 1.0 - smoothstep(1.0, 2.5, k * px);
+          slope += dir * pow(${SURFACE_WAVE_GAIN.toFixed(3)}, float(i)) * cos(phase) * antiAlias;
+        }
+        slope /= ${Math.sqrt((1 - SURFACE_WAVE_GAIN ** (2 * SURFACE_WAVE_COUNT)) / (1 - SURFACE_WAVE_GAIN ** 2)).toFixed(3)};
         vec3 n = normalize(vec3(slope.x * waveStrength, -1.0, slope.y * waveStrength));
         vec3 toEye = normalize(cameraPosition - vWorld);
         float cosTheta = clamp(dot(toEye, n), 0.0, 1.0);

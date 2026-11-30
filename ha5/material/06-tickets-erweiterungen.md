@@ -237,3 +237,28 @@ Gemeinsamer Code liegt in [water.js](../water.js): `waterUniforms`, `absorbChunk
 - **Licht von der Oberfläche über die volle Wassersäule.** Fenster und God-Ray-Quelle nutzen `pathTransmission(dist)` ohne Tiefenfaktor. Bei 91 Einheiten bleiben (0,5 %, 20 %, 31 %) statt (15 %, 57 %, 83 %). Das ersetzt auch den Abfall `exp(-(0.008 d)²)` der Strahlen. `rayColor` ist jetzt weiß, die Farbe kommt aus der Absorption.
 - **σ_B an die Wasserfarbe gekoppelt.** Das Streulicht muss die Farbe haben, die nach der Absorption übrig bleibt. 0x0e2a36 hat G/B ≈ 0,63; mit σ_B = 0,013 ist exp(-σ·90) bei G/B = 0,64. Mit 0,006 (Hochsee) waren Strahlen und Fenster königsblau, Fog und Hintergrund petrol.
 
+
+## God Rays entrauschen (30.11.2026)
+
+- **Ursache.** Strahlen- und Occlusion-Puffer liefen auf 1/4 Auflösung und wurden bilinear hochskaliert, daher blockig. Der Startversatz pro Pixel (`fract(sin(...))`-Hash) wurde nie gefiltert und blieb als Korn und Streifen sichtbar.
+- **Änderung.** Puffer auf 1/2 Auflösung. Startversatz per Interleaved Gradient Noise (Jimenez 2014) statt Hash. Danach separabler Gauß auf dem Strahlenpuffer (horizontal in `blurTarget`, vertikal zurück): 9 Taps je Richtung (`BLUR_RADIUS = 4`), `BLUR_SIGMA = 2` Texel, also ~4 Bildschirmpixel. Die Schäfte sind 30–80 Pixel breit und bleiben einzeln erkennbar. Die Gewichte sind normiert, die Helligkeit bleibt gleich (mittlere Luminanz ±0,3 %).
+- **Messung.** Korn (MAD des Hochpasses in reinen Strahlenbereichen) 0,78–0,86 → 0,27–0,28. Mit σ = 1 (5 Taps) nur 0,35–0,37, verworfen. 60 fps vorher und nachher (vsync).
+
+## Kantenglättung im Postprocessing (30.11.2026)
+
+- **Ursache.** `antialias: true` wirkt nur auf den Default-Framebuffer. Mit Postprocessing (Standard, P schaltet aus) rendert die Szene in die Render Targets des `EffectComposer`, die kein MSAA haben. Seegras, Kelp-Ränder und Flossen flimmern und zerfallen in Pixeltreppen.
+- **Änderung.** Der Composer bekommt ein eigenes `WebGLRenderTarget` mit `samples: MSAA_SAMPLES` (4, HalfFloat wie der Standard). Der Composer klont es für den zweiten Ping-Pong-Puffer, also haben beide MSAA. Das muss so sein, weil der `RenderPass` je nach Anzahl der Swaps (und damit je nach aktivierten Passes) mal in rt1 und mal in rt2 schreibt. Das Target wird in CSS-Pixeln angelegt, danach folgt `composer.setSize()`: Der Composer übernimmt die Target-Größe als Breite und multipliziert selbst noch einmal mit der Pixel Ratio.
+- **Pixel Ratio 2.** MSAA kostet dort 60 → 47 fps (mit 2 Samples 57) und bringt bei halb so großen Pixeln wenig. Deshalb gilt `samples = 0` ab Pixel Ratio 2.
+- **Messung.** Bei Pixel Ratio 1 sind die Halmkanten sichtbar glatt, 60 fps vorher und nachher (vsync). Resize und Konsole fehlerfrei.
+
+## Caustics mit der Tiefe weicher (30.11.2026)
+
+- **Ursache.** Der Boden liegt ~90 Einheiten unter der Oberfläche, zeigte aber dasselbe scharfe Voronoi-Netz wie direkt darunter. In echt sind Caustics nur wenige Meter unter welligem Wasser scharf. Tiefer verschmieren die Brennlinien (endliche Sonnenscheibe, Streuung), der Kontrast fällt. Die mittlere Helligkeit bleibt, weil Caustics Licht nur umverteilen. Deshalb weicher und flacher, nicht dunkler.
+- **Änderung.** `causticAt(xz, depth)` in [caustics.js](../caustics.js), nur im `addCaustics`-Hook mit `depth = max(causticSurfaceY - y, 0)`. `caustic(xz)` = `causticAt(xz, 0)` bleibt für God Rays und Snell's Window unverändert.
+  - `soft = 1 - exp(-depth / CAUSTIC_SOFT_DEPTH)`
+  - Kantenbreite `width = mix(CAUSTIC_EDGE, CAUSTIC_EDGE_DEEP, soft)` statt fest 0.4
+  - `c *= CAUSTIC_EDGE / width`: Der Mittelwert des Musters wächst fast linear mit der Breite (simuliert: 0.41 bei 0.4, 0.62 bei 0.6, 1.0 bei 1.0), so bleibt der Lichtfluss gleich.
+  - `mix(c, CAUSTIC_MEAN, soft * CAUSTIC_FLATTEN)` senkt den Kontrast zusätzlich.
+- **Konstanten.** `CAUSTIC_EDGE = 0.4`, `CAUSTIC_EDGE_DEEP = 0.65`, `CAUSTIC_SOFT_DEPTH = 60`, `CAUSTIC_FLATTEN = 0.25`, `CAUSTIC_MEAN = 0.41`. Standardabweichung des Musters (simuliert): 0.44 an der Oberfläche, 0.35 bei 30, 0.31 bei 60, 0.28 bei 90 Einheiten. Der Mittelwert bleibt bei 0.41. `exp(-depth * 0.015)` bleibt unverändert, weil der Mittelwert erhalten ist.
+- **Verworfen.** `EDGE_DEEP = 1.0`, `SOFT_DEPTH = 45`, `FLATTEN = 0.5`: Das Netz zerfällt am Boden zu Flecken. `0.75 / 60 / 0.35` war noch zu verwaschen.
+- **Messung** (mittlere Luminanz 0–255 im Bodenausschnitt, vorher → nachher). Blick von oben 43,99 → 44,20, nah am Boden 62,95 → 63,33, Standardansicht 39,06 → 39,19. Std im Ausschnitt 7,04 → 5,81 bzw. 10,14 → 8,77. Blick zur Sonne (Oberfläche, God Rays) 72,77 → 72,75, sichtbar unverändert. Fische und Pflanzen lesen sich weiter. Nachher 60 fps (vsync, keine zusätzliche Voronoi-Auswertung), Konsole fehlerfrei.
