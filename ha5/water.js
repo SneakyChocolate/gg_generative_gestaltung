@@ -182,13 +182,18 @@ export function createSnellSurface(surfaceY) {
       causticTime: causticUniforms.causticTime,
       causticSurfaceY: causticUniforms.causticSurfaceY,
       causticSunDir: causticUniforms.causticSunDir,
+      ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
     },
+    fog: true,
     vertexShader: /* glsl */`
+      #include <fog_pars_vertex>
       varying vec3 vWorld;
       void main() {
         vec4 world = modelMatrix * vec4(position, 1.0);
         vWorld = world.xyz;
-        gl_Position = projectionMatrix * viewMatrix * world;
+        vec4 mvPosition = viewMatrix * world;
+        gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
       }`,
     fragmentShader: /* glsl */`
       uniform float uTime;
@@ -197,6 +202,7 @@ export function createSnellSurface(surfaceY) {
       uniform float deepReflection;
       uniform float windowCaustic;
       varying vec3 vWorld;
+      #include <fog_pars_fragment>
       ${absorbChunk}
       ${causticChunk}
       const float ETA = 1.333;
@@ -204,6 +210,8 @@ export function createSnellSurface(surfaceY) {
       void main() {
         vec2 p = vWorld.xz;
         float t = uTime;
+        float dist = distance(cameraPosition, vWorld);
+        float farBlur = smoothstep(60.0, 220.0, dist);
         vec2 slope = vec2(0.0);
         float px = length(fwidth(p));
         for (int i = 0; i < ${SURFACE_WAVE_COUNT}; i++) {
@@ -216,16 +224,19 @@ export function createSnellSurface(surfaceY) {
           slope += dir * pow(${SURFACE_WAVE_GAIN.toFixed(3)}, float(i)) * cos(phase) * antiAlias;
         }
         slope /= ${Math.sqrt((1 - SURFACE_WAVE_GAIN ** (2 * SURFACE_WAVE_COUNT)) / (1 - SURFACE_WAVE_GAIN ** 2)).toFixed(3)};
+        // Weit weg ebnet die Oberflaeche aus: weiche Kante statt harter Wellen/Snell-Fenster.
+        slope *= 1.0 - 0.8 * farBlur;
         vec3 n = normalize(vec3(slope.x * waveStrength, -1.0, slope.y * waveStrength));
         vec3 toEye = normalize(cameraPosition - vWorld);
         float cosTheta = clamp(dot(toEye, n), 0.0, 1.0);
         float sinT2 = ETA * ETA * (1.0 - cosTheta * cosTheta);
         float cosT = sqrt(max(1.0 - sinT2, 0.0));
         float fresnel = sinT2 >= 1.0 ? 1.0 : F0 + (1.0 - F0) * pow(1.0 - cosT, 5.0);
-        float dist = distance(cameraPosition, vWorld);
         vec3 deep = uWaterColor * mix(deepReflection, 1.0, smoothstep(0.0, 250.0, dist));
-        vec3 sky = skyColor * (1.0 + windowCaustic * caustic(p));
+        // causticAt mit Tiefe verschmiert die Brennlinien und nimmt Kontrast raus.
+        vec3 sky = skyColor * (1.0 + windowCaustic * causticAt(p, dist));
         gl_FragColor = vec4(inscatter(mix(sky, deep, fresnel), pathTransmission(dist)), 1.0);
+        #include <fog_fragment>
       }`,
   }));
   mesh.rotation.x = Math.PI / 2;
