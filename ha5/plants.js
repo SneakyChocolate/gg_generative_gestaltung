@@ -3,6 +3,7 @@
 // Boulanger, Pattanaik, Bouatouch (2009), Rendering Grass in Real Time with Dynamic Lighting, IEEE CG&A 29(1) (Spitzen, Biegung, Lichtdurchlässigkeit der Halme)
 import * as THREE from 'three';
 import { noise2, smoothstep, flatnessAt, poissonDisk } from './noise.js';
+import { waterUniforms, flowChunk, addAbsorption } from './water.js';
 
 export const plantUniforms = { plantTime: { value: 0 } };
 
@@ -30,9 +31,10 @@ const seagrassVertex = /* glsl */`#include <begin_vertex>
   transformed.y = t * aSeed.z;
   transformed.z = aSeed.y * t * t * aSeed.z * 0.35;
   vec3 base = instanceMatrix[3].xyz;
-  float wave = sin(plantTime * 1.3 + base.x * 0.12 + base.z * 0.08 + aSeed.x * 2.0) * 0.5 + 0.6;
+  float wave = sin(plantTime * 1.3 + base.x * 0.12 + base.z * 0.08 + aSeed.x * 2.0) * 0.5;
+  vec3 sway = mix(vec3(1.0, 0.0, 0.35) * wave, waterFlow(base.xz), uFlowMix);
   float flutter = sin(plantTime * 3.1 + aSeed.x * 6.2831 + t * 4.0) * 0.2;
-  vec3 offset = (vec3(1.0, 0.0, 0.35) * wave + vec3(-0.35, 0.0, 1.0) * flutter) * t * t * aSeed.z * 0.18;
+  vec3 offset = (vec3(1.0, 0.0, 0.35) * 0.6 + sway + vec3(-0.35, 0.0, 1.0) * flutter) * t * t * aSeed.z * 0.18;
   transformed += plantLocal(offset);`;
 
 const seagrassFragment = /* glsl */`#include <color_fragment>
@@ -54,9 +56,10 @@ const kelpVertex = /* glsl */`#include <begin_vertex>
   transformed.y = t * height;
   transformed.z = across * sin(twist) + aSeed.y * t * t * height * 0.15 + sin(t * height * 0.6 + aSeed.x * 6.2831) * 0.35 * stipe;
   vec3 base = instanceMatrix[3].xyz;
-  float wave = sin(plantTime * 0.6 + base.x * 0.05 + base.z * 0.04 - t * 1.5) * 0.6 + 0.8;
+  float wave = sin(plantTime * 0.6 + base.x * 0.05 + base.z * 0.04 - t * 1.5) * 0.6;
+  vec3 sway = mix(vec3(1.0, 0.0, 0.35) * wave, waterFlow(base.xz), uFlowMix);
   float flutter = sin(plantTime * 1.7 + aSeed.x * 6.2831 - t * 3.0) * 0.25;
-  vec3 offset = (vec3(1.0, 0.0, 0.35) * wave + vec3(-0.35, 0.0, 1.0) * flutter) * t * t * height * 0.15;
+  vec3 offset = (vec3(1.0, 0.0, 0.35) * 0.8 + sway + vec3(-0.35, 0.0, 1.0) * flutter) * t * t * height * 0.15;
   transformed += plantLocal(offset);`;
 
 const kelpFragment = /* glsl */`#include <color_fragment>
@@ -66,8 +69,9 @@ const kelpFragment = /* glsl */`#include <color_fragment>
 
 function patchVertex(shader, vertex) {
   shader.uniforms.plantTime = plantUniforms.plantTime;
+  Object.assign(shader.uniforms, waterUniforms);
   shader.vertexShader = shader.vertexShader
-    .replace('#include <common>', '#include <common>\n' + vertexDeclarations)
+    .replace('#include <common>', '#include <common>\n' + vertexDeclarations + flowChunk)
     .replace('#include <begin_vertex>', vertex);
 }
 
@@ -79,6 +83,7 @@ function createMaterial(key, vertex, fragment) {
       .replace('#include <common>', '#include <common>\n' + fragmentDeclarations)
       .replace('#include <color_fragment>', fragment);
   };
+  addAbsorption(material);
   material.customProgramCacheKey = () => key;
   return material;
 }

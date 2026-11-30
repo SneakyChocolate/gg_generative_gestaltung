@@ -8,7 +8,8 @@
 | 02 | [Inspiration: Robert Hodgin](02-robert-hodgin.md) | Gestalterische Referenz |
 | 03 | [Ideen & Notizen](03-ideen-notizen.md) | Eigene Ideen für die Umsetzung |
 | 04 | [Technik](04-technik/README.md) | Techniken mit Quellen und Performance-Tricks |
-| 05 | [Tickets](05-tickets.md) | Arbeitspakete zum Einbau der Effekte |
+| 05 | [Tickets](05-tickets.md) | Arbeitspakete zum Einbau der Effekte (T01–T10) |
+| 06 | [Tickets Erweiterungen](06-tickets-erweiterungen.md) | Effekte aus der Recherche mit Formeln und Integrationsvertrag (T11–T16) |
 
 ## Quellen und Dateien
 

@@ -1,0 +1,190 @@
+// Gemeinsame Wasserwerte und GLSL-Chunks (Integrationsvertrag, material/06-tickets-erweiterungen.md).
+import * as THREE from 'three';
+
+const ABSORB_SIGMA = new THREE.Vector3(0.06, 0.018, 0.006);
+const ABSORB_STRENGTH = 1;
+const ABSORB_DEPTH_RANGE = 100;
+const FLOW_SCALE = 0.05;
+const FLOW_SPEED = 0.1;
+const FLOW_STRENGTH = 0.35;
+const SKY_COLOR = new THREE.Color(1.0, 0.96, 0.88).multiplyScalar(0.9);
+const SURFACE_WAVE = 0.07;
+const DEEP_REFLECTION = 0.55;
+
+export const waterUniforms = {
+  uTime: { value: 0 },
+  uAbsorb: { value: ABSORB_SIGMA },
+  uAbsorbStrength: { value: ABSORB_STRENGTH },
+  uDepthRange: { value: ABSORB_DEPTH_RANGE },
+  uSurfaceY: { value: 0 },
+  uWaterColor: { value: new THREE.Color() },
+  uFlowScale: { value: FLOW_SCALE },
+  uFlowSpeed: { value: FLOW_SPEED },
+  uFlowStrength: { value: FLOW_STRENGTH },
+  uFlowMix: { value: 1 },
+};
+
+// T11 – Quellen: Jensen & Christensen (1998), Efficient Simulation of Light Transport in Scenes with
+// Participating Media using Photon Maps, SIGGRAPH; Preetham, Shirley, Smits (1999), A Practical Analytic Model
+// for Daylight, SIGGRAPH. Beer-Lambert: T(d) = exp(-sigma * d) pro Farbkanal.
+export const absorbChunk = /* glsl */`
+uniform vec3 uAbsorb;
+uniform float uAbsorbStrength;
+uniform float uDepthRange;
+uniform float uSurfaceY;
+uniform vec3 uWaterColor;
+
+vec3 absorb(vec3 color, float dist, float worldY) {
+  float depthFactor = 1.0 - smoothstep(uSurfaceY - uDepthRange, uSurfaceY, worldY);
+  vec3 transmission = exp(-uAbsorb * dist * depthFactor);
+  return color * mix(vec3(1.0), transmission, uAbsorbStrength);
+}
+
+// Mittlere Hoehe des Sichtstrahls, damit die Wassersaeule zwischen Kamera und Fragment zaehlt.
+vec3 waterAbsorb(vec3 color, vec3 worldPos) {
+  return absorb(color, distance(cameraPosition, worldPos), 0.5 * (worldPos.y + cameraPosition.y));
+}
+`;
+
+// T16 – Quellen: Bridson, Hourihan, Nordenstam (2007), Curl-Noise for Procedural Fluid Flow, SIGGRAPH;
+// Stam (1999), Stable Fluids, SIGGRAPH. Simplex-Noise: Ian McEwan, Stefan Gustavson, Ashima Arts (2011),
+// webgl-noise, MIT-Lizenz, https://github.com/ashima/webgl-noise/blob/master/src/noise3D.glsl
+export const flowChunk = /* glsl */`
+uniform float uTime;
+uniform float uFlowScale;
+uniform float uFlowSpeed;
+uniform float uFlowStrength;
+uniform float uFlowMix;
+
+vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+vec4 mod289(vec4 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+vec4 permute(vec4 x) { return mod289(((x * 34.0) + 1.0) * x); }
+vec4 taylorInvSqrt(vec4 r) { return 1.79284291400159 - 0.85373472095314 * r; }
+
+float snoise(vec3 v) {
+  const vec2 C = vec2(1.0 / 6.0, 1.0 / 3.0);
+  const vec4 D = vec4(0.0, 0.5, 1.0, 2.0);
+  vec3 i = floor(v + dot(v, C.yyy));
+  vec3 x0 = v - i + dot(i, C.xxx);
+  vec3 g = step(x0.yzx, x0.xyz);
+  vec3 l = 1.0 - g;
+  vec3 i1 = min(g.xyz, l.zxy);
+  vec3 i2 = max(g.xyz, l.zxy);
+  vec3 x1 = x0 - i1 + C.xxx;
+  vec3 x2 = x0 - i2 + C.yyy;
+  vec3 x3 = x0 - D.yyy;
+  i = mod289(i);
+  vec4 p = permute(permute(permute(
+      i.z + vec4(0.0, i1.z, i2.z, 1.0))
+    + i.y + vec4(0.0, i1.y, i2.y, 1.0))
+    + i.x + vec4(0.0, i1.x, i2.x, 1.0));
+  float n_ = 0.142857142857;
+  vec3 ns = n_ * D.wyz - D.xzx;
+  vec4 j = p - 49.0 * floor(p * ns.z * ns.z);
+  vec4 x_ = floor(j * ns.z);
+  vec4 y_ = floor(j - 7.0 * x_);
+  vec4 x = x_ * ns.x + ns.yyyy;
+  vec4 y = y_ * ns.x + ns.yyyy;
+  vec4 h = 1.0 - abs(x) - abs(y);
+  vec4 b0 = vec4(x.xy, y.xy);
+  vec4 b1 = vec4(x.zw, y.zw);
+  vec4 s0 = floor(b0) * 2.0 + 1.0;
+  vec4 s1 = floor(b1) * 2.0 + 1.0;
+  vec4 sh = -step(h, vec4(0.0));
+  vec4 a0 = b0.xzyw + s0.xzyw * sh.xxyy;
+  vec4 a1 = b1.xzyw + s1.xzyw * sh.zzww;
+  vec3 p0 = vec3(a0.xy, h.x);
+  vec3 p1 = vec3(a0.zw, h.y);
+  vec3 p2 = vec3(a1.xy, h.z);
+  vec3 p3 = vec3(a1.zw, h.w);
+  vec4 norm = taylorInvSqrt(vec4(dot(p0, p0), dot(p1, p1), dot(p2, p2), dot(p3, p3)));
+  p0 *= norm.x;
+  p1 *= norm.y;
+  p2 *= norm.z;
+  p3 *= norm.w;
+  vec4 m = max(0.6 - vec4(dot(x0, x0), dot(x1, x1), dot(x2, x2), dot(x3, x3)), 0.0);
+  m = m * m;
+  return 42.0 * dot(m * m, vec4(dot(p0, x0), dot(p1, x1), dot(p2, x2), dot(p3, x3)));
+}
+
+// Curl des Skalarfelds psi in der x-z-Ebene: divergenzfrei, Partikel klumpen nicht.
+vec3 waterFlow(vec2 xz) {
+  const float e = 0.01;
+  vec2 q = xz * uFlowScale;
+  float t = uTime * uFlowSpeed;
+  float dPsiDz = snoise(vec3(q.x, q.y + e, t)) - snoise(vec3(q.x, q.y - e, t));
+  float dPsiDx = snoise(vec3(q.x + e, q.y, t)) - snoise(vec3(q.x - e, q.y, t));
+  return vec3(dPsiDz, 0.0, -dPsiDx) / (2.0 * e) * uFlowStrength;
+}
+`;
+
+// Haengt sich in die onBeforeCompile-Kette; Reihenfolge laut Vertrag: nach Caustics, vor Rim Light.
+export function addAbsorption(material) {
+  const previous = material.onBeforeCompile;
+  material.onBeforeCompile = (shader, renderer) => {
+    previous(shader, renderer);
+    Object.assign(shader.uniforms, waterUniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWaterWorld;')
+      .replace('#include <project_vertex>', /* glsl */`#include <project_vertex>
+        vec4 waterWorld = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+          waterWorld = instanceMatrix * waterWorld;
+        #endif
+        vWaterWorld = (modelMatrix * waterWorld).xyz;`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWaterWorld;\n' + absorbChunk)
+      .replace('#include <opaque_fragment>', /* glsl */`
+        outgoingLight = waterAbsorb(outgoingLight, vWaterWorld);
+        #include <opaque_fragment>`);
+  };
+}
+
+// T12 – Quellen: Tessendorf (2001), Simulating Ocean Water, SIGGRAPH Course Notes; Snellius-Brechung
+// Wasser (1.33) -> Luft (1.0); Fresnel nach Schlick (1994), An Inexpensive BRDF Model for Physically-based Rendering.
+export function createSnellSurface(surfaceY) {
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2000, 2000), new THREE.ShaderMaterial({
+    uniforms: {
+      ...waterUniforms,
+      skyColor: { value: SKY_COLOR },
+      waveStrength: { value: SURFACE_WAVE },
+      deepReflection: { value: DEEP_REFLECTION },
+    },
+    vertexShader: /* glsl */`
+      varying vec3 vWorld;
+      void main() {
+        vec4 world = modelMatrix * vec4(position, 1.0);
+        vWorld = world.xyz;
+        gl_Position = projectionMatrix * viewMatrix * world;
+      }`,
+    fragmentShader: /* glsl */`
+      uniform float uTime;
+      uniform vec3 skyColor;
+      uniform float waveStrength;
+      uniform float deepReflection;
+      varying vec3 vWorld;
+      ${absorbChunk}
+      const float THETA_C = 0.8507;
+      const float EDGE = 0.05;
+      const float F0 = 0.0201;
+      void main() {
+        vec2 p = vWorld.xz;
+        float t = uTime;
+        vec2 slope = vec2(
+          0.6 * sin(p.x * 0.21 + t * 0.9) + 0.3 * sin((p.x + p.y) * 0.43 - t * 1.3) + 0.1 * sin(p.x * 1.1 + p.y * 0.7 + t * 2.1),
+          0.6 * sin(p.y * 0.19 - t * 0.8) + 0.3 * sin((p.x - p.y) * 0.37 + t * 1.1) + 0.1 * sin(p.y * 1.3 - p.x * 0.5 + t * 1.9));
+        vec3 n = normalize(vec3(slope.x * waveStrength, -1.0, slope.y * waveStrength));
+        vec3 toEye = normalize(cameraPosition - vWorld);
+        float cosTheta = clamp(dot(toEye, n), 0.0, 1.0);
+        float fresnel = F0 + (1.0 - F0) * pow(1.0 - cosTheta, 5.0);
+        float cone = 1.0 - smoothstep(THETA_C - EDGE, THETA_C, acos(cosTheta));
+        float dist = distance(cameraPosition, vWorld);
+        vec3 deep = uWaterColor * mix(deepReflection, 1.0, smoothstep(0.0, 250.0, dist));
+        vec3 window = waterAbsorb(mix(skyColor, deep, fresnel), vWorld);
+        gl_FragColor = vec4(mix(deep, window, cone), 1.0);
+      }`,
+  }));
+  mesh.rotation.x = Math.PI / 2;
+  mesh.position.y = surfaceY;
+  return mesh;
+}

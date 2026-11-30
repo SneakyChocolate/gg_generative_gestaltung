@@ -147,6 +147,7 @@ export class GodRaysPass extends Pass {
     if (visible) {
       const { background, fog, overrideMaterial } = this.scene;
       const autoClear = renderer.autoClear;
+      const wasVisible = this.hidden.map(o => o.visible);
       this.hidden.forEach(o => (o.visible = false));
       this.scene.background = null;
       this.scene.fog = null;
@@ -160,7 +161,7 @@ export class GodRaysPass extends Pass {
       this.scene.background = background;
       this.scene.fog = fog;
       this.scene.overrideMaterial = overrideMaterial;
-      this.hidden.forEach(o => (o.visible = true));
+      this.hidden.forEach((o, i) => (o.visible = wasVisible[i]));
 
       renderer.setRenderTarget(this.raysTarget);
       this.scatter.render(renderer);

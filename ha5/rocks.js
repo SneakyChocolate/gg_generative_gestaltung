@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { addCaustics } from './caustics.js';
+import { addAbsorption } from './water.js';
 import { fbm3, poissonDisk, smoothMin } from './noise.js';
 
 const VARIANTS = 4;
@@ -46,6 +47,7 @@ export function createRocks(heightAt, vent, random) {
   const geometries = Array.from({ length: VARIANTS }, (_, i) => createRockGeometry(random, i * 13.7));
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
   addCaustics(material, 0.3);
+  addAbsorption(material);
 
   const placements = Array.from({ length: VARIANTS }, () => []);
   const place = (x, z, size) => {

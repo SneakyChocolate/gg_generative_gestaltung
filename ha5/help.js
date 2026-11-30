@@ -23,6 +23,13 @@ const GROUPS = [
     ['M', 'Material: Physical / Matcap'],
     ['G', 'Räuber-Glühen an/aus'],
   ]],
+  ['Effekte (vorher/nachher)', [
+    ['1', 'Tiefenabsorption'],
+    ['2', "Snell's Window (Oberfläche)"],
+    ['3', 'Banking (Kurvenneigung)'],
+    ['4', 'Caustics auf Fischen fein / grob'],
+    ['5', 'Strömung (Curl-Noise)'],
+  ]],
   ['Overlays', [
     ['H', 'Diese Hilfe'],
     ['O', 'Debug-Panel'],

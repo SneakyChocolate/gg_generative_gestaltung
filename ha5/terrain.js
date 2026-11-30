@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { addCaustics, causticUniforms } from './caustics.js';
+import { addAbsorption } from './water.js';
 
 const commonFunctions = /* glsl */`
 uniform vec2 ventXZ;
@@ -74,6 +75,7 @@ export function createTerrain(heightAt, vent) {
           + vec3(tFbm(tp * 5.0) - 0.5, 0.0, tFbm(tp * 5.0 + 9.0) - 0.5) * 0.3);
         normal = normalize((viewMatrix * vec4(worldNormal, 0.0)).xyz);`);
   };
+  addAbsorption(material);
   material.customProgramCacheKey = () => 'terrain';
   return new THREE.Mesh(geometry, material);
 }
