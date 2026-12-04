@@ -158,7 +158,7 @@ function createInstances(segments, material, plants) {
   return mesh;
 }
 
-export function createSeagrass(heightAt, vent, random) {
+export function createSeagrass(heightAt, vent, random, obstacles) {
   const RANGE = 65;
   const blades = [];
   poissonDisk(RANGE * 2, RANGE * 2, 1.5, random).forEach(([px, pz]) => {
@@ -167,6 +167,7 @@ export function createSeagrass(heightAt, vent, random) {
     const patch = smoothstep(0.45, 0.7, noise2(x * 0.05 + 3, z * 0.05 + 8) * 0.7 + noise2(x * 0.17, z * 0.17) * 0.3);
     const flat = smoothstep(0.82, 0.95, flatnessAt(heightAt, x, z));
     if (random() > patch * flat || Math.hypot(x - vent.x, z - vent.z) < 5) return;
+    if (obstacles.some(o => Math.hypot(x - o.x, z - o.z) < o.radius + 0.4)) return;
     const olive = noise2(x * 0.03 + 50, z * 0.03) > 0.55;
     const clumpHeight = 1 + 2.2 * patch * random();
     const count = 5 + Math.floor(random() * 6);

@@ -31,6 +31,8 @@ const GROUPS = [
     ['4', 'Caustics auf Fischen fein / grob'],
     ['5', 'Strömung (Curl-Noise)'],
     ['6', 'Lichtdurchlässige Blätter (Subsurface)'],
+    ['7', 'Caustics auf Fischen an / aus'],
+    ['8', 'Fresnel-Rand auf Fischen an / aus'],
   ]],
   ['Overlays', [
     ['H', 'Diese Hilfe'],

@@ -212,9 +212,9 @@ export function createSeabed(scene, floorY) {
   const vent = createVent(heightAt);
   const farFish = createFarFish();
   const terrain = createTerrain(heightAt, VENT);
-  const seagrass = createSeagrass(heightAt, VENT, random);
-  const kelp = createKelp(heightAt, VENT, random);
   const rocks = createRocks(heightAt, VENT, random);
+  const seagrass = createSeagrass(heightAt, VENT, random, rocks.footprints);
+  const kelp = createKelp(heightAt, VENT, random);
   const rockGroup = new THREE.Group().add(...rocks);
   [terrain, ...rocks].forEach(mesh => {
     mesh.castShadow = true;

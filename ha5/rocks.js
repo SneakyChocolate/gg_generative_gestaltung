@@ -49,9 +49,11 @@ export function createRocks(heightAt, vent, random) {
   addCaustics(material, 0.3);
   addAbsorption(material);
 
+  const footprints = [];
   const placements = Array.from({ length: VARIANTS }, () => []);
   const place = (x, z, size) => {
     placements[Math.floor(random() * VARIANTS)].push({ x, z, size, y: heightAt(x, z) - 0.25 * size });
+    footprints.push({ x, z, radius: size * 1.2 });
   };
 
   poissonDisk(140, 140, 18, random)
@@ -75,7 +77,7 @@ export function createRocks(heightAt, vent, random) {
 
   const dummy = new THREE.Object3D();
   const color = new THREE.Color();
-  return geometries.map((geometry, variant) => {
+  const meshes = geometries.map((geometry, variant) => {
     const mesh = new THREE.InstancedMesh(geometry, material, placements[variant].length);
     placements[variant].forEach(({ x, y, z, size }, i) => {
       dummy.position.set(x, y, z);
@@ -87,4 +89,6 @@ export function createRocks(heightAt, vent, random) {
     });
     return mesh;
   });
+  meshes.footprints = footprints;
+  return meshes;
 }

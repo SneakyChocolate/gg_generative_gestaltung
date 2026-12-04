@@ -22,9 +22,14 @@ const BANK_PREDATOR_ROLL_MAX = 0.15; // Räuber kaum geneigt: träge, nicht flat
 const BANK_RESPONSE = 6;
 const KEY_BANKING = 'Digit3';
 const KEY_FISH_CAUSTICS = 'Digit4';
+const KEY_FISH_CAUSTICS_OFF = 'Digit7';
+const KEY_FISH_FRESNEL = 'Digit8';
+const FISH_CAUSTIC_STRENGTH = 0.4;
 const FISH_SPEED_STEPS = [1, 0.2, 0];
 
 export const fishCausticScale = { value: FISH_CAUSTIC_SCALE };
+const fishCausticStrength = { value: FISH_CAUSTIC_STRENGTH };
+const fishRimStrength = { value: RIM_STRENGTH };
 export const fishSpeed = { value: 1 };
 export const banking = {
   enabled: true,
@@ -41,7 +46,7 @@ function addRimLight(material, color, power, strength) {
     previous(shader, renderer);
     shader.uniforms.rimColor = { value: color };
     shader.uniforms.rimPower = { value: power };
-    shader.uniforms.rimStrength = { value: strength };
+    shader.uniforms.rimStrength = strength;
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform vec3 rimColor;\nuniform float rimPower;\nuniform float rimStrength;')
       .replace('#include <opaque_fragment>', /* glsl */`
@@ -94,26 +99,26 @@ export async function addZigSchool(scene, agents, settings = {}, follow) {
   predatorMaterial.color.copy(PREDATOR_COLOR);
   predatorMaterial.emissive.copy(PREDATOR_COLOR).multiplyScalar(PREDATOR_GLOW);
   predatorMaterial.emissiveMap = fishMap;
-  addCaustics(material, 0.8, fishCausticScale);
-  addCaustics(predatorMaterial, 0.8, fishCausticScale);
+  addCaustics(material, fishCausticStrength, fishCausticScale);
+  addCaustics(predatorMaterial, fishCausticStrength, fishCausticScale);
   addSwimWag(material);
   addSwimWag(predatorMaterial);
   addAbsorption(material);
   addAbsorption(predatorMaterial);
-  addRimLight(material, RIM_COLOR, RIM_POWER, RIM_STRENGTH);
-  addRimLight(predatorMaterial, RIM_COLOR, RIM_POWER, RIM_STRENGTH);
+  addRimLight(material, RIM_COLOR, RIM_POWER, fishRimStrength);
+  addRimLight(predatorMaterial, RIM_COLOR, RIM_POWER, fishRimStrength);
 
   const matcap = new THREE.MeshMatcapMaterial({ matcap: createMatcapTexture(), map: fishMap, side: THREE.DoubleSide });
   const predatorMatcap = matcap.clone();
   predatorMatcap.color.copy(PREDATOR_COLOR).multiplyScalar(1.5);
-  addCaustics(matcap, 0.8, fishCausticScale);
-  addCaustics(predatorMatcap, 0.8, fishCausticScale);
+  addCaustics(matcap, fishCausticStrength, fishCausticScale);
+  addCaustics(predatorMatcap, fishCausticStrength, fishCausticScale);
   addSwimWag(matcap);
   addSwimWag(predatorMatcap);
   addAbsorption(matcap);
   addAbsorption(predatorMatcap);
-  addRimLight(matcap, RIM_COLOR, RIM_POWER, RIM_STRENGTH);
-  addRimLight(predatorMatcap, RIM_COLOR, RIM_POWER, RIM_STRENGTH);
+  addRimLight(matcap, RIM_COLOR, RIM_POWER, fishRimStrength);
+  addRimLight(predatorMatcap, RIM_COLOR, RIM_POWER, fishRimStrength);
 
   const occluder = new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide });
   addSwimWag(occluder);
@@ -141,6 +146,8 @@ export async function addZigSchool(scene, agents, settings = {}, follow) {
     if (e.code === 'KeyG') glowing = !glowing;
     if (e.code === 'KeyT') fishSpeed.value = FISH_SPEED_STEPS[(FISH_SPEED_STEPS.indexOf(fishSpeed.value) + 1) % FISH_SPEED_STEPS.length];
     if (e.code === KEY_BANKING) banking.enabled = !banking.enabled;
+    if (e.code === KEY_FISH_CAUSTICS_OFF) fishCausticStrength.value = FISH_CAUSTIC_STRENGTH - fishCausticStrength.value;
+    if (e.code === KEY_FISH_FRESNEL) fishRimStrength.value = RIM_STRENGTH - fishRimStrength.value;
     if (e.code === KEY_FISH_CAUSTICS) fishCausticScale.value = fishCausticScale.value === 1 ? FISH_CAUSTIC_SCALE : 1;
   });
 

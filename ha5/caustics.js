@@ -87,7 +87,7 @@ export function addCaustics(material, strength, scale = { value: 1 }, wrap = 0) 
     shader.uniforms.causticTime = causticUniforms.causticTime;
     shader.uniforms.causticSurfaceY = causticUniforms.causticSurfaceY;
     shader.uniforms.causticSunDir = causticUniforms.causticSunDir;
-    shader.uniforms.causticStrength = { value: strength };
+    shader.uniforms.causticStrength = typeof strength === 'object' ? strength : { value: strength };
     shader.uniforms.causticWrap = { value: wrap };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vCausticWorld;')
