@@ -29,7 +29,6 @@ const KEY_ABSORPTION = 'Digit1';
 const KEY_SNELL = 'Digit2';
 const KEY_FLOW = 'Digit5';
 const KEY_TRANSLUCENCY = 'Digit6';
-const KEY_SPORE = 'Digit7';
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(WATER_COLOR);
@@ -201,7 +200,6 @@ addEventListener('keydown', e => {
   if (e.code === KEY_SNELL) surface.visible = !surface.visible;
   if (e.code === KEY_FLOW) swap(waterUniforms.uFlowMix, savedFlow);
   if (e.code === KEY_TRANSLUCENCY) swap(plantUniforms.translucency, savedTranslucency);
-  if (e.code === KEY_SPORE) seabed.spores.visible = !seabed.spores.visible;
 });
 renderer.shadowMap.needsUpdate = true;
 
@@ -265,7 +263,7 @@ const snow = new THREE.Points(snowGeometry, new THREE.ShaderMaterial({
 }));
 snow.frustumCulled = false;
 scene.add(snow);
-composer.insertPass(new GodRaysPass(scene, camera, SURFACE_Y, [snow, seabed.bubbles, seabed.spores, surface]), 1);
+composer.insertPass(new GodRaysPass(scene, camera, SURFACE_Y, [snow, seabed.bubbles, surface]), 1);
 
 // Quelle: Jimenez et al. (2016), Practical Real-Time Strategies for Accurate Indirect Occlusion, SIGGRAPH; three.js GTAOPass
 const ambientOcclusion = new GTAOPass(scene, camera, innerWidth, innerHeight);

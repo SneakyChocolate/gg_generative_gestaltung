@@ -13,6 +13,7 @@ uniform float plantTime;
 attribute vec4 aSeed;
 varying float vT;
 varying float vX;
+varying vec3 vSeed;
 vec3 plantLocal(vec3 world) {
   return transpose(mat3(instanceMatrix)) * world;
 }
@@ -24,6 +25,15 @@ const fragmentDeclarations = /* glsl */`
 uniform float translucency;
 varying float vT;
 varying float vX;
+varying vec3 vSeed;
+float plantRoughness = 1.0;
+float kelpHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float kelpNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = smoothstep(0.0, 1.0, fract(p));
+  return mix(mix(kelpHash(i), kelpHash(i + vec2(1.0, 0.0)), f.x), mix(kelpHash(i + vec2(0.0, 1.0)), kelpHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float kelpFbm(vec2 p) { return kelpNoise(p) * 0.65 + kelpNoise(p * 2.07 + 17.0) * 0.35; }
 `;
 
 // Quelle: Barré-Brisebois & Bouchard (2011), Approximating Translucency, GDC / SIGGRAPH Course.
@@ -56,6 +66,7 @@ const seagrassFragment = /* glsl */`#include <color_fragment>
 const kelpVertex = /* glsl */`#include <begin_vertex>
   float t = position.y;
   float height = aSeed.z;
+  vSeed = aSeed.xyz;
   float stipe = smoothstep(0.0, 0.18, t);
   vT = t;
   vX = position.x * 2.0;
@@ -74,6 +85,16 @@ const kelpVertex = /* glsl */`#include <begin_vertex>
   transformed += plantLocal(offset);`;
 
 const kelpFragment = /* glsl */`#include <color_fragment>
+  float along = vT * vSeed.z;
+  float patches = kelpFbm(vec2(vX * 0.9, along * 0.18) + vSeed.x * 40.0);
+  float streaks = kelpFbm(vec2(vX * 9.0 + vSeed.x * 17.0, along * 0.35));
+  float speckle = kelpNoise(vec2(vX * 22.0, along * 1.6) + vSeed.x * 91.0);
+  float crust = smoothstep(0.78, 0.84, speckle) * (1.0 - smoothstep(0.1, 0.5, vT));
+  float aged = smoothstep(0.65, 1.0, vT + (patches - 0.5) * 0.35);
+  diffuseColor.rgb *= mix(vec3(0.92, 1.0, 1.02), vec3(1.12, 1.02, 0.82), patches) * (0.9 + 0.2 * streaks);
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.5, 1.35, 0.9) + 0.04, aged * 0.6);
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.35, 1.25, 1.0), crust * 0.5);
+  plantRoughness = mix(0.7, 1.25, streaks) + crust * 0.3;
   diffuseColor.rgb *= mix(vec3(0.45, 0.4, 0.3), vec3(1.2, 1.1, 0.7), smoothstep(0.1, 1.0, vT));
   diffuseColor.rgb *= 1.0 - 0.25 * smoothstep(0.2, 0.0, abs(vX)) * smoothstep(0.1, 0.3, vT);
   totalEmissiveRadiance += diffuseColor.rgb * (0.08 + 0.35 * vT);
@@ -94,7 +115,8 @@ function createMaterial(key, vertex, fragment) {
     shader.uniforms.translucency = plantUniforms.translucency;
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\n' + fragmentDeclarations)
-      .replace('#include <color_fragment>', fragment);
+      .replace('#include <color_fragment>', fragment)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = clamp(roughnessFactor * plantRoughness, 0.05, 1.0);');
   };
   addCaustics(material, PLANT_CAUSTIC, undefined, 1);
   addAbsorption(material);
@@ -199,9 +221,9 @@ export function createKelp(heightAt, vent, random) {
           bend: 0.5 + random(),
           height: 10 + random() * 14,
           width: 0.22 + random() * 0.2,
-          hue: 0.11 + random() * 0.03,
-          saturation: 0.6,
-          lightness: 0.07 + random() * 0.05,
+          hue: 0.09 + random() * 0.07,
+          saturation: 0.5 + random() * 0.2,
+          lightness: 0.05 + random() * 0.11,
         });
       }
     });

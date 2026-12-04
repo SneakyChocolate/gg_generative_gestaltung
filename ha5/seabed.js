@@ -5,7 +5,6 @@ import { createRocks } from './rocks.js';
 import { createHeightField, mulberry32 } from './noise.js';
 import { waterUniforms, absorbChunk, flowChunk, addAbsorption } from './water.js';
 import { createFishGeometry } from './fish.js';
-import { createSpores } from './spores.js';
 
 const VENT = { x: -18, z: -8 };
 const BUBBLE_HEIGHT = 30;
@@ -215,20 +214,18 @@ export function createSeabed(scene, floorY) {
   const terrain = createTerrain(heightAt, VENT);
   const seagrass = createSeagrass(heightAt, VENT, random);
   const kelp = createKelp(heightAt, VENT, random);
-  const spores = createSpores(kelp, bubbleScale);
   const rocks = createRocks(heightAt, VENT, random);
   const rockGroup = new THREE.Group().add(...rocks);
   [terrain, ...rocks].forEach(mesh => {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
   });
-  scene.add(terrain, seagrass, kelp, rockGroup, vent.group, farFish.mesh, spores);
+  scene.add(terrain, seagrass, kelp, rockGroup, vent.group, farFish.mesh);
 
   return {
     bubbles: vent.bubbles,
-    spores,
-    aoHidden: [seagrass, kelp, spores],
-    toggles: { terrain, seagrass, kelp, spores, rocks: rockGroup, vent: vent.group, 'far fish': farFish.mesh },
+    aoHidden: [seagrass, kelp],
+    toggles: { terrain, seagrass, kelp, rocks: rockGroup, vent: vent.group, 'far fish': farFish.mesh },
     update(t) {
       plantUniforms.plantTime.value = t;
       bubbleTime.value = t;
