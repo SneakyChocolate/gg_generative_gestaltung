@@ -5,6 +5,7 @@ alles ist mit ki generiert worden (modelle: claude und big pickle)
 
 ## eigentleistungen
 
-### jonas
+- Optimierung der Trainingsumgebung fuer die Fishe
+- Idee des neuronalen Netzwerkes in Zig mit pre training und WASM
 
 ### nille
