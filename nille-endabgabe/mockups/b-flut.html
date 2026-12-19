@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>Mockup B · Flut</title>
+  <link rel="stylesheet" href="mockup.css">
+  <style>:root { --ink: #3d3a31; } .caption { text-shadow: 0 0 18px rgba(240, 232, 214, .9); }</style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <nav><a href="a-lichtsprache.html">A</a><a class="on" href="b-flut.html">B</a><a href="c-pigment.html">C</a><span>h = Text · Space = Rotation</span></nav>
+  <div class="caption">
+    <h1>Mockup B · Flut</h1>
+    <p>Ameisen werden zu Material.</p>
+    <ol>
+      <li>Regen und Wasserspiegel folgen einem langsamen Atem: Flut, Ebbe, Flut.</li>
+      <li>Tropfen fallen viel zu langsam, groß wie Gelkugeln, und wirken als Linsen.</li>
+      <li>An Land fliehen Ameisen bergauf, im Wasser haken sie sich zu Flößen zusammen.</li>
+      <li>Dichte Flöße wachsen in die zweite Lage, Ebbe zerlegt sie wieder.</li>
+      <li>Ein schillernder Gelbrandkäfer jagt Ameisen am Floßrand, die Ränder drängen nach innen.</li>
+    </ol>
+    <div class="swatches"><i style="background:#ede6d6"></i><i style="background:#a8b79a"></i><i style="background:#cdb38a"></i><i style="background:#f2b79f"></i><i style="background:#b4457a"></i><i style="background:#3a1d16"></i></div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+    import { createStage, createSwarm, antGeometry, tube, Wave, Hash, noise2, turn, rand, clamp } from './shared.js';
+
+    const SIZE = 90, N = 192, ANTS = 650, OFF = rand(0, 500), PERIOD = 45;
+    const mist = '#e8dfcb';
+
+    const stage = createStage({
+      background: mist, fog: 0.012, exposure: 1.0,
+      camera: [0, 9, 30], target: [0, -0.8, 0],
+      aperture: 0.0008, maxblur: 0.006,
+      bloom: [0.35, 0.8, 0.85],
+      grade: { uVignette: 0.3, uGrain: 0.035, uAberration: 0.005, uLift: new THREE.Color(0.02, 0.012, 0.008) },
+    });
+    const { scene, renderer, time } = stage;
+    const envMap = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+
+    scene.add(new THREE.HemisphereLight('#f6f0e4', '#6f7d5f', 0.7));
+    const sun = new THREE.DirectionalLight('#ffe2bf', 3.2);
+    sun.position.set(35, 28, 25);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, far: 120 });
+    sun.shadow.camera.updateProjectionMatrix();
+    sun.shadow.bias = -0.0005;
+    scene.add(sun);
+
+    const groundH = (x, z) =>
+      -2.6 * Math.exp(-(x * x + z * z) / 500) +
+      (noise2(x * 0.05 + OFF, z * 0.05) - 0.5) * 3.2 +
+      (noise2(x * 0.18, z * 0.18 + OFF) - 0.5) * 0.7;
+
+    const terrainGeo = new THREE.PlaneGeometry(SIZE * 2, SIZE * 2, 240, 240).rotateX(-Math.PI / 2);
+    const pos = terrainGeo.attributes.position;
+    const colors = new Float32Array(pos.count * 3);
+    const wetSoil = new THREE.Color('#8a7f68'), sage = new THREE.Color('#a8b79a'), ochre = new THREE.Color('#cdb38a'), c = new THREE.Color();
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), z = pos.getZ(i), y = groundH(x, z);
+      pos.setY(i, y);
+      c.copy(wetSoil).lerp(sage, clamp((y + 2.5) / 3, 0, 1)).lerp(ochre, noise2(x * 0.3, z * 0.3) * 0.5);
+      c.toArray(colors, i * 3);
+    }
+    terrainGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    terrainGeo.computeVertexNormals();
+    const terrain = new THREE.Mesh(terrainGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
+    terrain.receiveShadow = true;
+    scene.add(terrain);
+
+    const bladeGeo = new THREE.PlaneGeometry(0.4, 1, 1, 6).translate(0, 0.5, 0);
+    const bp = bladeGeo.attributes.position;
+    for (let i = 0; i < bp.count; i++) {
+      const y = bp.getY(i);
+      bp.setX(i, bp.getX(i) * (1 - y * 0.85) + y * y * 0.25);
+    }
+    bladeGeo.computeVertexNormals();
+    const bladeMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.7, side: THREE.DoubleSide });
+    bladeMat.onBeforeCompile = (s) => {
+      s.uniforms.uTime = time;
+      s.vertexShader = 'uniform float uTime;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        vec4 ip = instanceMatrix[3];
+        transformed.x += sin(uTime * 1.3 + ip.x * 0.2 + ip.z * 0.15) * position.y * position.y * 0.12;`);
+    };
+    const BLADES = 3200;
+    const blades = new THREE.InstancedMesh(bladeGeo, bladeMat, BLADES);
+    const o = new THREE.Object3D();
+    for (let i = 0; i < BLADES; i++) {
+      let x, z;
+      do { x = rand(-50, 50); z = rand(-50, 50); } while (groundH(x, z) < -1.6 && Math.random() < 0.8);
+      o.position.set(x, groundH(x, z) - 0.1, z);
+      o.rotation.set(rand(-0.15, 0.15), rand(0, Math.PI * 2), rand(-0.15, 0.15));
+      o.scale.set(rand(1, 2), rand(2, 6.5), 1);
+      o.updateMatrix();
+      blades.setMatrixAt(i, o.matrix);
+      blades.setColorAt(i, c.set('#86a86a').lerp(ochre, Math.random() ** 3 * 0.5).multiplyScalar(rand(0.8, 1.15)));
+    }
+    blades.castShadow = blades.receiveShadow = true;
+    scene.add(blades);
+
+    const checker = document.createElement('canvas');
+    checker.width = checker.height = 64;
+    const cx = checker.getContext('2d');
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+      cx.fillStyle = (x + y) % 2 ? '#b4457a' : '#e8c3d2';
+      cx.fillRect(x * 8, y * 8, 8, 8);
+    }
+    const checkerTex = new THREE.CanvasTexture(checker);
+    checkerTex.colorSpace = THREE.SRGBColorSpace;
+    checkerTex.wrapS = checkerTex.wrapT = THREE.RepeatWrapping;
+    checkerTex.repeat.set(3, 2);
+    const bellGeo = new THREE.LatheGeometry(
+      [[0.02, 0], [0.5, -0.1], [0.75, -0.6], [0.8, -1.3], [0.6, -1.8]].map(([r, y]) => new THREE.Vector2(r, y)), 24);
+    const bellMat = new THREE.MeshStandardMaterial({ map: checkerTex, roughness: 0.55, side: THREE.DoubleSide });
+    const stemMat = new THREE.MeshStandardMaterial({ color: '#8fa37a', roughness: 0.7 });
+    for (let k = 0; k < 6; k++) {
+      const a = rand(0, Math.PI * 2), r = rand(10, 26);
+      const x = Math.cos(a) * r, z = Math.sin(a) * r, y = groundH(x, z), hgt = rand(7, 11);
+      const base = new THREE.Vector3(x, y, z), mid = new THREE.Vector3(x + rand(-0.5, 0.5), y + hgt * 0.6, z), top = new THREE.Vector3(x + rand(-1.5, 1.5), y + hgt, z + rand(-1, 1));
+      const stem1 = new THREE.Mesh(tube(base, mid, 0.09), stemMat), stem2 = new THREE.Mesh(tube(mid, top, 0.07), stemMat);
+      const bell = new THREE.Mesh(bellGeo, bellMat);
+      bell.position.copy(top);
+      bell.rotation.set(rand(-0.4, 0.4), rand(0, 6), rand(-0.4, 0.4));
+      for (const m of [stem1, stem2, bell]) { m.castShadow = true; scene.add(m); }
+    }
+
+    const wave = new Wave(N, SIZE);
+    const nData = new Uint8Array(N * N * 4);
+    const nTex = new THREE.DataTexture(nData, N, N);
+    nTex.minFilter = nTex.magFilter = THREE.LinearFilter;
+    const water = new THREE.Mesh(
+      new THREE.PlaneGeometry(SIZE, SIZE).rotateX(-Math.PI / 2),
+      new THREE.MeshPhysicalMaterial({
+        color: '#6f958c', roughness: 0.04, metalness: 0, transparent: true, opacity: 0.78,
+        normalMap: nTex, normalScale: new THREE.Vector2(1.2, 1.2), envMap, envMapIntensity: 0.6,
+      }),
+    );
+    scene.add(water);
+
+    const STREAKS = 260;
+    const streaks = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.02, 0.02, 1.6, 4),
+      new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.35 }),
+      STREAKS,
+    );
+    const sx = new Float32Array(STREAKS), sy = new Float32Array(STREAKS).fill(-100), sz = new Float32Array(STREAKS);
+    scene.add(streaks);
+
+    const gelMat = new THREE.MeshPhysicalMaterial({
+      color: '#ffffff', transmission: 1, thickness: 1.6, ior: 1.33, roughness: 0.02,
+      attenuationColor: new THREE.Color('#d6ebe2'), attenuationDistance: 5, envMap,
+    });
+    const gelGeo = new THREE.SphereGeometry(1, 48, 32);
+    const gels = [];
+    let nextGel = 1;
+
+    const SPLASH = 160;
+    const splashMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.12, 8, 6), gelMat, SPLASH);
+    const sp = { x: new Float32Array(SPLASH), y: new Float32Array(SPLASH).fill(-100), z: new Float32Array(SPLASH), vx: new Float32Array(SPLASH), vy: new Float32Array(SPLASH), vz: new Float32Array(SPLASH) };
+    let splashCursor = 0;
+    scene.add(splashMesh);
+    function splash(x, y, z, r) {
+      for (let k = 0; k < 14; k++) {
+        const s = splashCursor++ % SPLASH, a = (k / 14) * Math.PI * 2 + rand(-0.2, 0.2), v = rand(2, 4) * r;
+        sp.x[s] = x; sp.y[s] = y; sp.z[s] = z;
+        sp.vx[s] = Math.cos(a) * v; sp.vy[s] = rand(4, 7) * Math.sqrt(r); sp.vz[s] = Math.sin(a) * v;
+      }
+    }
+
+    const dustGeo = new THREE.BufferGeometry();
+    const dust = new Float32Array(600 * 3);
+    for (let i = 0; i < 600; i++) dust.set([rand(-30, 30), rand(-1, 12), rand(-30, 30)], i * 3);
+    dustGeo.setAttribute('position', new THREE.BufferAttribute(dust, 3));
+    scene.add(new THREE.Points(dustGeo, new THREE.PointsMaterial({
+      color: '#fff3d6', size: 0.12, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending,
+    })));
+
+    const ants = createSwarm(antGeometry(), ANTS, new THREE.MeshStandardMaterial({ color: '#3a1d16', roughness: 0.4 }));
+    scene.add(ants.mesh);
+    const floating = new Uint8Array(ANTS), base = new Float32Array(ANTS);
+    const levelAt = (t) => -2.9 + 3.3 * (0.5 - 0.5 * Math.cos(((t + 8) * Math.PI * 2) / PERIOD));
+    function placeOnHigh(i, level) {
+      let x, z;
+      let tries = 0, r = 22;
+      do { x = rand(-r, r); z = rand(-r, r); r = Math.min(80, r + 0.5); } while (groundH(x, z) < level + 0.4 && ++tries < 200);
+      ants.x[i] = x; ants.z[i] = z; ants.h[i] = rand(0, Math.PI * 2); floating[i] = 0;
+    }
+    for (let i = 0; i < ANTS; i++) {
+      placeOnHigh(i, levelAt(0));
+      base[i] = rand(2.2, 3.2);
+    }
+
+    const beetle = new THREE.Group();
+    const shell = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), new THREE.MeshPhysicalMaterial({
+      color: '#24300f', roughness: 0.22, metalness: 0.6, clearcoat: 1, envMap,
+      iridescence: 1, iridescenceIOR: 1.6, iridescenceThicknessRange: [250, 800],
+    }));
+    shell.scale.set(1.2, 0.55, 2);
+    beetle.add(shell);
+    const legs = [];
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 3; i++) {
+        const leg = new THREE.Mesh(tube(new THREE.Vector3(0, 0, 0), new THREE.Vector3(s * 2.2, -0.2, -0.6 - i * 0.3), 0.08), shell.material);
+        leg.position.set(s * 0.6, -0.1, 0.6 - i * 0.6);
+        beetle.add(leg);
+        legs.push(leg);
+      }
+    }
+    scene.add(beetle);
+    const bt = { x: 0, z: 0, h: 0, rest: 0 };
+
+    const hash = new Hash(3);
+    const nbCount = new Uint8Array(ANTS);
+
+    stage.start((dt, t) => {
+      const level = levelAt(t);
+      const rising = Math.sin(((t + 8) * Math.PI * 2) / PERIOD) > -0.2;
+      water.position.y = level;
+
+      for (let k = 0; k < STREAKS; k++) {
+        if (sy[k] < -50) {
+          if (rising && Math.random() < dt * 1.5) { sx[k] = rand(-35, 35); sz[k] = rand(-35, 35); sy[k] = rand(25, 35); }
+        } else {
+          sy[k] -= 38 * dt;
+          const floor = Math.max(level, groundH(sx[k], sz[k]));
+          if (sy[k] < floor) {
+            if (level > groundH(sx[k], sz[k])) wave.poke(sx[k], sz[k], 0.6, 0.35);
+            sy[k] = -100;
+          }
+        }
+        o.position.set(sx[k], sy[k], sz[k]);
+        o.rotation.set(0, 0, 0);
+        o.scale.setScalar(1);
+        o.updateMatrix();
+        streaks.setMatrixAt(k, o.matrix);
+      }
+      streaks.instanceMatrix.needsUpdate = true;
+
+      if ((nextGel -= dt) < 0) {
+        const m = new THREE.Mesh(gelGeo, gelMat);
+        const a = rand(0, Math.PI * 2), r = rand(0, 22);
+        m.userData = { r: rand(0.9, 2.1), landed: 0, life: 25 };
+        m.position.set(Math.cos(a) * r, 28, Math.sin(a) * r);
+        m.castShadow = true;
+        scene.add(m);
+        gels.push(m);
+        nextGel = rand(3, 7);
+      }
+      for (let k = gels.length - 1; k >= 0; k--) {
+        const m = gels[k], u = m.userData;
+        if (!u.landed) {
+          m.position.y -= 4 * dt;
+          const wob = Math.sin(t * 6 + k) * 0.07;
+          m.scale.set(u.r * (1 - wob * 0.5), u.r * (1 + wob), u.r * (1 - wob * 0.5));
+          const g = groundH(m.position.x, m.position.z);
+          if (m.position.y - u.r < Math.max(level, g)) {
+            if (level > g) {
+              wave.poke(m.position.x, m.position.z, u.r * 1.5, 3 * u.r);
+              splash(m.position.x, level, m.position.z, u.r);
+              scene.remove(m);
+              gels.splice(k, 1);
+            } else {
+              u.landed = 1;
+              m.position.y = g + u.r * 0.55;
+              m.scale.set(u.r * 1.15, u.r * 0.7, u.r * 1.15);
+            }
+          }
+        } else if ((u.life -= dt) < 0 || level > m.position.y) {
+          scene.remove(m);
+          gels.splice(k, 1);
+        }
+      }
+
+      for (let s = 0; s < SPLASH; s++) {
+        if (sp.y[s] > -50) {
+          sp.vy[s] -= 18 * dt;
+          sp.x[s] += sp.vx[s] * dt; sp.y[s] += sp.vy[s] * dt; sp.z[s] += sp.vz[s] * dt;
+          if (sp.y[s] < level - 0.2) { wave.poke(sp.x[s], sp.z[s], 0.4, 0.3); sp.y[s] = -100; }
+        }
+        o.position.set(sp.x[s], sp.y[s], sp.z[s]);
+        o.updateMatrix();
+        splashMesh.setMatrixAt(s, o.matrix);
+      }
+      splashMesh.instanceMatrix.needsUpdate = true;
+
+      wave.step(0.985);
+      const h = wave.cur.v;
+      for (let j = 1; j < N - 1; j++) {
+        for (let i = 1; i < N - 1; i++) {
+          const cc = j * N + i, oo = ((N - 1 - j) * N + i) * 4;
+          const nx = -(h[cc + 1] - h[cc - 1]) * 2, ny = (h[cc + N] - h[cc - N]) * 2;
+          const inv = 1 / Math.hypot(nx, ny, 1);
+          nData[oo] = (nx * inv * 0.5 + 0.5) * 255;
+          nData[oo + 1] = (ny * inv * 0.5 + 0.5) * 255;
+          nData[oo + 2] = (inv * 0.5 + 0.5) * 255;
+          nData[oo + 3] = 255;
+        }
+      }
+      nTex.needsUpdate = true;
+
+      const depth = level - groundH(bt.x, bt.z);
+      beetle.visible = depth > 0.4;
+      if (bt.rest > 0) bt.rest -= dt;
+      let target = -1, best = 22 * 22;
+      for (let i = 0; i < ANTS; i++) {
+        if (!floating[i] || nbCount[i] > 3) continue;
+        const d2 = (ants.x[i] - bt.x) ** 2 + (ants.z[i] - bt.z) ** 2;
+        if (d2 < best) { best = d2; target = i; }
+      }
+      let bspeed = 1.5;
+      if (depth < 0.8) {
+        const gl = groundH(bt.x + Math.sin(bt.h + 0.8) * 3, bt.z + Math.cos(bt.h + 0.8) * 3);
+        const gr = groundH(bt.x + Math.sin(bt.h - 0.8) * 3, bt.z + Math.cos(bt.h - 0.8) * 3);
+        bt.h += (gl < gr ? 1 : -1) * 2 * dt;
+      } else if (target >= 0 && bt.rest <= 0) {
+        bt.h = turn(bt.h, Math.atan2(ants.x[target] - bt.x, ants.z[target] - bt.z), 2.5 * dt);
+        bspeed = 4.5;
+        if (best < 1.6) {
+          placeOnHigh(target, level);
+          wave.poke(bt.x, bt.z, 1.2, 1.5);
+          bt.rest = 2.5;
+        }
+      } else {
+        bt.h += rand(-1, 1) * 1.5 * dt;
+      }
+      bt.x += Math.sin(bt.h) * bspeed * dt;
+      bt.z += Math.cos(bt.h) * bspeed * dt;
+      beetle.position.set(bt.x, level - 0.45, bt.z);
+      beetle.rotation.y = bt.h;
+      legs.forEach((leg, k) => { leg.rotation.y = Math.sin(t * 9 + k) * 0.4; });
+
+      hash.clear();
+      for (let i = 0; i < ANTS; i++) hash.insert(i, ants.x[i], ants.z[i]);
+
+      for (let i = 0; i < ANTS; i++) {
+        const x = ants.x[i], z = ants.z[i], g = groundH(x, z);
+        if (g < level - 0.08) floating[i] = 1;
+        else if (g > level + 0.02) floating[i] = 0;
+        const dbx = x - bt.x, dbz = z - bt.z, nearBeetle = beetle.visible && dbx * dbx + dbz * dbz < 49;
+
+        if (!floating[i]) {
+          if (level > g - 0.35) {
+            const d = 2;
+            const hl = groundH(x + Math.sin(ants.h[i] + 0.7) * d, z + Math.cos(ants.h[i] + 0.7) * d);
+            const hr = groundH(x + Math.sin(ants.h[i] - 0.7) * d, z + Math.cos(ants.h[i] - 0.7) * d);
+            ants.h[i] += (hl > hr ? 1 : -1) * 1.5 * dt;
+          }
+          ants.h[i] += rand(-1, 1) * 2.5 * dt;
+          if (x * x + z * z > 18 * 18) ants.h[i] = turn(ants.h[i], Math.atan2(-x, -z), 1.2 * dt);
+          ants.speed[i] = base[i];
+          ants.move(i, dt);
+          ants.y[i] = groundH(ants.x[i], ants.z[i]);
+          ants.tilt[i] = 0;
+          nbCount[i] = 0;
+        } else {
+          let n = 0, mx = 0, mz = 0, px = 0, pz = 0, close = 0;
+          hash.near(x, z, (j) => {
+            if (j === i || !floating[j]) return;
+            const dx = ants.x[j] - x, dz = ants.z[j] - z, d2 = dx * dx + dz * dz;
+            if (d2 < 36) { n++; mx += dx; mz += dz; }
+            if (d2 < 0.8) { px -= dx / (d2 + 0.05); pz -= dz / (d2 + 0.05); }
+            if (d2 < 1.2) close++;
+          });
+          nbCount[i] = close;
+          let vx = (noise2(x * 0.03, t * 0.05 + OFF) - 0.5) * 1.4, vz = (noise2(z * 0.03 + 9, t * 0.05) - 0.5) * 1.4;
+          if (n) { vx += (mx / n) * (nearBeetle ? 3 : 0.9); vz += (mz / n) * (nearBeetle ? 3 : 0.9); }
+          vx += px * 0.5; vz += pz * 0.5;
+          if (nearBeetle) { vx += dbx * 0.15; vz += dbz * 0.15; }
+          const v = Math.hypot(vx, vz), vmax = 2.5;
+          if (v > vmax) { vx *= vmax / v; vz *= vmax / v; }
+          ants.x[i] += vx * dt;
+          ants.z[i] += vz * dt;
+          ants.h[i] += rand(-1, 1) * 3 * dt;
+          ants.speed[i] = 3;
+          ants.y[i] = level + 0.05 + (close >= 4 ? 0.42 : 0) + wave.get(x, z) * 0.3;
+          ants.tilt[i] = Math.sin(i * 13.1 + t * 2) * 0.35;
+        }
+      }
+
+      for (let i = 0; i < 600; i++) {
+        dust[i * 3] += Math.sin(t * 0.3 + i) * 0.01;
+        dust[i * 3 + 1] += Math.cos(t * 0.2 + i * 1.7) * 0.006;
+      }
+      dustGeo.attributes.position.needsUpdate = true;
+
+      ants.sync(dt);
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>Ameisen-Studio</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #14120f; font-family: system-ui, -apple-system, sans-serif; }
+    canvas { display: block; }
+    .hint { position: fixed; left: 20px; bottom: 16px; font-size: 12px; color: #cfc6b4; opacity: .6; pointer-events: none; }
+    #info {
+      position: fixed; left: 20px; top: 20px; width: 430px; max-height: calc(100% - 80px); overflow-y: auto;
+      background: rgba(20, 18, 15, .86); color: #e9e2d2; border-radius: 10px; padding: 18px 20px; font-size: 12.5px; line-height: 1.55;
+      backdrop-filter: blur(6px); display: none;
+    }
+    #info.open { display: block; }
+    #info h2 { margin: 0 0 10px; font-weight: 400; font-size: 18px; }
+    #info b { color: #f2c27a; font-weight: 500; }
+    #info p { margin: 0 0 9px; }
+    #info i { opacity: .7; }
+    .lil-gui { --width: 270px; --font-size: 12px; }
+    .tag { position: fixed; left: 0; top: 0; font: 600 20px system-ui; color: #f2c27a; pointer-events: none; text-shadow: 0 1px 8px rgba(0,0,0,.6); }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div class="hint">Ziehen: drehen · Scrollen: Zoom · Rechtsklick: verschieben · <b>i</b>: Tricks & Quellen · <b>h</b>: Panel aus/an</div>
+  <div id="info">
+    <h2>Wie die Ameise gebaut ist</h2>
+    <p><b>Form aus Distanzfeldern.</b> Kopf, Thorax, Petiolus und Gaster sind Signed Distance Functions aus Ellipsoiden, verschmolzen mit <i>smooth minimum</i> (Inigo Quilez). Jede Kugel-Vertex wird per Bisektion auf die Fläche projiziert: weiche Übergänge, saubere Topologie, Normalen direkt aus dem SDF-Gradienten.</p>
+    <p><b>Gebackene Verdeckung.</b> Pro Vertex wird das SDF entlang der Normalen abgetastet (Quilez' SDF-AO). Furchen zwischen den Segmenten und die Unterseite werden dunkler, und das kostet zur Laufzeit nichts.</p>
+    <p><b>Mikroskulptur ohne Textur.</b> Im Objektraum berechnete 3D-Voronoi-Zellen bilden die netzartige Kutikula, ein zweites, gröberes Voronoi die Punktierung (Grübchen), dazu verrauschte Sinus-Riefen auf Thorax und Kopf. Daraus wird ein Höhenfeld.</p>
+    <p><b>Relief ohne UVs.</b> Das Höhenfeld kippt die Normale per Bildschirm-Ableitungen (Mikkelsen 2010, <i>Bump Mapping Unparametrized Surfaces on the GPU</i>). Mit der Entfernung blendet die Struktur über <i>fwidth</i> aus, damit nichts flimmert.</p>
+    <p><b>Zwei Glanzlichter.</b> Die Basis ist rau und reliefiert, darüber liegt eine Clearcoat-Schicht mit glatter Normale: das Wachs der Kutikula.</p>
+    <p><b>Segmentränder.</b> Die hinteren Ränder der Gaster-Tergite sind heller und dünner, so wie bei echten Ameisen. Sie lassen mehr Licht durch.</p>
+    <p><b>Transluzenz.</b> Gegenlicht scheint durch dünne Teile (Beine, Fühler, Segmentränder), berechnet nach Barré-Brisebois & Bouchard (GDC 2011), gewichtet mit Dicke und gebackener AO.</p>
+    <p><b>Irisieren.</b> Dünnschicht-Interferenz nach Belcour & Barla 2017, wie bei metallisch grünen Ameisen.</p>
+    <p><b>Behaarung.</b> Abstehende Borsten sind gekrümmte Instanzen, per Surface Sampler verteilt und nach hinten gekämmt. Die feine Pubeszenz ist Shell-Texturing (Lengyel et al. 2001): zwölf versetzte Hüllen, in denen nur Haarquerschnitte stehen bleiben.</p>
+    <p><b>Facettenaugen.</b> Ein hexagonales Gitter auf Kugelkoordinaten, jede Facette eine kleine Kuppel mit eigenem Glanz.</p>
+    <p><b>Bewegung.</b> Dreifußgang (zwei Dreiergruppen im Gegentakt), Füße per 2-Bone-IK (Femur, Tibia), Tarsen als Kette zum Boden. Dazu Körperwippen, Kopfdrehen, Fühlertasten und Mandibelöffnen per überlagerten Sinus. Im Stand setzt die Ameise einzelne Beine nach.</p>
+    <p><b>Post-Processing.</b> MSAA für dünne Beine, GTAO (Jimenez et al. 2016), Bokeh-Tiefenschärfe auf die Ameise, Bloom, Vignette, Korn und chromatische Aberration, AgX-Tonemapping, zum Schluss CAS-Schärfung (AMD FidelityFX).</p>
+    <p><b>v2 – Änderungen.</b> Flacher, herzförmiger Kopf mit Stirnleisten, kleinen eingebetteten Facettenaugen und drei Ocellen. Mandibeln als gekrümmte Sweep-Klinge mit Zahnreihe. Dünnere Fühler mit gebogenem Scapus, Endkeule und Biegewelle. Füße stehen beim Laufen fest in der Welt. Überlappende Gaster-Platten, Femur abgeflacht, Schienbeinsporn, Doppelkrallen, Beinhaare. Material: zweite, gröbere Mikrostruktur blendet mit der Entfernung ein, variierende Rauheit bricht die Glanzlichter auf, leichte Dellen.</p>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+    import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+    import GUI from 'three/addons/libs/lil-gui.module.min.js';
+    import { createAnt, PRESETS } from './ant.js';
+    import { createAnt as createAntV2 } from './ant-v2.js';
+    import { U } from './ant-material.js';
+
+    const renderer = new THREE.WebGLRenderer({ powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.toneMapping = THREE.AgXToneMapping;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    document.body.prepend(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.fog = new THREE.FogExp2('#14120f', 0.06);
+
+    const camera = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.02, 200);
+    camera.position.set(4.2, 2.3, 6.4);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(0.7, 0.45, 0);
+    controls.enableDamping = true;
+    controls.minDistance = 0.35;
+    controls.maxDistance = 25;
+    controls.maxPolarAngle = Math.PI * 0.495;
+
+    const hemi = new THREE.HemisphereLight('#fff6e8', '#3a2e22', 0.35);
+    const key = new THREE.DirectionalLight('#fff1dc', 3);
+    key.castShadow = true;
+    key.shadow.mapSize.set(4096, 4096);
+    Object.assign(key.shadow.camera, { left: -4.5, right: 4.5, top: 4.5, bottom: -4.5, near: 0.5, far: 20 });
+    key.shadow.bias = -0.0003;
+    key.shadow.normalBias = 0.01;
+    key.shadow.radius = 4;
+    const rim = new THREE.DirectionalLight('#ffd9a8', 5);
+    scene.add(hemi, key, key.target, rim, rim.target);
+
+    function groundTexture(kind) {
+      const c = document.createElement('canvas');
+      c.width = c.height = 512;
+      const x = c.getContext('2d');
+      const base = { 'Studio dunkel': '#2a2622', 'Papier hell': '#efe7d6', 'Waldboden': '#3a2c1f' }[kind];
+      x.fillStyle = base;
+      x.fillRect(0, 0, 512, 512);
+      const n = kind === 'Waldboden' ? 9000 : 4000;
+      for (let k = 0; k < n; k++) {
+        const light = Math.random() < 0.5;
+        x.fillStyle = kind === 'Papier hell'
+          ? `rgba(${light ? '255,255,255' : '120,100,70'},${Math.random() * 0.12})`
+          : `rgba(${light ? '255,230,200' : '0,0,0'},${Math.random() * (kind === 'Waldboden' ? 0.25 : 0.08)})`;
+        const r = kind === 'Waldboden' ? Math.random() * 3 + 0.5 : Math.random() * 1.6 + 0.3;
+        x.beginPath();
+        x.arc(Math.random() * 512, Math.random() * 512, r, 0, 7);
+        x.fill();
+      }
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(16, 16);
+      t.anisotropy = 8;
+      return t;
+    }
+    const GROUND_SIZE = 80;
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(GROUND_SIZE, GROUND_SIZE).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ roughness: 0.95 }));
+    ground.receiveShadow = true;
+    scene.add(ground);
+    const BACKGROUNDS = { 'Studio dunkel': '#14120f', 'Papier hell': '#e6dece', 'Waldboden': '#1d1812' };
+    function setBackground(name) {
+      ground.material.map?.dispose();
+      ground.material.map = groundTexture(name);
+      ground.material.needsUpdate = true;
+      scene.background = new THREE.Color(BACKGROUNDS[name]);
+      scene.fog.color.set(BACKGROUNDS[name]);
+      document.querySelector('.hint').style.color = name === 'Papier hell' ? '#3b352c' : '#cfc6b4';
+    }
+
+    const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4 });
+    const composer = new EffectComposer(renderer, rt);
+    composer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    composer.setSize(innerWidth, innerHeight);
+    composer.addPass(new RenderPass(scene, camera));
+    const gtao = new GTAOPass(scene, camera, innerWidth, innerHeight);
+    gtao.updateGtaoMaterial?.({ radius: 0.18, distanceExponent: 1.5, thickness: 1, scale: 1.2 });
+    gtao.blendIntensity = 0.9;
+    composer.addPass(gtao);
+    const bokeh = new BokehPass(scene, camera, { focus: 4, aperture: 0.004, maxblur: 0.008 });
+    composer.addPass(bokeh);
+    const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.12, 0.35, 0.95);
+    composer.addPass(bloom);
+    const film = new ShaderPass({
+      uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uOn: { value: 1 } },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime, uOn; varying vec2 vUv;
+        float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+        void main() {
+          vec2 d = vUv - 0.5;
+          vec2 o = d * dot(d, d) * 0.012 * uOn;
+          vec3 c = vec3(texture2D(tDiffuse, vUv - o).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv + o).b);
+          c *= 1.0 - uOn * 0.45 * smoothstep(0.3, 0.95, length(d * vec2(1.0, 0.8)) * 1.35);
+          c += (hash(vUv * 1000.0 + fract(uTime) * 100.0) - 0.5) * 0.035 * uOn * (0.25 + c);
+          gl_FragColor = vec4(max(c, 0.0), 1.0);
+        }`,
+    });
+    composer.addPass(film);
+    composer.addPass(new OutputPass());
+    const cas = new ShaderPass({
+      uniforms: { tDiffuse: { value: null }, uTexel: { value: new THREE.Vector2() }, uSharp: { value: 0.6 } },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uTexel; uniform float uSharp; varying vec2 vUv;
+        void main() {
+          vec3 b = texture2D(tDiffuse, vUv + vec2(0.0, -uTexel.y)).rgb;
+          vec3 d = texture2D(tDiffuse, vUv + vec2(-uTexel.x, 0.0)).rgb;
+          vec3 e = texture2D(tDiffuse, vUv).rgb;
+          vec3 f = texture2D(tDiffuse, vUv + vec2(uTexel.x, 0.0)).rgb;
+          vec3 h = texture2D(tDiffuse, vUv + vec2(0.0, uTexel.y)).rgb;
+          vec3 mn = min(min(min(d, e), min(f, b)), h), mx = max(max(max(d, e), max(f, b)), h);
+          vec3 amp = sqrt(clamp(min(mn, 2.0 - mx) / max(mx, 1e-4), 0.0, 1.0));
+          vec3 w = amp * (-1.0 / mix(8.0, 5.0, uSharp));
+          gl_FragColor = vec4((b * w + d * w + f * w + h * w + e) / (1.0 + 4.0 * w), 1.0);
+        }`,
+    });
+    composer.addPass(cas);
+    const updateTexel = () => cas.uniforms.uTexel.value.set(1 / (innerWidth * renderer.getPixelRatio()), 1 / (innerHeight * renderer.getPixelRatio()));
+    updateTexel();
+
+    const P = {
+      modell: 'Vergleich', modus: 'stehen', tempo: 1, kameraFolgt: true,
+      art: 'Rote Waldameise', kopf: 1, hinterleib: 1, beine: 1, explosion: 0, drahtgitter: false,
+      mikro: true, punktierung: true, riefen: true, relief: 1, raender: true, wachs: true, transluzenz: 1,
+      irisieren: false, samt: true, borsten: true, feinhaar: true, aoGebacken: true,
+      ansicht: 'Final', hintergrund: 'Studio dunkel',
+      ssao: true, tiefenschaerfe: true, blende: 0.5, bloom: true, film: true, schaerfen: true,
+      keyLicht: 2.4, gegenlicht: 5, umgebung: 0.6, lichtwinkel: 35,
+    };
+
+    let ants = [], preset = null;
+    const each = (fn) => ants.forEach((a) => fn(a.ant, a));
+    function label(text) {
+      const el = document.createElement('div');
+      el.className = 'tag';
+      el.textContent = text;
+      document.body.append(el);
+      return el;
+    }
+    function layers() {
+      return { wachs: P.wachs, irisieren: P.irisieren || PRESETS[P.art].irid > 0, samt: P.samt, borsten: P.borsten, feinhaar: P.feinhaar, drahtgitter: P.drahtgitter };
+    }
+    function build() {
+      ants.forEach((e) => { scene.remove(e.ant.root); e.ant.dispose(); e.tag?.remove(); });
+      const form = { head: P.kopf, gaster: P.hinterleib, legs: P.beine };
+      const plan = { v1: [[createAnt, 0, 'v1']], v2: [[createAntV2, 0, 'v2']], Vergleich: [[createAnt, -1.8, 'v1'], [createAntV2, 1.8, 'v2']] }[P.modell];
+      ants = plan.map(([make, homeX, name], k) => {
+        const created = make(form, P.art);
+        created.root.position.x = homeX;
+        scene.add(created.root);
+        return { ant: created, homeX, seed: k * 17, tag: P.modell === 'Vergleich' ? label(name) : null };
+      });
+      each((a) => { preset = a.applyPreset(P.art); a.setLayers(layers(), preset); });
+      setEnv();
+    }
+    function setEnv() { each((a) => a.root.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => { m.envMapIntensity = P.umgebung; }); })); }
+    function setUniforms() {
+      U.uMicro.value = P.mikro ? 1 : 0;
+      U.uPunct.value = P.punktierung ? 1 : 0;
+      U.uStria.value = P.riefen ? 1 : 0;
+      U.uBump.value = P.relief;
+      U.uBands.value = P.raender ? 1 : 0;
+      U.uAO.value = P.aoGebacken ? 1 : 0;
+      U.uTransStrength.value = P.transluzenz;
+      U.uDebug.value = ['Final', 'Albedo', 'Normalen', 'Relief (Höhe)', 'AO gebacken', 'Transluzenz'].indexOf(P.ansicht);
+    }
+    function setPost() {
+      gtao.enabled = P.ssao;
+      bokeh.enabled = P.tiefenschaerfe;
+      bokeh.uniforms.aperture.value = P.blende * 0.008;
+      bloom.enabled = P.bloom;
+      film.uniforms.uOn.value = P.film ? 1 : 0;
+      cas.enabled = P.schaerfen;
+    }
+    function setLights() {
+      key.intensity = P.keyLicht;
+      rim.intensity = P.gegenlicht;
+    }
+
+    const gui = new GUI({ title: 'Ameisen-Studio' });
+    gui.add(P, 'modell', ['v1', 'v2', 'Vergleich']).name('Modell').onChange(build);
+    const fa = gui.addFolder('Animation');
+    fa.add(P, 'modus', { 'Stehen': 'stehen', 'Laufen auf der Stelle': 'stelle', 'Laufen': 'laufen' }).name('Modus').onChange(() => {
+      if (P.modus !== 'laufen') { each((a, e) => { a.root.position.set(e.homeX, 0, 0); a.root.rotation.y = 0; a.state.heading = 0; }); controls.target.set(0, 0.5, 0); }
+    });
+    fa.add(P, 'tempo', 0.2, 3, 0.05).name('Tempo');
+    fa.add(P, 'kameraFolgt').name('Kamera folgt');
+    const ff = gui.addFolder('Art & Form');
+    ff.add(P, 'art', Object.keys(PRESETS)).name('Art').onChange(() => each((a) => { preset = a.applyPreset(P.art); a.setLayers(layers(), preset); }));
+    ff.add(P, 'kopf', 0.8, 1.6, 0.01).name('Kopf').onFinishChange(build);
+    ff.add(P, 'hinterleib', 0.7, 1.5, 0.01).name('Hinterleib').onFinishChange(build);
+    ff.add(P, 'beine', 0.8, 1.4, 0.01).name('Beinlänge').onFinishChange(build);
+    ff.add(P, 'explosion', 0, 1, 0.01).name('Explosionsansicht');
+    ff.add(P, 'drahtgitter').name('Drahtgitter').onChange(() => each((a) => a.setLayers(layers(), preset)));
+    const fm = gui.addFolder('Material-Ebenen');
+    fm.add(P, 'mikro').name('Netzzellen (Voronoi)').onChange(setUniforms);
+    fm.add(P, 'punktierung').name('Punktierung').onChange(setUniforms);
+    fm.add(P, 'riefen').name('Riefen').onChange(setUniforms);
+    fm.add(P, 'relief', 0, 3, 0.05).name('Relief-Stärke').onChange(setUniforms);
+    fm.add(P, 'raender').name('Segmentränder').onChange(setUniforms);
+    fm.add(P, 'aoGebacken').name('SDF-AO gebacken').onChange(setUniforms);
+    fm.add(P, 'wachs').name('Wachsschicht').onChange(() => each((a) => a.setLayers(layers(), preset)));
+    fm.add(P, 'transluzenz', 0, 3, 0.05).name('Transluzenz').onChange(setUniforms);
+    fm.add(P, 'irisieren').name('Irisieren').onChange(() => each((a) => a.setLayers(layers(), preset)));
+    fm.add(P, 'samt').name('Samtglanz').onChange(() => each((a) => a.setLayers(layers(), preset)));
+    fm.add(P, 'borsten').name('Borsten').onChange(() => each((a) => a.setLayers(layers(), preset)));
+    fm.add(P, 'feinhaar').name('Feinbehaarung (Shells)').onChange(() => each((a) => a.setLayers(layers(), preset)));
+    const fv = gui.addFolder('Ansicht');
+    fv.add(P, 'ansicht', ['Final', 'Albedo', 'Normalen', 'Relief (Höhe)', 'AO gebacken', 'Transluzenz']).name('Kanal').onChange(setUniforms);
+    fv.add(P, 'hintergrund', Object.keys(BACKGROUNDS)).name('Hintergrund').onChange(setBackground);
+    const fp = gui.addFolder('Post-Processing');
+    fp.add(P, 'ssao').name('GTAO').onChange(setPost);
+    fp.add(P, 'tiefenschaerfe').name('Tiefenschärfe').onChange(setPost);
+    fp.add(P, 'blende', 0, 2, 0.01).name('Blende').onChange(setPost);
+    fp.add(P, 'bloom').name('Bloom').onChange(setPost);
+    fp.add(P, 'film').name('Film (Vignette, Korn, CA)').onChange(setPost);
+    fp.add(P, 'schaerfen').name('CAS-Schärfen').onChange(setPost);
+    const fl = gui.addFolder('Licht');
+    fl.add(P, 'keyLicht', 0, 8, 0.1).name('Hauptlicht').onChange(setLights);
+    fl.add(P, 'gegenlicht', 0, 12, 0.1).name('Gegenlicht').onChange(setLights);
+    fl.add(P, 'umgebung', 0, 2, 0.01).name('Umgebung').onChange(setEnv);
+    fl.add(P, 'lichtwinkel', -180, 180, 1).name('Lichtwinkel');
+    fm.close(); fv.close(); fp.close(); fl.close();
+
+    build();
+    setUniforms();
+    setPost();
+    setLights();
+    setBackground(P.hintergrund);
+
+    addEventListener('keydown', (e) => {
+      if (e.key === 'i') document.getElementById('info').classList.toggle('open');
+      if (e.key === 'h') gui.show(gui._hidden);
+    });
+    addEventListener('resize', () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+      composer.setSize(innerWidth, innerHeight);
+      gtao.setSize?.(innerWidth, innerHeight);
+      updateTexel();
+    });
+
+    const clock = new THREE.Clock();
+    const last = new THREE.Vector3();
+    const antPos = new THREE.Vector3();
+    const lightDir = new THREE.Vector3();
+    renderer.setAnimationLoop(() => {
+      const dt = Math.min(clock.getDelta(), 1 / 30);
+      const t = clock.elapsedTime;
+      U.uTime.value = t;
+      film.uniforms.uTime.value = t;
+
+      const lead = ants[ants.length - 1].ant;
+      last.copy(lead.root.position);
+      each((a, e) => a.update(dt, t, { mode: P.modus, speed: P.tempo, explode: P.explosion, homeX: e.homeX, seed: e.seed }));
+      antPos.copy(lead.root.position);
+      if (P.modus !== 'laufen') antPos.x = 0;
+
+      if (P.modus === 'stelle') {
+        ground.material.map.offset.y -= lead.state.gait * P.tempo * dt * 16 / GROUND_SIZE;
+      }
+      if (P.modus === 'laufen' && P.kameraFolgt) {
+        const delta = antPos.clone().sub(last);
+        camera.position.add(delta);
+        controls.target.add(delta);
+      }
+
+      const a = THREE.MathUtils.degToRad(P.lichtwinkel);
+      key.position.set(antPos.x + Math.sin(a) * 4, 5, antPos.z + Math.cos(a) * 4);
+      key.target.position.copy(antPos);
+      rim.position.set(antPos.x - Math.sin(a + 0.6) * 4, 2.2, antPos.z - Math.cos(a + 0.6) * 4);
+      rim.target.position.copy(antPos);
+      lightDir.subVectors(rim.position, rim.target.position).normalize().transformDirection(camera.matrixWorldInverse);
+      U.uTransLightDir.value.copy(lightDir);
+
+      for (const e of ants) {
+        if (!e.tag) continue;
+        const v = e.ant.root.position.clone().setY(1.55).project(camera);
+        e.tag.style.transform = `translate(${(v.x * 0.5 + 0.5) * innerWidth}px, ${(-v.y * 0.5 + 0.5) * innerHeight}px) translate(-50%, -50%)`;
+        e.tag.style.display = v.z < 1 ? 'block' : 'none';
+      }
+      controls.update();
+      bokeh.uniforms.focus.value = camera.position.distanceTo(controls.target);
+      composer.render();
+    });
+  </script>
+</body>
+</html>

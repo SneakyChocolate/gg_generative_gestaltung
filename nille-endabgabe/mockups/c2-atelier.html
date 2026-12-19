@@ -1,0 +1,789 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>Mockup C2 · Atelier</title>
+  <link rel="stylesheet" href="mockup.css">
+  <style>
+    :root { --ink: #2b2a26; --paper: #f1eadb; --indigo: #2b3a67; --madder: #b23a48; }
+    .caption { text-shadow: 0 0 18px rgba(241, 234, 219, .9); max-width: 360px; }
+    .legend { display: grid; grid-template-columns: 52px 1fr; gap: 4px 10px; margin-top: 12px; font-size: 12px; align-items: center; }
+    .legend canvas { width: 52px; height: 14px; }
+    .hint { margin-top: 12px; font-size: 12px; opacity: .65; }
+
+    #panel {
+      position: fixed; top: 0; right: 0; width: 420px; height: 100%; box-sizing: border-box;
+      background: rgba(244, 238, 226, .94); backdrop-filter: blur(6px); color: var(--ink);
+      border-left: 1px solid rgba(43, 42, 38, .15); padding: 22px 24px; overflow-y: auto;
+      transform: translateX(100%); transition: transform .35s ease; font-size: 13px; line-height: 1.55;
+    }
+    #panel.open { transform: none; }
+    #panel h2 { margin: 0; font-size: 22px; font-weight: 400; }
+    #panel .kicker { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; opacity: .55; }
+    #panel .close { position: absolute; top: 16px; right: 18px; border: 0; background: none; font-size: 22px; cursor: pointer; color: inherit; }
+    .tabs { display: flex; gap: 4px; margin: 16px 0 12px; }
+    .tabs button, .phases button, .modes button {
+      border: 1px solid rgba(43, 42, 38, .25); background: transparent; color: inherit; border-radius: 99px;
+      padding: 4px 12px; cursor: pointer; font: inherit; font-size: 12px;
+    }
+    .tabs button.on, .phases button.on, .modes button.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+    .phases, .modes { display: flex; flex-wrap: wrap; gap: 4px; margin: 10px 0; }
+    #mini { width: 372px; height: 280px; border-radius: 8px; display: block; background: #e7dfcd; }
+    #brain { width: 372px; height: 300px; display: block; }
+    .phase-text b { display: block; font-size: 15px; font-weight: 500; margin-bottom: 4px; }
+    .later { margin-top: 16px; padding: 10px 12px; border: 1px dashed rgba(43, 42, 38, .35); border-radius: 8px; }
+    .later h4 { margin: 0 0 6px; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; opacity: .6; }
+    .later ul { margin: 0; padding-left: 16px; }
+    .stats { display: grid; grid-template-columns: 110px 1fr; gap: 4px 12px; margin-top: 12px; }
+    .stats span:nth-child(odd) { opacity: .6; }
+    .bar { height: 6px; background: rgba(43, 42, 38, .12); border-radius: 3px; overflow: hidden; align-self: center; }
+    .bar i { display: block; height: 100%; background: var(--madder); }
+    .swatch { display: inline-block; width: 14px; height: 14px; border-radius: 50%; vertical-align: -2px; margin-right: 6px; }
+    #stroke { width: 372px; height: 70px; display: block; margin: 10px 0; border-radius: 6px; }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <nav><a href="a-lichtsprache.html">A</a><a href="b-flut.html">B</a><a href="c-pigment.html">C</a><a class="on" href="c2-atelier.html">C2</a><span>h = Text · Space = Rotation</span></nav>
+  <div class="caption">
+    <h1>Mockup C2 · Atelier</h1>
+    <p>Eine Kolonie, vier Berufe, ein Bild.</p>
+    <div class="legend" id="legend"></div>
+    <div class="hint">Ameise, Blüte oder Papier anklicken.</div>
+  </div>
+
+  <aside id="panel">
+    <button class="close" id="close">×</button>
+    <div class="kicker" id="kicker"></div>
+    <h2 id="title"></h2>
+    <div class="tabs" id="tabs"></div>
+    <div id="body"></div>
+  </aside>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+    import { createStage, createSwarm, antGeometry, spiderGeometry, Field, Hash, sense, turn, rand, clamp, angleTo } from './shared.js';
+    import { buildAntModel } from './ant-model.js';
+
+    const SIZE = 64, N = 256, ANTS = 520, HALF = SIZE / 2 - 1.5;
+    const PAPER = [241 / 255, 234 / 255, 219 / 255];
+    const toK = (hex) => [1, 3, 5].map((k, i) => Math.max(0, -Math.log(Math.max(parseInt(hex.slice(k, k + 2), 16) / 255, 0.02) / PAPER[i])));
+    const PIGMENTS = ['#2b3a67', '#b23a48', '#d9a441', '#5b7553', '#7a3b69'].map((hex) => ({ hex, k: toK(hex) }));
+    const GRAPHITE = toK('#8c8a84');
+
+    const JOBS = {
+      sammlerin: { name: 'Sammlerin', share: 0.55, desc: 'Holt Pigment von Blüten und bringt es ins Nest. Unterwegs tropft Farbe aus den Tarsen: eine Spur aus Fußabdrücken.', mark: 'dots' },
+      spaeherin: { name: 'Späherin', share: 0.15, desc: 'Erkundet weit draußen und zieht dabei eine feine Graphitlinie. Ihre Wege zeigen, wo die Kolonie noch nicht war.', mark: 'line' },
+      wassertraegerin: { name: 'Wasserträgerin', share: 0.15, desc: 'Nimmt Wasser aus Regenpfützen auf und gibt es über gemalte Spuren ab. Dort verlaufen die Farben zu Lasuren.', mark: 'wash' },
+      waechterin: { name: 'Wächterin', share: 0.15, desc: 'Großer Kopf, kein Pinsel. Patrouilliert ums Nest und vertreibt die Springspinne. Sie malt nicht, aber sie schützt die Malerinnen.', mark: 'none' },
+    };
+    const JOB_KEYS = Object.keys(JOBS);
+
+    const stage = createStage({
+      background: '#cfc6b4', fog: 0.008, exposure: 1.0,
+      camera: [0, 34, 36], target: [0, 0, 2], fov: 30,
+      aperture: 0.0025, maxblur: 0.007,
+      bloom: [0.2, 0.6, 0.92],
+      grade: { uVignette: 0.35, uGrain: 0.04, uAberration: 0.004, uLift: new THREE.Color(0.015, 0.01, 0.005) },
+      autoRotate: 0.12,
+    });
+    const { scene, camera, controls, renderer } = stage;
+
+    scene.add(new THREE.HemisphereLight('#fffaf0', '#b8ab92', 1.1));
+    const sun = new THREE.DirectionalLight('#fff1dd', 2.4);
+    sun.position.set(-25, 40, 15);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    Object.assign(sun.shadow.camera, { left: -36, right: 36, top: 36, bottom: -36, far: 120 });
+    sun.shadow.camera.updateProjectionMatrix();
+    sun.shadow.bias = -0.0004;
+    scene.add(sun);
+
+    const table = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#7a6852', roughness: 0.85 }));
+    table.position.y = -0.25;
+    table.receiveShadow = true;
+    scene.add(table);
+
+    const fiber = document.createElement('canvas');
+    fiber.width = fiber.height = 512;
+    const fx = fiber.getContext('2d');
+    fx.fillStyle = '#808080';
+    fx.fillRect(0, 0, 512, 512);
+    for (let k = 0; k < 2500; k++) {
+      fx.strokeStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '0,0,0'},${rand(0.05, 0.18)})`;
+      fx.lineWidth = rand(0.5, 1.5);
+      fx.beginPath();
+      const x = rand(0, 512), y = rand(0, 512), a = rand(0, Math.PI * 2), l = rand(4, 22);
+      fx.moveTo(x, y);
+      fx.quadraticCurveTo(x + rand(-6, 6), y + rand(-6, 6), x + Math.cos(a) * l, y + Math.sin(a) * l);
+      fx.stroke();
+    }
+    const fiberTex = new THREE.CanvasTexture(fiber);
+    fiberTex.wrapS = fiberTex.wrapT = THREE.RepeatWrapping;
+    fiberTex.repeat.set(3, 3);
+
+    const paintData = new Uint8Array(N * N * 4).fill(255);
+    const paintTex = new THREE.DataTexture(paintData, N, N);
+    paintTex.colorSpace = THREE.SRGBColorSpace;
+    paintTex.minFilter = paintTex.magFilter = THREE.LinearFilter;
+    const roughData = new Uint8Array(N * N * 4).fill(255);
+    const roughTex = new THREE.DataTexture(roughData, N, N);
+    roughTex.minFilter = roughTex.magFilter = THREE.LinearFilter;
+    const paperTop = new THREE.MeshStandardMaterial({ map: paintTex, roughnessMap: roughTex, roughness: 1, bumpMap: fiberTex, bumpScale: 0.6 });
+    const paperSide = new THREE.MeshStandardMaterial({ color: '#e9e0cc', roughness: 0.95 });
+    const paper = new THREE.Mesh(new THREE.BoxGeometry(SIZE, 0.25, SIZE), [paperSide, paperSide, paperTop, paperSide, paperSide, paperSide]);
+    paper.position.y = -0.125;
+    paper.receiveShadow = true;
+    scene.add(paper);
+
+    const nest = new THREE.Mesh(new THREE.CircleGeometry(1.4, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#17110d', roughness: 1 }));
+    nest.position.y = 0.01;
+    scene.add(nest);
+
+    const K = [new Field(N, SIZE), new Field(N, SIZE), new Field(N, SIZE)];
+    const wet = new Field(N, SIZE);
+    const paint = { get: (x, z) => K[0].get(x, z) + K[1].get(x, z) + K[2].get(x, z) };
+
+    const petalGeo = new THREE.SphereGeometry(1, 24, 12);
+    petalGeo.scale(1.1, 0.16, 2.2).translate(0, 0, 2.1);
+    const flowers = [];
+    function spawnFlower(fromSky) {
+      const pig = PIGMENTS[Math.floor(rand(0, PIGMENTS.length))];
+      const mat = new THREE.MeshPhysicalMaterial({ color: pig.hex, roughness: 0.6, sheen: 0.35, sheenColor: new THREE.Color(pig.hex), sheenRoughness: 0.5, side: THREE.DoubleSide });
+      const g = new THREE.Group();
+      const count = 5 + Math.floor(rand(0, 3));
+      for (let k = 0; k < count; k++) {
+        const p = new THREE.Mesh(petalGeo, mat);
+        p.rotation.set(rand(-0.15, 0.05), (k / count) * Math.PI * 2 + rand(-0.2, 0.2), 0);
+        p.castShadow = true;
+        g.add(p);
+      }
+      let x, z;
+      do { x = rand(-HALF + 4, HALF - 4); z = rand(-HALF + 4, HALF - 4); } while (x * x + z * z < 100);
+      g.position.set(x, fromSky ? 30 : 0.2, z);
+      g.rotation.set(rand(-0.2, 0.2), rand(0, 6), rand(-0.2, 0.2));
+      scene.add(g);
+      flowers.push({ g, x, z, pig, amount: 1, falling: fromSky ? 1 : 0, spin: rand(-2, 2) });
+    }
+    for (let k = 0; k < 6; k++) spawnFlower(false);
+
+    const gelMat = new THREE.MeshPhysicalMaterial({ color: '#ffffff', transmission: 1, thickness: 1, ior: 1.33, roughness: 0.02 });
+    const drops = [];
+    let nextDrop = 1;
+    for (let k = 0; k < 3; k++) wet.splat(rand(-HALF, HALF), rand(-HALF, HALF), rand(3, 6), 1);
+
+    const ants = createSwarm(antGeometry(), ANTS, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.4 }));
+    scene.add(ants.mesh);
+    const job = [], load = new Float32Array(ANTS), loadK = new Float32Array(ANTS * 3), loadHex = [], base = new Float32Array(ANTS), age = new Float32Array(ANTS);
+    let cursor = 0;
+    for (const key of JOB_KEYS) {
+      const n = Math.round(JOBS[key].share * ANTS);
+      for (let k = 0; k < n && cursor < ANTS; k++) job[cursor++] = key;
+    }
+    while (cursor < ANTS) job[cursor++] = 'sammlerin';
+    for (let i = 0; i < ANTS; i++) {
+      const a = rand(0, Math.PI * 2), r = rand(2, 20);
+      ants.x[i] = Math.cos(a) * r;
+      ants.z[i] = Math.sin(a) * r;
+      ants.h[i] = rand(0, Math.PI * 2);
+      ants.y[i] = 0.02;
+      ants.scale[i] = job[i] === 'waechterin' ? 1.05 : 0.8;
+      base[i] = rand(2.4, 3.4) * (job[i] === 'spaeherin' ? 1.3 : 1);
+      age[i] = rand(0, 60);
+    }
+
+    const spider = createSwarm(spiderGeometry(), 1, new THREE.MeshPhysicalMaterial({ color: '#141210', roughness: 0.45, clearcoat: 0.6 }));
+    spider.scale[0] = 1.1;
+    scene.add(spider.mesh);
+    const sp = { h: 0, jump: 0, fromX: 0, fromZ: 0, toX: 0, toZ: 0, cool: 2, scared: 0 };
+    spider.x[0] = 18; spider.z[0] = -14;
+
+    const marker = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.3, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#2b3a67', transparent: true, opacity: 0.85 }));
+    marker.position.y = 0.04;
+    marker.visible = false;
+    scene.add(marker);
+
+    const hash = new Hash(4);
+    const dropPigment = (x, z, r, k, amount) => { for (let c = 0; c < 3; c++) K[c].splat(x, z, r, k[c] * amount); };
+    const depositAt = (x, z, k, amt) => { for (let c = 0; c < 3; c++) K[c].add(x, z, k[c] * amt); };
+
+    function flow() {
+      const n = N, w = wet.v;
+      for (let ch = 0; ch < 3; ch++) {
+        const v = K[ch].v;
+        for (let j = 1; j < n - 1; j++) {
+          for (let i = 1; i < n - 1; i++) {
+            const c = j * n + i;
+            if (w[c] < 0.02) continue;
+            for (const d of [c + 1, c + n]) {
+              if (w[d] < 0.02) continue;
+              const diff = 0.12 * (v[c] - v[d]) * Math.min(w[c], w[d]);
+              const adv = 0.35 * (w[c] - w[d]);
+              const move = diff + (adv > 0 ? adv * v[c] : adv * v[d]);
+              v[c] -= move;
+              v[d] += move;
+            }
+          }
+        }
+      }
+      for (let c = 0; c < n * n; c++) w[c] *= 0.997;
+    }
+
+    let viewMode = 'bild';
+    let selected = -1, selectedFlower = null;
+
+    function nearestFlower(x, z, range) {
+      let best = null, bd = range * range;
+      for (const f of flowers) {
+        if (f.falling) continue;
+        const d2 = (f.x - x) ** 2 + (f.z - z) ** 2;
+        if (d2 < bd) { bd = d2; best = f; }
+      }
+      return [best, bd];
+    }
+
+    function updateAnt(i, dt) {
+      const x = ants.x[i], z = ants.z[i], j = job[i];
+      const dx = x - spider.x[0], dz = z - spider.z[0], dSp2 = dx * dx + dz * dz;
+      const r2 = x * x + z * z;
+      let speed = base[i];
+
+      if (j === 'waechterin') {
+        if (dSp2 < 16 * 16 && sp.scared <= 0) {
+          ants.h[i] = turn(ants.h[i], Math.atan2(-dx, -dz), 4 * dt);
+          speed *= 1.6;
+          if (dSp2 < 5) sp.scared = 3;
+        } else {
+          const ring = Math.atan2(x, z) + Math.PI / 2 + clamp((Math.sqrt(r2) - 8) * 0.15, -0.8, 0.8);
+          ants.h[i] = turn(ants.h[i], ring, 2 * dt);
+        }
+      } else if (dSp2 < 64) {
+        ants.h[i] = turn(ants.h[i], Math.atan2(dx, dz), 5 * dt);
+        speed *= 1.8;
+      } else if (j === 'sammlerin') {
+        if (load[i] > 0) {
+          ants.h[i] = turn(ants.h[i], Math.atan2(-x, -z), 2 * dt);
+          ants.h[i] += sense(paint, x, z, ants.h[i], 1.6, 0.5) * 1.2 * dt;
+          if (Math.sin(ants.phase[i]) > 0.9) depositAt(x, z, loadK.subarray(i * 3, i * 3 + 3), 0.22 * load[i]);
+          load[i] -= dt * 0.03;
+          if (r2 < 2.4 * 2.4) {
+            const a = rand(0, Math.PI * 2);
+            dropPigment(Math.sin(a) * 2.6, Math.cos(a) * 2.6, 0.7, loadK.subarray(i * 3, i * 3 + 3), 0.5 * load[i]);
+            load[i] = 0;
+            ants.h[i] += Math.PI;
+          }
+        } else {
+          const [f, bd] = nearestFlower(x, z, 24);
+          if (f) {
+            ants.h[i] = turn(ants.h[i], Math.atan2(f.x - x, f.z - z), 2 * dt);
+            if (bd < 6) {
+              load[i] = 1;
+              loadK.set(f.pig.k, i * 3);
+              loadHex[i] = f.pig.hex;
+              f.amount -= 0.004;
+              ants.h[i] += Math.PI;
+            }
+          } else {
+            ants.h[i] += sense(paint, x, z, ants.h[i], 1.6, 0.5) * 2.5 * dt;
+          }
+        }
+      } else if (j === 'spaeherin') {
+        depositAt(x, z, GRAPHITE, 0.012);
+        if (r2 < 15 * 15) ants.h[i] = turn(ants.h[i], Math.atan2(x, z), 1 * dt);
+      } else if (j === 'wassertraegerin') {
+        if (load[i] > 0) {
+          ants.h[i] += sense(paint, x, z, ants.h[i], 1.6, 0.5) * 2.5 * dt;
+          wet.splat(x, z, 0.8, 0.05 * load[i]);
+          load[i] -= dt * 0.15;
+        } else {
+          ants.h[i] += sense(wet, x, z, ants.h[i], 2, 0.6) * 3 * dt;
+          if (wet.get(x, z) > 0.25) { load[i] = 1; wet.scale(x, z, 1.4, 0.6); }
+        }
+      }
+
+      ants.h[i] += rand(-1, 1) * 2 * dt;
+      if (Math.abs(x) > HALF || Math.abs(z) > HALF) ants.h[i] = turn(ants.h[i], Math.atan2(-x, -z), 4 * dt);
+      ants.speed[i] = speed * (wet.get(x, z) > 0.1 ? 0.55 : 1);
+      ants.move(i, dt);
+      age[i] += dt;
+
+      const k3 = i * 3, l = clamp(load[i] * 1.5, 0, 1);
+      const tone = j === 'waechterin' ? [0.025, 0.015, 0.012] : j === 'spaeherin' ? [0.14, 0.1, 0.07] : [0.06, 0.035, 0.03];
+      for (let c = 0; c < 3; c++) {
+        const target = j === 'wassertraegerin' ? [0.25, 0.45, 0.6][c] : (Math.exp(-loadK[k3 + c]) * PAPER[c]) ** 2.2;
+        ants.color[k3 + c] = tone[c] + (target - tone[c]) * (j === 'sammlerin' || j === 'wassertraegerin' ? l : 0);
+      }
+    }
+
+    function updateSpider(dt) {
+      if (sp.scared > 0) {
+        sp.scared -= dt;
+        sp.h = turn(sp.h, Math.atan2(spider.x[0], spider.z[0]), 4 * dt);
+        spider.speed[0] = 4;
+        spider.h[0] = sp.h;
+        spider.move(0, dt);
+      } else if (sp.jump > 0) {
+        sp.jump -= dt / 0.45;
+        const u = 1 - Math.max(sp.jump, 0);
+        spider.x[0] = sp.fromX + (sp.toX - sp.fromX) * u;
+        spider.z[0] = sp.fromZ + (sp.toZ - sp.fromZ) * u;
+        spider.y[0] = Math.sin(u * Math.PI) * 3;
+        spider.h[0] = Math.atan2(sp.toX - sp.fromX, sp.toZ - sp.fromZ);
+        if (sp.jump <= 0) {
+          spider.y[0] = 0;
+          sp.cool = rand(2, 4);
+          hash.near(sp.toX, sp.toZ, (i) => {
+            if ((ants.x[i] - sp.toX) ** 2 + (ants.z[i] - sp.toZ) ** 2 > 3.2 || job[i] === 'waechterin') return;
+            if (load[i] > 0 && job[i] === 'sammlerin') {
+              wet.splat(ants.x[i], ants.z[i], 2.8, 1);
+              dropPigment(ants.x[i], ants.z[i], 2.2, loadK.subarray(i * 3, i * 3 + 3), load[i] * 1.6);
+            }
+            load[i] = 0;
+            age[i] = 0;
+            const a = rand(0, Math.PI * 2);
+            ants.x[i] = Math.cos(a) * 1.5;
+            ants.z[i] = Math.sin(a) * 1.5;
+          });
+        }
+      } else {
+        sp.cool -= dt;
+        let best = -1, bd = 12 * 12;
+        for (let i = 0; i < ANTS; i++) {
+          if (job[i] === 'waechterin') continue;
+          const d2 = (ants.x[i] - spider.x[0]) ** 2 + (ants.z[i] - spider.z[0]) ** 2;
+          if (d2 < bd) { bd = d2; best = i; }
+        }
+        if (best >= 0) {
+          sp.h = turn(sp.h, Math.atan2(ants.x[best] - spider.x[0], ants.z[best] - spider.z[0]), 3 * dt);
+          if (sp.cool <= 0 && bd < 81) Object.assign(sp, { jump: 1, fromX: spider.x[0], fromZ: spider.z[0], toX: ants.x[best], toZ: ants.z[best] });
+        } else {
+          sp.h += rand(-1, 1) * dt;
+        }
+        spider.speed[0] = best >= 0 ? 0.6 : 1.2;
+        spider.h[0] = sp.h;
+        spider.move(0, dt);
+      }
+      spider.x[0] = clamp(spider.x[0], -HALF, HALF);
+      spider.z[0] = clamp(spider.z[0], -HALF, HALF);
+    }
+
+    function writeTextures() {
+      const kr = K[0].v, kg = K[1].v, kb = K[2].v, w = wet.v;
+      for (let j = 0; j < N; j++) {
+        for (let i = 0; i < N; i++) {
+          const c = j * N + i, o = ((N - 1 - j) * N + i) * 4;
+          const wc = Math.min(w[c], 1);
+          if (viewMode === 'bild') {
+            const damp = 1 - wc * 0.12;
+            paintData[o] = PAPER[0] * Math.exp(-kr[c]) * damp * 255;
+            paintData[o + 1] = PAPER[1] * Math.exp(-kg[c]) * damp * 255;
+            paintData[o + 2] = PAPER[2] * Math.exp(-kb[c]) * damp * 255;
+          } else if (viewMode === 'absorption') {
+            const g = Math.exp(-(kr[c] + kg[c] + kb[c]) / 3) * 255;
+            paintData[o] = paintData[o + 1] = paintData[o + 2] = g;
+          } else if (viewMode === 'naesse') {
+            paintData[o] = 240 - wc * 200;
+            paintData[o + 1] = 236 - wc * 120;
+            paintData[o + 2] = 228 - wc * 30;
+          } else {
+            const e = Math.abs(kr[c] + kg[c] + kb[c] - (i > 0 ? kr[c - 1] + kg[c - 1] + kb[c - 1] : 0));
+            const g = 255 - Math.min(1, e * 4) * 230;
+            paintData[o] = paintData[o + 1] = paintData[o + 2] = g;
+          }
+          roughData[o + 1] = (0.95 - wc * 0.75) * 255;
+        }
+      }
+      paintTex.needsUpdate = true;
+      roughTex.needsUpdate = true;
+    }
+
+    stage.start((dt) => {
+      if ((nextDrop -= dt) < 0) {
+        const m = new THREE.Mesh(new THREE.SphereGeometry(rand(0.5, 1), 32, 16), gelMat);
+        m.position.set(rand(-HALF, HALF), 30, rand(-HALF, HALF));
+        m.castShadow = true;
+        scene.add(m);
+        drops.push(m);
+        nextDrop = rand(4, 9);
+      }
+      for (let k = drops.length - 1; k >= 0; k--) {
+        const m = drops[k];
+        m.position.y -= 16 * dt;
+        if (m.position.y < 0.3) {
+          wet.splat(m.position.x, m.position.z, rand(3, 6.5), 1);
+          scene.remove(m);
+          drops.splice(k, 1);
+        }
+      }
+
+      for (let k = flowers.length - 1; k >= 0; k--) {
+        const f = flowers[k];
+        if (f.falling) {
+          f.g.position.y -= 5 * dt;
+          f.g.rotation.y += f.spin * dt;
+          if (f.g.position.y <= 0.2) { f.g.position.y = 0.2; f.falling = 0; }
+        }
+        f.g.scale.setScalar(Math.sqrt(Math.max(f.amount, 0.05)));
+        if (f.amount <= 0.04) {
+          scene.remove(f.g);
+          flowers.splice(k, 1);
+          if (selectedFlower === f) closePanel();
+          setTimeout(() => spawnFlower(true), rand(1000, 5000));
+        }
+      }
+
+      hash.clear();
+      for (let i = 0; i < ANTS; i++) hash.insert(i, ants.x[i], ants.z[i]);
+      updateSpider(dt);
+      for (let i = 0; i < ANTS; i++) updateAnt(i, dt);
+      flow();
+      writeTextures();
+
+      if (selected >= 0) {
+        marker.position.x = ants.x[selected];
+        marker.position.z = ants.z[selected];
+        controls.target.lerp(new THREE.Vector3(ants.x[selected], 0, ants.z[selected]), 0.05);
+      }
+
+      ants.sync(dt);
+      spider.sync(dt, 2);
+      panelTick(dt);
+    });
+
+    const panel = document.getElementById('panel');
+    const $ = (id) => document.getElementById(id);
+    let panelTick = () => {};
+
+    function closePanel() {
+      panel.classList.remove('open');
+      selected = -1;
+      selectedFlower = null;
+      marker.visible = false;
+      viewMode = 'bild';
+      controls.autoRotate = true;
+      panelTick = () => {};
+    }
+    $('close').onclick = closePanel;
+
+    function openPanel(kicker, title, tabs) {
+      $('kicker').textContent = kicker;
+      $('title').textContent = title;
+      const tabBox = $('tabs');
+      tabBox.innerHTML = '';
+      const show = (name) => {
+        [...tabBox.children].forEach((b) => b.classList.toggle('on', b.textContent === name));
+        $('body').innerHTML = '';
+        panelTick = tabs[name]($('body')) ?? (() => {});
+      };
+      for (const name of Object.keys(tabs)) {
+        const b = document.createElement('button');
+        b.textContent = name;
+        b.onclick = () => show(name);
+        tabBox.append(b);
+      }
+      show(Object.keys(tabs)[0]);
+      panel.classList.add('open');
+    }
+
+    const laterBox = (items) => `<div class="later"><h4>Später</h4><ul>${items.map((t) => `<li>${t}</li>`).join('')}</ul></div>`;
+
+    const PHASES = [
+      ['Form', 'Parametrische Segmente: Gaster, Thorax und Kopf sind Lathe-Profile mit Segmentringen. Beine bestehen aus Coxa, Femur, Tibia und fünf Tarsengliedern, die Fühler sind geknickt (Scapus und zehn Glieder). Die Kaste ist nur ein Parametersatz, die Wächterin hat zum Beispiel einen 1,5-fachen Kopf.'],
+      ['Chitin', 'Farbverlauf je Körperteil, vom fast schwarzen Kopf bis zum rötlichen Thorax. Eine prozedurale Normal-Map erzeugt Punktierung (Grübchen) und feine Längsstreifen, wie die Mikroskulptur echter Kutikula.'],
+      ['Wachsschicht', 'Eine Clearcoat-Lage über der rauen Basis steht für das Wachs auf der Kutikula. Dadurch entstehen zwei Glanzlichter: ein breites vom Chitin und ein scharfes vom Wachs.'],
+      ['Setae', 'Rund 540 Härchen, per MeshSurfaceSampler auf der Oberfläche verteilt und nach hinten gekämmt. Im Gegenlicht leuchten sie als heller Saum um die Silhouette.'],
+      ['Transluzenz', 'Der Hinterleib ist lichtdurchlässig, die Absorptionsfarbe ist das getragene Pigment. Vorbild sind Fotos von Ameisen, die gefärbtes Zuckerwasser getrunken haben: Der Gaster leuchtet in dieser Farbe.'],
+      ['Farbspuren', 'Die Tarsen färben sich in der Farbe, die die Ameise trägt. So hängen Körper und Bild sichtbar zusammen: Die Füße sind der Pinsel.'],
+    ];
+
+    let mini = null;
+    function ensureMini(canvas) {
+      if (!mini) {
+        const r = new THREE.WebGLRenderer({ canvas, antialias: true });
+        r.setPixelRatio(Math.min(devicePixelRatio, 2));
+        r.toneMapping = THREE.AgXToneMapping ?? THREE.ACESFilmicToneMapping;
+        r.shadowMap.enabled = true;
+        const s = new THREE.Scene();
+        s.background = new THREE.Color('#e7dfcd');
+        s.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
+        const key = new THREE.DirectionalLight('#fff4e4', 2.2);
+        key.position.set(3, 5, 4);
+        key.castShadow = true;
+        const rim = new THREE.DirectionalLight('#ffe2b8', 4);
+        rim.position.set(-2, 2, -5);
+        s.add(key, rim);
+        const floor = new THREE.Mesh(new THREE.CircleGeometry(4, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#efe7d6', roughness: 1 }));
+        floor.receiveShadow = true;
+        s.add(floor);
+        const cam = new THREE.PerspectiveCamera(30, 372 / 280, 0.1, 50);
+        cam.position.set(5.2, 2.2, 1.2);
+        const ctl = new OrbitControls(cam, canvas);
+        ctl.target.set(0, 0.6, -0.2);
+        ctl.autoRotate = true;
+        ctl.autoRotateSpeed = 1.2;
+        ctl.enableDamping = true;
+        mini = { r, s, cam, ctl, models: {}, current: null };
+      } else {
+        mini.ctl.dispose();
+        mini.r.dispose();
+        mini = null;
+        return ensureMini(canvas);
+      }
+      return mini;
+    }
+
+    function materialTab(i) {
+      return (el) => {
+        el.innerHTML = `<canvas id="mini" width="744" height="560"></canvas>
+          <div class="phases" id="phaseBtns"></div>
+          <div class="phase-text" id="phaseText"></div>
+          ${laterBox([
+            'Individuelle Variation per Seed: Proportionen, Farbton, Narben.',
+            'Subsurface Scattering für Beine und Fühler (Jimenez 2015).',
+            'Gelenk-IK beim Laufen statt Pendel-Shader.',
+            'Instanz-Ameisen in der Szene bekommen dieselben Materialien als gebackene Texturen.',
+          ])}`;
+        const m = ensureMini($('mini'));
+        const model = buildAntModel(job[i]);
+        if (loadHex[i]) model.setPigment(loadHex[i]);
+        m.s.add(model.group);
+        let phase = 6;
+        const setPhase = (p) => {
+          phase = p;
+          model.setPhase(p);
+          [...$('phaseBtns').children].forEach((b, k) => b.classList.toggle('on', k + 1 === p));
+          $('phaseText').innerHTML = `<b>${p} · ${PHASES[p - 1][0]}</b>${PHASES[p - 1][1]}`;
+        };
+        PHASES.forEach(([name], k) => {
+          const b = document.createElement('button');
+          b.textContent = `${k + 1} ${name}`;
+          b.onclick = () => setPhase(k + 1);
+          $('phaseBtns').append(b);
+        });
+        setPhase(phase);
+        return () => { m.ctl.update(); m.r.render(m.s, m.cam); };
+      };
+    }
+
+    const INPUTS = ['Spur links', 'Spur Mitte', 'Spur rechts', 'Blüte (Winkel)', 'Nest (Winkel)', 'Spinne (Nähe)', 'Ladung', 'Nässe', 'Alter', 'Bias'];
+    const OUTPUTS = ['Drehen', 'Tempo', 'Farbe ablegen', 'Aufnehmen'];
+    let seed = 7;
+    const lcg = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1;
+    const W1 = Array.from({ length: 8 }, () => INPUTS.map(() => lcg()));
+    const W2 = Array.from({ length: 4 }, () => Array.from({ length: 8 }, () => lcg()));
+
+    function sensors(i) {
+      const x = ants.x[i], z = ants.z[i], h = ants.h[i];
+      const at = (a) => paint.get(x + Math.sin(h + a) * 1.6, z + Math.cos(h + a) * 1.6);
+      const [f] = nearestFlower(x, z, 40);
+      const fa = f ? angleTo(h, Math.atan2(f.x - x, f.z - z)) / Math.PI : 0;
+      const na = angleTo(h, Math.atan2(-x, -z)) / Math.PI;
+      const sd = Math.hypot(x - spider.x[0], z - spider.z[0]);
+      return [at(0.5), at(0), at(-0.5), fa, na, Math.max(0, 1 - sd / 16), load[i], wet.get(x, z), Math.min(1, age[i] / 120), 1].map((v) => clamp(v, -1, 1));
+    }
+
+    function brainTab(i) {
+      return (el) => {
+        el.innerHTML = `<canvas id="brain" width="744" height="600"></canvas>
+          <p>Links stehen die echten Sensorwerte dieser Ameise, live. Das Netz dahinter ist noch eine <b>Skizze mit Zufallsgewichten</b>, es steuert sie noch nicht.</p>
+          ${laterBox([
+            'Kleines MLP wie in ha5 (dort 18 → 12 → 3, tanh), hier etwa 10 → 8 → 4.',
+            'Neuroevolution: Stirbt eine Ameise (Spinne, Hunger), erbt eine Nachkommin die mutierten Gewichte einer Überlebenden.',
+            'Fitness je Beruf: Sammlerin = abgeliefertes Pigment, Wächterin = vertriebene Spinnen.',
+            'Vortraining im Zig-Trainer aus ha5, im Browser läuft die Evolution weiter: Frühe Generationen kritzeln, spätere ziehen klare Wege. Das Bild ist das Gedächtnis der Evolution.',
+          ])}`;
+        const ctx = $('brain').getContext('2d');
+        ctx.scale(2, 2);
+        let acc = 0;
+        return (dt) => {
+          if ((acc += dt) < 0.1) return;
+          acc = 0;
+          const inp = sensors(i);
+          const hid = W1.map((w) => Math.tanh(w.reduce((s, wk, k) => s + wk * inp[k], 0)));
+          const out = W2.map((w) => Math.tanh(w.reduce((s, wk, k) => s + wk * hid[k], 0)));
+          ctx.clearRect(0, 0, 372, 300);
+          const col = (xPos, n) => Array.from({ length: n }, (_, k) => [xPos, 20 + (k + 0.5) * (260 / n)]);
+          const L = [col(105, inp.length), col(195, hid.length), col(275, out.length)];
+          const acts = [inp, hid, out];
+          [[W1, 0], [W2, 1]].forEach(([W, l]) => W.forEach((row, b) => row.forEach((wv, a) => {
+            ctx.strokeStyle = wv > 0 ? `rgba(43,58,103,${Math.abs(wv * acts[l][a]) * 0.8 + 0.05})` : `rgba(178,58,72,${Math.abs(wv * acts[l][a]) * 0.8 + 0.05})`;
+            ctx.lineWidth = 1 + Math.abs(wv);
+            ctx.beginPath();
+            ctx.moveTo(...L[l][a]);
+            ctx.lineTo(...L[l + 1][b]);
+            ctx.stroke();
+          })));
+          ctx.font = '11px system-ui';
+          L.forEach((layer, l) => layer.forEach(([x, y], k) => {
+            const v = acts[l][k];
+            ctx.fillStyle = v >= 0 ? `rgba(43,58,103,${0.15 + Math.abs(v) * 0.85})` : `rgba(178,58,72,${0.15 + Math.abs(v) * 0.85})`;
+            ctx.beginPath();
+            ctx.arc(x, y, 7, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#2b2a26';
+            if (l === 0) { ctx.textAlign = 'right'; ctx.fillText(INPUTS[k], x - 12, y + 4); }
+            if (l === 2) { ctx.textAlign = 'left'; ctx.fillText(OUTPUTS[k], x + 12, y + 4); }
+          }));
+        };
+      };
+    }
+
+    function drawStroke(canvas, mark) {
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height;
+      ctx.fillStyle = '#f1eadb';
+      ctx.fillRect(0, 0, w, h);
+      const y = (t) => h / 2 + Math.sin(t * 6) * h * 0.18;
+      if (mark === 'dots') {
+        ctx.fillStyle = '#b23a48';
+        for (let t = 0.05; t < 0.95; t += 0.035) { ctx.beginPath(); ctx.arc(t * w, y(t) + (Math.random() - 0.5) * 3, 1.6 + Math.random(), 0, 7); ctx.fill(); }
+      } else if (mark === 'line') {
+        ctx.strokeStyle = 'rgba(90,88,82,.7)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let t = 0.05; t < 0.95; t += 0.01) ctx.lineTo(t * w, y(t) + (Math.random() - 0.5) * 2);
+        ctx.stroke();
+      } else if (mark === 'wash') {
+        const g = ctx.createLinearGradient(0, 0, w, 0);
+        g.addColorStop(0, 'rgba(178,58,72,.0)');
+        g.addColorStop(0.3, 'rgba(178,58,72,.35)');
+        g.addColorStop(0.7, 'rgba(43,58,103,.35)');
+        g.addColorStop(1, 'rgba(43,58,103,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.ellipse(w / 2, h / 2, w * 0.42, h * 0.32, 0, 0, 7);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(90,40,60,.45)';
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = 'rgba(43,42,38,.5)';
+        ctx.font = `${Math.round(h * 0.28)}px system-ui`;
+        ctx.textAlign = 'center';
+        ctx.fillText('— keine Spur —', w / 2, h / 2 + h * 0.1);
+      }
+    }
+
+    function roleTab(i) {
+      return (el) => {
+        const J = JOBS[job[i]];
+        el.innerHTML = `<p>${J.desc}</p><canvas id="stroke" width="744" height="140"></canvas>
+          <div class="stats">
+            <span>Beruf</span><span>${J.name}</span>
+            <span>Ladung</span><div class="bar"><i id="loadBar"></i></div>
+            <span>Farbe</span><span id="loadCol"></span>
+            <span>Alter</span><span id="ageVal"></span>
+            <span>Generation</span><span>– (noch keine Evolution)</span>
+          </div>
+          ${laterBox([
+            'Berufe wechseln nach Bedarf (Response-Threshold-Modell, Bonabeau et al. 1996): Fehlt Wasser, werden mehr Ameisen Wasserträgerinnen.',
+            'Altersabhängige Arbeitsteilung wie bei echten Kolonien: jung im Nest, alt draußen.',
+            'Kaste steuert die Körperform (siehe Material, Phase 1).',
+          ])}`;
+        drawStroke($('stroke'), J.mark);
+        return () => {
+          $('loadBar').style.width = `${clamp(load[i], 0, 1) * 100}%`;
+          $('loadCol').innerHTML = loadHex[i] && load[i] > 0 && job[i] === 'sammlerin' ? `<i class="swatch" style="background:${loadHex[i]}"></i>${loadHex[i]}` : job[i] === 'wassertraegerin' && load[i] > 0 ? 'Wasser' : '–';
+          $('ageVal').textContent = `${Math.round(age[i])} s`;
+        };
+      };
+    }
+
+    function selectAnt(i) {
+      selected = i;
+      selectedFlower = null;
+      marker.visible = true;
+      controls.autoRotate = false;
+      openPanel(`Ameise #${i}`, JOBS[job[i]].name, { Material: materialTab(i), Gehirn: brainTab(i), Rolle: roleTab(i) });
+    }
+
+    function selectPaper() {
+      selected = -1;
+      marker.visible = false;
+      const modes = [['bild', 'Bild'], ['absorption', 'Absorption'], ['naesse', 'Nässe'], ['kanten', 'Kanten']];
+      openPanel('Untergrund', 'Papier & Aquarell', {
+        Schichten: (el) => {
+          el.innerHTML = `<div class="modes" id="modes"></div>
+            <p><b>Fasern.</b> Bump-Map aus tausenden gezeichneten Papierfasern, das Licht streift darüber.</p>
+            <p><b>Absorption.</b> Jede Farbe ist ein Absorptionswert pro Kanal (Beer-Lambert). Schichten addieren sich, deshalb mischt alles subtraktiv: Gelb über Indigo wird Grün.</p>
+            <p><b>Nässe.</b> Regen und Wasserträgerinnen schreiben in ein Nässefeld. Nasse Zellen tauschen Pigment aus und schieben es zum trockenen Rand. Das ergibt die typischen dunklen Aquarellkanten (Curtis et al. 1997, <i>Computer-Generated Watercolor</i>).</p>
+            <p><b>Glanz.</b> Das Nässefeld ist gleichzeitig eine Roughness-Map: Nasse Stellen glänzen und werden beim Trocknen matt.</p>
+            ${laterBox([
+              'Granulation: Pigment setzt sich in den Tälern der Papierstruktur ab.',
+              'Papierwellung: Nasses Papier wölbt sich (Displacement aus dem Nässefeld).',
+              'Ausblühungen (Backruns), wenn Wasser in halbtrockene Farbe läuft.',
+              'Am Ende eines Tages wird das Bild als Print gespeichert, jeder Durchlauf ergibt ein Unikat.',
+            ])}`;
+          modes.forEach(([key, label]) => {
+            const b = document.createElement('button');
+            b.textContent = label;
+            b.className = viewMode === key ? 'on' : '';
+            b.onclick = () => { viewMode = key; [...$('modes').children].forEach((c) => c.classList.toggle('on', c === b)); };
+            $('modes').append(b);
+          });
+        },
+      });
+    }
+
+    function selectFlower(f) {
+      selected = -1;
+      selectedFlower = f;
+      marker.visible = false;
+      openPanel('Farbquelle', 'Blüte', {
+        Aufbau: (el) => {
+          el.innerHTML = `<p><i class="swatch" style="background:${f.pig.hex}"></i>Pigment ${f.pig.hex}</p>
+            <div class="stats"><span>Vorrat</span><div class="bar"><i id="amt" style="background:${f.pig.hex}"></i></div></div>
+            <p>Fünf bis sieben Blütenblätter, jedes eine gestauchte Kugel mit samtigem Sheen. Die Blüte schrumpft, während die Sammlerinnen sie abernten. Ist sie leer, fällt irgendwo eine neue vom Himmel.</p>
+            ${laterBox([
+              'Blattadern per Space Colonization (Runions et al. 2005, <i>Modeling and visualization of leaf venation patterns</i>).',
+              'Gegenlicht-Transluzenz: Die Adern zeichnen sich dunkel ab.',
+              'Welken als Vertex-Krümmung, gekoppelt an den Vorrat.',
+              'Schachbrettmuster der Fritillaria als Shader, Pollenstaub als Partikel.',
+            ])}`;
+          return () => { $('amt').style.width = `${clamp(f.amount, 0, 1) * 100}%`; };
+        },
+      });
+    }
+
+    const down = new THREE.Vector2();
+    renderer.domElement.addEventListener('pointerdown', (e) => down.set(e.clientX, e.clientY));
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) return;
+      const v = new THREE.Vector3(), w = innerWidth, h = innerHeight;
+      const screen = (x, y, z) => { v.set(x, y, z).project(camera); return [(v.x * 0.5 + 0.5) * w, (-v.y * 0.5 + 0.5) * h]; };
+      let best = -1, bd = 28 * 28;
+      for (let i = 0; i < ANTS; i++) {
+        const [sx, sy] = screen(ants.x[i], 0.3, ants.z[i]);
+        const d2 = (sx - e.clientX) ** 2 + (sy - e.clientY) ** 2;
+        if (d2 < bd) { bd = d2; best = i; }
+      }
+      if (best >= 0) return selectAnt(best);
+      for (const f of flowers) {
+        const [sx, sy] = screen(f.x, 0.3, f.z);
+        if ((sx - e.clientX) ** 2 + (sy - e.clientY) ** 2 < 60 * 60) return selectFlower(f);
+      }
+      const ray = new THREE.Raycaster();
+      ray.setFromCamera(new THREE.Vector2((e.clientX / w) * 2 - 1, -(e.clientY / h) * 2 + 1), camera);
+      if (ray.intersectObject(paper).length) selectPaper();
+    });
+
+    const legend = $('legend');
+    for (const key of JOB_KEYS) {
+      const c = document.createElement('canvas');
+      c.width = 104; c.height = 28;
+      drawStroke(c, JOBS[key].mark);
+      const label = document.createElement('span');
+      label.textContent = JOBS[key].name;
+      legend.append(c, label);
+    }
+  </script>
+</body>
+</html>

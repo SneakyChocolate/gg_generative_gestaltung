@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>Mockup C · Pigment</title>
+  <link rel="stylesheet" href="mockup.css">
+  <style>:root { --ink: #2b2a26; } .caption { text-shadow: 0 0 18px rgba(241, 234, 219, .9); }</style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <nav><a href="a-lichtsprache.html">A</a><a href="b-flut.html">B</a><a class="on" href="c-pigment.html">C</a><span>h = Text · Space = Rotation</span></nav>
+  <div class="caption">
+    <h1>Mockup C · Pigment</h1>
+    <p>Die Kolonie malt ihr eigenes Bild.</p>
+    <ol>
+      <li>Gefallene Blüten sind Farbquellen, jede Blüte hat ein Pigment und welkt beim Ernten.</li>
+      <li>Ameisen tragen Pigment und verlieren es Schritt für Schritt als Spur.</li>
+      <li>Sie folgen bestehenden Linien, gemalte Wege verstärken sich selbst.</li>
+      <li>Farben mischen subtraktiv: Gelb über Blau wird Grün.</li>
+      <li>Regentropfen machen das Papier nass, Pigment wandert an den Rand (Aquarell-Kante).</li>
+      <li>Die Springspinne jagt, ein gefangenes Pigment platzt als Fleck auf das Papier.</li>
+    </ol>
+    <div class="swatches"><i style="background:#f1eadb"></i><i style="background:#2b3a67"></i><i style="background:#b23a48"></i><i style="background:#d9a441"></i><i style="background:#5b7553"></i><i style="background:#7a3b69"></i></div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { createStage, createSwarm, antGeometry, spiderGeometry, Field, Hash, sense, turn, rand, clamp } from './shared.js';
+
+    const SIZE = 64, N = 256, ANTS = 500, HALF = SIZE / 2 - 1.5;
+    const PAPER = [241 / 255, 234 / 255, 219 / 255];
+    const PIGMENTS = ['#2b3a67', '#b23a48', '#d9a441', '#5b7553', '#7a3b69'].map((hex) => {
+      const srgb = [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16) / 255);
+      return { hex, k: srgb.map((v, i) => Math.max(0, -Math.log(Math.max(v, 0.02) / PAPER[i]))) };
+    });
+
+    const stage = createStage({
+      background: '#cfc6b4', fog: 0.008, exposure: 1.0,
+      camera: [0, 30, 32], target: [0, 0, 2], fov: 30,
+      aperture: 0.0035, maxblur: 0.008,
+      bloom: [0.2, 0.6, 0.92],
+      grade: { uVignette: 0.35, uGrain: 0.04, uAberration: 0.004, uLift: new THREE.Color(0.015, 0.01, 0.005) },
+      autoRotate: 0.15,
+    });
+    const { scene } = stage;
+
+    scene.add(new THREE.HemisphereLight('#fffaf0', '#b8ab92', 1.1));
+    const sun = new THREE.DirectionalLight('#fff1dd', 2.4);
+    sun.position.set(-25, 40, 15);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    Object.assign(sun.shadow.camera, { left: -36, right: 36, top: 36, bottom: -36, far: 120 });
+    sun.shadow.camera.updateProjectionMatrix();
+    sun.shadow.bias = -0.0004;
+    scene.add(sun);
+
+    const table = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#7a6852', roughness: 0.85 }));
+    table.position.y = -0.25;
+    table.receiveShadow = true;
+    scene.add(table);
+
+    const fiber = document.createElement('canvas');
+    fiber.width = fiber.height = 512;
+    const fx = fiber.getContext('2d');
+    fx.fillStyle = '#808080';
+    fx.fillRect(0, 0, 512, 512);
+    for (let k = 0; k < 2500; k++) {
+      fx.strokeStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '0,0,0'},${rand(0.05, 0.18)})`;
+      fx.lineWidth = rand(0.5, 1.5);
+      fx.beginPath();
+      const x = rand(0, 512), y = rand(0, 512), a = rand(0, Math.PI * 2), l = rand(4, 22);
+      fx.moveTo(x, y);
+      fx.quadraticCurveTo(x + rand(-6, 6), y + rand(-6, 6), x + Math.cos(a) * l, y + Math.sin(a) * l);
+      fx.stroke();
+    }
+    const fiberTex = new THREE.CanvasTexture(fiber);
+    fiberTex.wrapS = fiberTex.wrapT = THREE.RepeatWrapping;
+    fiberTex.repeat.set(3, 3);
+
+    const paintData = new Uint8Array(N * N * 4).fill(255);
+    const paintTex = new THREE.DataTexture(paintData, N, N);
+    paintTex.colorSpace = THREE.SRGBColorSpace;
+    paintTex.minFilter = paintTex.magFilter = THREE.LinearFilter;
+    const paper = new THREE.Mesh(
+      new THREE.BoxGeometry(SIZE, 0.25, SIZE),
+      [null, null, 'top', null, null, null].map((face) => face
+        ? new THREE.MeshStandardMaterial({ map: paintTex, bumpMap: fiberTex, bumpScale: 0.6, roughness: 0.95 })
+        : new THREE.MeshStandardMaterial({ color: '#e9e0cc', roughness: 0.95 })),
+    );
+    paper.position.y = -0.125;
+    paper.receiveShadow = true;
+    scene.add(paper);
+
+    const K = [new Field(N, SIZE), new Field(N, SIZE), new Field(N, SIZE)];
+    const wet = new Field(N, SIZE);
+    const paint = { get: (x, z) => K[0].get(x, z) + K[1].get(x, z) + K[2].get(x, z) };
+
+    const petalGeo = new THREE.SphereGeometry(1, 24, 12);
+    petalGeo.scale(1.1, 0.16, 2.2).translate(0, 0, 2.1);
+    const flowers = [];
+    function spawnFlower(fromSky) {
+      const pig = PIGMENTS[Math.floor(rand(0, PIGMENTS.length))];
+      const mat = new THREE.MeshPhysicalMaterial({ color: pig.hex, roughness: 0.6, sheen: 0.35, sheenColor: new THREE.Color(pig.hex), sheenRoughness: 0.5, side: THREE.DoubleSide });
+      const g = new THREE.Group();
+      const count = 5 + Math.floor(rand(0, 3));
+      for (let k = 0; k < count; k++) {
+        const p = new THREE.Mesh(petalGeo, mat);
+        p.rotation.set(rand(-0.15, 0.05), (k / count) * Math.PI * 2 + rand(-0.2, 0.2), 0);
+        p.castShadow = true;
+        g.add(p);
+      }
+      const x = rand(-HALF + 4, HALF - 4), z = rand(-HALF + 4, HALF - 4);
+      g.position.set(x, fromSky ? 30 : 0.2, z);
+      g.rotation.set(rand(-0.2, 0.2), rand(0, 6), rand(-0.2, 0.2));
+      scene.add(g);
+      flowers.push({ g, x, z, pig, amount: 1, falling: fromSky ? 1 : 0, spin: rand(-2, 2) });
+    }
+    for (let k = 0; k < 6; k++) spawnFlower(false);
+
+    const gelMat = new THREE.MeshPhysicalMaterial({ color: '#ffffff', transmission: 1, thickness: 1, ior: 1.33, roughness: 0.02 });
+    const drops = [];
+    let nextDrop = 2;
+
+    const ants = createSwarm(antGeometry(), ANTS, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.4 }));
+    scene.add(ants.mesh);
+    const load = new Float32Array(ANTS), loadK = new Float32Array(ANTS * 3), base = new Float32Array(ANTS);
+    const dark = [0.06, 0.035, 0.03];
+    for (let i = 0; i < ANTS; i++) {
+      ants.x[i] = rand(-HALF, HALF);
+      ants.z[i] = rand(-HALF, HALF);
+      ants.h[i] = rand(0, Math.PI * 2);
+      ants.y[i] = 0.02;
+      ants.scale[i] = 0.8;
+      base[i] = rand(2.4, 3.4);
+    }
+
+    const spider = createSwarm(spiderGeometry(), 1, new THREE.MeshPhysicalMaterial({ color: '#141210', roughness: 0.45, clearcoat: 0.6 }));
+    spider.scale[0] = 1.1;
+    spider.color.set([1, 1, 1]);
+    scene.add(spider.mesh);
+    const sp = { x: 10, z: -8, h: 0, jump: 0, fromX: 0, fromZ: 0, toX: 0, toZ: 0, cool: 2 };
+
+    const hash = new Hash(4);
+
+    function dropPigment(x, z, r, k, amount) {
+      for (let c = 0; c < 3; c++) K[c].splat(x, z, r, k[c] * amount);
+    }
+
+    function flow() {
+      const n = N, w = wet.v;
+      for (let ch = 0; ch < 3; ch++) {
+        const v = K[ch].v;
+        for (let j = 1; j < n - 1; j++) {
+          for (let i = 1; i < n - 1; i++) {
+            const c = j * n + i;
+            if (w[c] < 0.02) continue;
+            for (const d of [c + 1, c + n]) {
+              if (w[d] < 0.02) continue;
+              const diff = 0.12 * (v[c] - v[d]) * Math.min(w[c], w[d]);
+              const adv = 0.35 * (w[c] - w[d]);
+              const move = diff + (adv > 0 ? adv * v[c] : adv * v[d]);
+              v[c] -= move;
+              v[d] += move;
+            }
+          }
+        }
+      }
+      for (let c = 0; c < n * n; c++) w[c] *= 0.997;
+    }
+
+    stage.start((dt, t) => {
+      if ((nextDrop -= dt) < 0) {
+        const m = new THREE.Mesh(new THREE.SphereGeometry(rand(0.5, 1), 32, 16), gelMat);
+        m.position.set(rand(-HALF, HALF), 30, rand(-HALF, HALF));
+        m.castShadow = true;
+        scene.add(m);
+        drops.push(m);
+        nextDrop = rand(4, 9);
+      }
+      for (let k = drops.length - 1; k >= 0; k--) {
+        const m = drops[k];
+        m.position.y -= 16 * dt;
+        if (m.position.y < 0.3) {
+          wet.splat(m.position.x, m.position.z, rand(3, 6.5), 1);
+          scene.remove(m);
+          drops.splice(k, 1);
+        }
+      }
+
+      for (let k = flowers.length - 1; k >= 0; k--) {
+        const f = flowers[k];
+        if (f.falling) {
+          f.g.position.y -= 5 * dt;
+          f.g.rotation.y += f.spin * dt;
+          if (f.g.position.y <= 0.2) { f.g.position.y = 0.2; f.falling = 0; }
+        }
+        f.g.scale.setScalar(Math.sqrt(Math.max(f.amount, 0.05)));
+        if (f.amount <= 0.04) {
+          scene.remove(f.g);
+          flowers.splice(k, 1);
+          setTimeout(() => spawnFlower(true), rand(1000, 5000));
+        }
+      }
+
+      hash.clear();
+      for (let i = 0; i < ANTS; i++) hash.insert(i, ants.x[i], ants.z[i]);
+
+      if (sp.jump > 0) {
+        sp.jump -= dt / 0.45;
+        const u = 1 - Math.max(sp.jump, 0);
+        spider.x[0] = sp.fromX + (sp.toX - sp.fromX) * u;
+        spider.z[0] = sp.fromZ + (sp.toZ - sp.fromZ) * u;
+        spider.y[0] = Math.sin(u * Math.PI) * 3;
+        if (sp.jump <= 0) {
+          spider.y[0] = 0;
+          sp.cool = rand(2, 4);
+          hash.near(sp.toX, sp.toZ, (i) => {
+            if ((ants.x[i] - sp.toX) ** 2 + (ants.z[i] - sp.toZ) ** 2 > 3.2) return;
+            if (load[i] > 0) {
+              wet.splat(ants.x[i], ants.z[i], 2.8, 1);
+              dropPigment(ants.x[i], ants.z[i], 2.2, loadK.subarray(i * 3, i * 3 + 3), load[i] * 1.6);
+            }
+            load[i] = 0;
+            ants.x[i] = rand(-HALF, HALF);
+            ants.z[i] = rand(-HALF, HALF);
+          });
+        }
+      } else {
+        sp.cool -= dt;
+        let best = -1, bd = 12 * 12;
+        for (let i = 0; i < ANTS; i++) {
+          const d2 = (ants.x[i] - spider.x[0]) ** 2 + (ants.z[i] - spider.z[0]) ** 2;
+          if (d2 < bd) { bd = d2; best = i; }
+        }
+        if (best >= 0) {
+          sp.h = turn(sp.h, Math.atan2(ants.x[best] - spider.x[0], ants.z[best] - spider.z[0]), 3 * dt);
+          if (sp.cool <= 0 && bd < 81) {
+            Object.assign(sp, { jump: 1, fromX: spider.x[0], fromZ: spider.z[0], toX: ants.x[best], toZ: ants.z[best] });
+          }
+        }
+        spider.speed[0] = best >= 0 ? 0.6 : 1.2;
+        spider.h[0] = sp.h;
+        spider.move(0, dt);
+        spider.x[0] = clamp(spider.x[0], -HALF, HALF);
+        spider.z[0] = clamp(spider.z[0], -HALF, HALF);
+      }
+      if (sp.jump > 0) spider.h[0] = Math.atan2(sp.toX - sp.fromX, sp.toZ - sp.fromZ);
+
+      for (let i = 0; i < ANTS; i++) {
+        const x = ants.x[i], z = ants.z[i];
+        const dx = x - spider.x[0], dz = z - spider.z[0];
+        const scared = dx * dx + dz * dz < 64;
+        if (scared) {
+          ants.h[i] = turn(ants.h[i], Math.atan2(dx, dz), 5 * dt);
+        } else if (load[i] > 0) {
+          ants.h[i] += sense(paint, x, z, ants.h[i], 1.6, 0.5) * 2.5 * dt;
+          const k3 = i * 3, amt = 0.035 * load[i];
+          K[0].add(x, z, loadK[k3] * amt);
+          K[1].add(x, z, loadK[k3 + 1] * amt);
+          K[2].add(x, z, loadK[k3 + 2] * amt);
+          load[i] -= dt * 0.12;
+        } else {
+          let best = null, bd = 20 * 20;
+          for (const f of flowers) {
+            if (f.falling) continue;
+            const d2 = (f.x - x) ** 2 + (f.z - z) ** 2;
+            if (d2 < bd) { bd = d2; best = f; }
+          }
+          if (best) {
+            ants.h[i] = turn(ants.h[i], Math.atan2(best.x - x, best.z - z), 2 * dt);
+            if (bd < 6) {
+              load[i] = 1;
+              loadK.set(best.pig.k, i * 3);
+              best.amount -= 0.004;
+              ants.h[i] += Math.PI + rand(-1, 1);
+            }
+          } else {
+            ants.h[i] += sense(paint, x, z, ants.h[i], 1.6, 0.5) * 2.5 * dt;
+          }
+        }
+        ants.h[i] += rand(-1, 1) * 2 * dt;
+        if (Math.abs(x) > HALF || Math.abs(z) > HALF) ants.h[i] = turn(ants.h[i], Math.atan2(-x, -z), 4 * dt);
+        ants.speed[i] = base[i] * (scared ? 1.8 : 1) * (wet.get(x, z) > 0.1 ? 0.5 : 1);
+        ants.move(i, dt);
+
+        const k3 = i * 3, l = Math.max(load[i], 0);
+        for (let c = 0; c < 3; c++) {
+          const pig = Math.exp(-loadK[k3 + c]) * 0.7;
+          ants.color[k3 + c] = dark[c] + (pig - dark[c]) * Math.min(1, l * 1.5);
+        }
+      }
+
+      flow();
+
+      const kr = K[0].v, kg = K[1].v, kb = K[2].v, w = wet.v;
+      for (let j = 0; j < N; j++) {
+        for (let i = 0; i < N; i++) {
+          const c = j * N + i, o = ((N - 1 - j) * N + i) * 4;
+          const damp = 1 - Math.min(w[c], 1) * 0.12;
+          paintData[o] = PAPER[0] * Math.exp(-kr[c]) * damp * 255;
+          paintData[o + 1] = PAPER[1] * Math.exp(-kg[c]) * damp * 255;
+          paintData[o + 2] = PAPER[2] * Math.exp(-kb[c]) * damp * 255;
+        }
+      }
+      paintTex.needsUpdate = true;
+
+      ants.sync(dt);
+      spider.sync(dt, 2);
+    });
+  </script>
+</body>
+</html>

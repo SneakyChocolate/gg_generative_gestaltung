@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>Mockup A · Lichtsprache</title>
+  <link rel="stylesheet" href="mockup.css">
+  <style>:root { --ink: #e9dcc0; }</style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <nav><a class="on" href="a-lichtsprache.html">A</a><a href="b-flut.html">B</a><a href="c-pigment.html">C</a><span>h = Text · Space = Rotation</span></nav>
+  <div class="caption">
+    <h1>Mockup A · Lichtsprache</h1>
+    <p>Was Ameisen spüren, wird Licht.</p>
+    <ol>
+      <li>Jeder Aufprall wird zu einer Vibrationswelle (cyan, Schlieren-Schnitt).</li>
+      <li>Aufprall hinterlässt Lichtkrumen, Ameisen tragen sie heim und legen Bernsteinspuren.</li>
+      <li>Spuren verdunsten, Regen wäscht sie weg, die Kolonie muss neu suchen.</li>
+      <li>Ameisen blinken als gekoppelte Oszillatoren, Nachbarn ziehen sich in den Takt.</li>
+      <li>Licht macht sichtbar: Die Spinne jagt Lichtträger und schluckt Licht.</li>
+      <li>Wellen und Spinne lösen Alarm aus, Flucht sendet neue Wellen.</li>
+    </ol>
+    <div class="swatches"><i style="background:#0b1310"></i><i style="background:#f2a541"></i><i style="background:#ffd27a"></i><i style="background:#7fe7e0"></i><i style="background:#040404"></i></div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { createStage, createSwarm, antGeometry, spiderGeometry, Field, Wave, Hash, sense, turn, rand } from './shared.js';
+
+    const SIZE = 120, N = 256, ANTS = 1400, R_WORLD = 46, CRUMBS = 400;
+    const amber = new THREE.Color('#f2a541'), honey = new THREE.Color('#ffd27a'), cyan = new THREE.Color('#7fe7e0');
+    const night = '#05090a';
+
+    const stage = createStage({
+      background: night, fog: 0.02, exposure: 0.85,
+      camera: [0, 8, 36], target: [0, 0.5, 0],
+      aperture: 0.0009, maxblur: 0.006,
+      bloom: [0.7, 0.45, 0.7],
+      grade: { uVignette: 0.7, uGrain: 0.06, uAberration: 0.008, uLift: new THREE.Color(0, 0.004, 0.006) },
+    });
+    const { scene, time } = stage;
+
+    scene.add(new THREE.HemisphereLight('#36525c', '#050505', 0.8));
+    const moon = new THREE.DirectionalLight('#9cc0d6', 1.2);
+    moon.position.set(-30, 40, -20);
+    scene.add(moon);
+
+    const trail = new Field(N, SIZE);
+    const wave = new Wave(N, SIZE);
+    const texData = new Float32Array(N * N * 4);
+    const fieldTex = new THREE.DataTexture(texData, N, N, THREE.RGBAFormat, THREE.FloatType);
+    fieldTex.minFilter = fieldTex.magFilter = THREE.LinearFilter;
+
+    const groundUniforms = {
+      uField: { value: fieldTex }, uSize: { value: SIZE }, uTexel: { value: 1 / N },
+      uPred: { value: new THREE.Vector3(99, 0, 99) }, uNest: { value: 0.3 },
+      uFog: { value: new THREE.Color(night) }, uAmber: { value: amber }, uCyan: { value: cyan },
+      uSoil: { value: new THREE.Color('#0f1a16') },
+    };
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(SIZE * 3, SIZE * 3).rotateX(-Math.PI / 2),
+      new THREE.ShaderMaterial({
+        uniforms: groundUniforms,
+        vertexShader: `varying vec3 vW; varying float vDepth;
+          void main() {
+            vW = (modelMatrix * vec4(position, 1.0)).xyz;
+            vec4 mv = viewMatrix * vec4(vW, 1.0);
+            vDepth = -mv.z;
+            gl_Position = projectionMatrix * mv;
+          }`,
+        fragmentShader: `uniform sampler2D uField; uniform float uSize, uTexel, uNest;
+          uniform vec3 uPred, uFog, uAmber, uCyan, uSoil;
+          varying vec3 vW; varying float vDepth;
+          float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+          float noise(vec2 p) {
+            vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+            return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+          }
+          float fbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += a * noise(p); p *= 2.03; a *= 0.5; } return s; }
+          void main() {
+            vec2 uv = vW.xz / uSize + 0.5;
+            vec4 f = texture2D(uField, uv);
+            float hx = texture2D(uField, uv + vec2(uTexel, 0.0)).g - texture2D(uField, uv - vec2(uTexel, 0.0)).g;
+            float hz = texture2D(uField, uv + vec2(0.0, uTexel)).g - texture2D(uField, uv - vec2(0.0, uTexel)).g;
+            float knife = hx * 0.8 + hz * 0.5;
+            float g = fbm(vW.xz * 0.35);
+            float grit = smoothstep(0.62, 0.9, fbm(vW.xz * 2.3));
+            vec3 col = uSoil * (0.5 + g) + grit * 0.025;
+            col *= 1.0 - clamp(-knife * 5.0, 0.0, 0.85);
+            col += uAmber * smoothstep(0.05, 1.5, f.r) * 0.9;
+            col += uCyan * (clamp(knife * 4.0, 0.0, 2.5) + smoothstep(0.15, 1.0, abs(f.g)) * 0.4);
+            col += uAmber * uNest * exp(-length(vW.xz) * 0.35) * 1.5;
+            float sink = smoothstep(13.0, 1.5, length(vW.xz - uPred.xz));
+            col = mix(col, vec3(dot(col, vec3(0.3, 0.5, 0.2))) * 0.08, sink);
+            col = mix(col, uFog, 1.0 - exp(-vDepth * vDepth * 0.0004));
+            gl_FragColor = vec4(col, 1.0);
+          }`,
+      }),
+    );
+    scene.add(ground);
+
+    const stoneMat = new THREE.MeshStandardMaterial({ color: '#1a2421', roughness: 0.7, flatShading: true });
+    const stones = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 1), stoneMat, 90);
+    const tmp = new THREE.Object3D();
+    for (let i = 0; i < stones.count; i++) {
+      const a = rand(0, Math.PI * 2), r = rand(9, 60), s = rand(0.2, 1) ** 2 * 2.6 + 0.2;
+      tmp.position.set(Math.cos(a) * r, s * 0.15, Math.sin(a) * r);
+      tmp.scale.set(s, s * rand(0.4, 0.8), s * rand(0.7, 1.3));
+      tmp.rotation.set(rand(0, 6), rand(0, 6), rand(0, 6));
+      tmp.updateMatrix();
+      stones.setMatrixAt(i, tmp.matrix);
+    }
+    scene.add(stones);
+
+    const twigMat = new THREE.MeshStandardMaterial({ color: '#1c1712', roughness: 0.9 });
+    for (let i = 0; i < 9; i++) {
+      const len = rand(8, 20);
+      const twig = new THREE.Mesh(new THREE.CylinderGeometry(rand(0.1, 0.3), rand(0.15, 0.4), len, 7), twigMat);
+      const a = rand(0, Math.PI * 2), r = rand(12, 50);
+      twig.position.set(Math.cos(a) * r, 0.2, Math.sin(a) * r);
+      twig.rotation.set(Math.PI / 2, 0, rand(0, Math.PI * 2));
+      scene.add(twig);
+    }
+
+    const moundY = (x, z) => 1.4 * Math.sqrt(Math.max(0, 1 - (x * x + z * z) / 25));
+    const mound = new THREE.Mesh(
+      new THREE.SphereGeometry(1, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2),
+      new THREE.MeshStandardMaterial({ color: '#15140f', roughness: 1 }),
+    );
+    mound.scale.set(5, 1.4, 5);
+    scene.add(mound);
+    const holeMat = new THREE.MeshBasicMaterial({ color: amber.clone() });
+    const hole = new THREE.Mesh(new THREE.CircleGeometry(0.9, 32).rotateX(-Math.PI / 2), holeMat);
+    hole.position.y = 1.41;
+    scene.add(hole);
+
+    const crumbs = { x: new Float32Array(CRUMBS), z: new Float32Array(CRUMBS), life: new Float32Array(CRUMBS) };
+    const crumbMesh = new THREE.InstancedMesh(
+      new THREE.IcosahedronGeometry(0.2, 0),
+      new THREE.MeshBasicMaterial({ color: honey.clone().multiplyScalar(3) }),
+      CRUMBS,
+    );
+    scene.add(crumbMesh);
+    let crumbCursor = 0;
+    const spawnCrumb = (x, z) => {
+      const c = crumbCursor++ % CRUMBS;
+      crumbs.x[c] = x; crumbs.z[c] = z; crumbs.life[c] = rand(25, 45);
+    };
+
+    const flashes = Array.from({ length: 3 }, () => {
+      const l = new THREE.PointLight(cyan, 0, 30, 2);
+      l.userData.e = 0;
+      scene.add(l);
+      return l;
+    });
+    let flashCursor = 0;
+
+    const dropMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#bfeff0').multiplyScalar(2), transparent: true, opacity: 0.6 });
+    const dropGeo = new THREE.SphereGeometry(0.1, 8, 6).scale(1, 16, 1);
+    const drops = [];
+    let nextDrop = 0.3;
+
+    function impact(x, z, strength) {
+      wave.poke(x, z, 1.2 + strength, 3.5 * strength);
+      trail.scale(x, z, 6 * strength, 0.1);
+      const l = flashes[flashCursor++ % flashes.length];
+      l.position.set(x, 1.5, z);
+      l.userData.e = strength;
+      for (let k = 0; k < 4 + strength * 10; k++) spawnCrumb(x + rand(-3, 3), z + rand(-3, 3));
+    }
+
+    const ants = createSwarm(antGeometry(), ANTS, new THREE.MeshStandardMaterial({ color: '#3a1a12', roughness: 0.35, metalness: 0.1 }));
+    scene.add(ants.mesh);
+    const carry = new Uint8Array(ANTS), theta = new Float32Array(ANTS), omega = new Float32Array(ANTS);
+    const flash = new Float32Array(ANTS), alarm = new Float32Array(ANTS), base = new Float32Array(ANTS);
+
+    function placeAtNest(i, spread) {
+      const a = rand(0, Math.PI * 2), r = rand(1, spread);
+      ants.x[i] = Math.cos(a) * r;
+      ants.z[i] = Math.sin(a) * r;
+      ants.h[i] = rand(0, Math.PI * 2);
+      carry[i] = 0;
+    }
+    for (let i = 0; i < ANTS; i++) {
+      placeAtNest(i, 30);
+      base[i] = rand(2.6, 3.6);
+      omega[i] = rand(0.28, 0.36);
+      theta[i] = Math.random();
+    }
+
+    const spider = createSwarm(spiderGeometry(), 1, new THREE.MeshStandardMaterial({ color: '#030303', roughness: 0.3, metalness: 0.4 }));
+    spider.x[0] = 26; spider.scale[0] = 1.5; spider.h[0] = -Math.PI / 2;
+    scene.add(spider.mesh);
+    let spiderRest = 0;
+
+    const antHash = new Hash(4), crumbHash = new Hash(6);
+    let nestGlow = 0.3;
+
+    for (let k = 0; k < 5; k++) impact(rand(-25, 25), rand(-25, 25), rand(0.5, 1));
+
+    stage.start((dt) => {
+      if ((nextDrop -= dt) < 0) {
+        const d = new THREE.Mesh(dropGeo, dropMat);
+        const a = rand(0, Math.PI * 2), r = Math.sqrt(Math.random()) * R_WORLD;
+        d.position.set(Math.cos(a) * r, 60, Math.sin(a) * r);
+        scene.add(d);
+        drops.push(d);
+        nextDrop = rand(0.4, 2.2);
+      }
+      for (let k = drops.length - 1; k >= 0; k--) {
+        const d = drops[k];
+        d.position.y -= 55 * dt;
+        if (d.position.y < 0) {
+          impact(d.position.x, d.position.z, rand(0.4, 1));
+          scene.remove(d);
+          drops.splice(k, 1);
+        }
+      }
+      for (const l of flashes) {
+        l.userData.e *= Math.exp(-dt * 5);
+        l.intensity = l.userData.e * 900;
+      }
+
+      wave.step(0.975);
+      trail.blur(0.985);
+
+      crumbHash.clear();
+      for (let c = 0; c < CRUMBS; c++) {
+        if (crumbs.life[c] > 0) {
+          crumbs.life[c] -= dt;
+          crumbHash.insert(c, crumbs.x[c], crumbs.z[c]);
+        }
+        const s = crumbs.life[c] > 0 ? Math.min(1, crumbs.life[c] / 5) : 0;
+        tmp.position.set(crumbs.x[c], 0.15, crumbs.z[c]);
+        tmp.scale.setScalar(s);
+        tmp.rotation.set(0, 0, 0);
+        tmp.updateMatrix();
+        crumbMesh.setMatrixAt(c, tmp.matrix);
+      }
+      crumbMesh.instanceMatrix.needsUpdate = true;
+
+      antHash.clear();
+      for (let i = 0; i < ANTS; i++) antHash.insert(i, ants.x[i], ants.z[i]);
+
+      const sx = spider.x[0], sz = spider.z[0];
+      if (spiderRest > 0) {
+        spiderRest -= dt;
+        spider.speed[0] = 0;
+      } else {
+        let best = -1, bd = 26 * 26;
+        for (let i = 0; i < ANTS; i++) {
+          if (!carry[i]) continue;
+          const d2 = (ants.x[i] - sx) ** 2 + (ants.z[i] - sz) ** 2;
+          if (d2 < bd) { bd = d2; best = i; }
+        }
+        if (best >= 0) {
+          spider.h[0] = turn(spider.h[0], Math.atan2(ants.x[best] - sx, ants.z[best] - sz), 3 * dt);
+          spider.speed[0] = 6.5;
+          if (bd < 2.2 * 2.2) {
+            placeAtNest(best, 2);
+            spiderRest = 3;
+            wave.poke(sx, sz, 2, -4);
+          }
+        } else {
+          spider.h[0] += rand(-1, 1) * 2 * dt;
+          spider.speed[0] = 2.2;
+          const r = Math.hypot(sx, sz);
+          if (r > R_WORLD) spider.h[0] = turn(spider.h[0], Math.atan2(-sx, -sz), 2 * dt);
+          if (r < 10) spider.h[0] = turn(spider.h[0], Math.atan2(sx, sz), 2 * dt);
+        }
+        spider.move(0, dt);
+      }
+      groundUniforms.uPred.value.set(spider.x[0], 0, spider.z[0]);
+
+      for (let i = 0; i < ANTS; i++) {
+        const x = ants.x[i], z = ants.z[i];
+        const dx = x - sx, dz = z - sz;
+        alarm[i] = Math.max(alarm[i] - dt * 0.5, Math.abs(wave.get(x, z)) > 0.5 ? 0.7 : 0);
+
+        if (dx * dx + dz * dz < 144) {
+          alarm[i] = 1;
+          ants.h[i] = turn(ants.h[i], Math.atan2(dx, dz), 6 * dt);
+          if (Math.random() < dt * 1.5) wave.poke(x, z, 0.7, 0.8);
+        } else if (carry[i]) {
+          ants.h[i] = turn(ants.h[i], Math.atan2(-x, -z), 2.5 * dt);
+          trail.add(x, z, 0.08);
+          if (x * x + z * z < 4) {
+            carry[i] = 0;
+            nestGlow += 0.05;
+            ants.h[i] += Math.PI;
+          }
+        } else {
+          ants.h[i] += sense(trail, x, z, ants.h[i], 2.2, 0.6) * 3 * dt;
+          const inward = Math.sin(ants.h[i]) * x + Math.cos(ants.h[i]) * z < 0;
+          ants.h[i] = turn(ants.h[i], Math.atan2(x, z), (inward ? 2.5 : 0.3) * dt);
+          let best = -1, bd = 36;
+          crumbHash.near(x, z, (c) => {
+            if (crumbs.life[c] <= 0) return;
+            const d2 = (crumbs.x[c] - x) ** 2 + (crumbs.z[c] - z) ** 2;
+            if (d2 < bd) { bd = d2; best = c; }
+          });
+          if (best >= 0) {
+            ants.h[i] = turn(ants.h[i], Math.atan2(crumbs.x[best] - x, crumbs.z[best] - z), 4 * dt);
+            if (bd < 0.5) { crumbs.life[best] = 0; carry[i] = 1; }
+          }
+        }
+        ants.h[i] += rand(-1, 1) * 2.5 * dt;
+        if (x * x + z * z > R_WORLD * R_WORLD) ants.h[i] = turn(ants.h[i], Math.atan2(-x, -z), 3 * dt);
+        ants.speed[i] = base[i] * (1 + alarm[i] * 0.9);
+        ants.move(i, dt);
+        ants.y[i] = moundY(ants.x[i], ants.z[i]);
+
+        theta[i] += omega[i] * dt;
+        if (theta[i] >= 1) {
+          theta[i] = 0;
+          flash[i] = 1;
+          antHash.near(x, z, (j) => {
+            if (j !== i && theta[j] > 0.35 && (ants.x[j] - x) ** 2 + (ants.z[j] - z) ** 2 < 9) theta[j] = Math.min(1, theta[j] + 0.04);
+          });
+        }
+        flash[i] *= Math.exp(-dt * 9);
+
+        const k = i * 3;
+        ants.glow[k] = honey.r * flash[i] * 1.2 + amber.r * carry[i] * 0.45 + cyan.r * alarm[i] * 0.4;
+        ants.glow[k + 1] = honey.g * flash[i] * 1.2 + amber.g * carry[i] * 0.45 + cyan.g * alarm[i] * 0.4;
+        ants.glow[k + 2] = honey.b * flash[i] * 1.2 + amber.b * carry[i] * 0.45 + cyan.b * alarm[i] * 0.4;
+      }
+
+      nestGlow += (0.3 - nestGlow) * dt * 0.8;
+      groundUniforms.uNest.value = nestGlow;
+      holeMat.color.copy(amber).multiplyScalar(1 + nestGlow * 6);
+
+      const tv = trail.v, wv = wave.cur.v;
+      for (let c = 0; c < N * N; c++) {
+        texData[c * 4] = tv[c];
+        texData[c * 4 + 1] = wv[c];
+      }
+      fieldTex.needsUpdate = true;
+
+      ants.sync(dt);
+      spider.sync(dt, 3);
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-family: system-ui, -apple-system, sans-serif; }
+canvas { display: block; }
+
+.caption {
+  position: fixed; left: 28px; bottom: 26px; max-width: 400px;
+  color: var(--ink); pointer-events: none; transition: opacity .4s;
+}
+.caption.hidden { opacity: 0; }
+.caption h1 { margin: 0 0 4px; font-size: 12px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; opacity: .7; }
+.caption p { margin: 0 0 12px; font-size: 22px; font-weight: 300; }
+.caption ol { margin: 0; padding-left: 18px; font-size: 12px; line-height: 1.6; opacity: .85; }
+.swatches { display: flex; gap: 6px; margin-top: 14px; }
+.swatches i { width: 20px; height: 20px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(127,127,127,.3); }
+
+nav { position: fixed; top: 18px; right: 24px; font-size: 12px; color: var(--ink); }
+nav a { color: inherit; opacity: .55; margin-left: 14px; text-decoration: none; }
+nav a.on, nav a:hover { opacity: 1; }
+nav span { opacity: .45; margin-left: 14px; }
