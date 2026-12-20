@@ -21,7 +21,7 @@ Die Umsetzung ist Ihnen freigestellt und kann abstrakt oder figurativ, spieleris
 
 - Abgabe als ZIP bis zum **08.02.27, 10:00h** als individuelle Arbeit.
 - Die Abgabe darf maximal **100 MB** groß sein.
-- Verwenden Sie **p5.js (Version 2)**.
+- Verwenden Sie **p5.js (Version 2)** oder three.js
 - Die Aufgabe ist individuell zu bearbeiten, sie ist keine Gruppenaufgabe.
 - Die Anwendung kann interaktiv sein, d. h. auf Benutzung reagieren, muss es aber nicht.
 - Verwenden Sie generative Ansätze: Die Anwendung muss immer wieder neue und unterschiedliche Ergebnisse erzeugen und darf nicht lediglich aus einer Menge vorbereiteter Varianten auswählen.

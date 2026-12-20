@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Endabgabe · Skizze</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0d1014; overflow: hidden; font-family: ui-monospace, Menlo, monospace; }
+  canvas.gl { display: block; }
+  .note {
+    position: fixed; left: 0; top: 0; width: 190px; padding: 8px 10px; font-size: 11px; line-height: 1.4;
+    background: #fff3a8; color: #3a3320; box-shadow: 2px 3px 8px rgba(0,0,0,.4); transform: translate(-50%, -100%) rotate(-1.5deg);
+    pointer-events: none; display: none;
+  }
+  .note:nth-child(even) { transform: translate(-50%, -100%) rotate(1.2deg); }
+  body.hide-notes .note { display: none !important; }
+  #sub { position: fixed; left: 50%; bottom: 36px; transform: translateX(-50%); color: #e8e4d8; font-size: 15px; letter-spacing: .08em; opacity: 0; transition: opacity .8s; text-shadow: 0 1px 8px #000; }
+  #hud { position: fixed; left: 12px; top: 10px; color: #8a8f98; font-size: 11px; }
+</style>
+</head>
+<body>
+<div id="sub"></div>
+<div id="hud">Skizze · D = Debug-Kamera · N = Notizen an/aus</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { buildAntModel } from './mockups/ant-model.js';
+
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
+const X1 = -40, X2 = 0, X3 = 40, SIZE = 30;
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(devicePixelRatio);
+renderer.setSize(innerWidth, innerHeight);
+renderer.domElement.className = 'gl';
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#0d1014');
+scene.fog = new THREE.Fog('#0d1014', 90, 200);
+const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 400);
+scene.add(new THREE.HemisphereLight('#dfe8ff', '#403020', 1.1));
+const sun = new THREE.DirectionalLight('#fff0d0', 2.2);
+sun.position.set(30, 40, 20);
+scene.add(sun);
+
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ color: '#14181d' }));
+ground.rotation.x = -Math.PI / 2;
+ground.position.y = -3;
+scene.add(ground);
+
+function canvasPlane(size, x, y, z, pxSize = size * 34) {
+  const c = document.createElement('canvas');
+  c.width = c.height = pxSize;
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: tex }));
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.set(x, y, z);
+  scene.add(mesh);
+  return { ctx: c.getContext('2d'), tex, mesh, px: pxSize };
+}
+
+// ───────── Station 1: 2022, nur Kreise, Individuen sterben aus ─────────
+const s1 = canvasPlane(SIZE, X1, 0, 0, 512);
+const nest1 = { x: 256, y: 256 };
+const pallets1 = Array.from({ length: 5 }, () => ({ x: rnd(40, 470), y: rnd(40, 470) }));
+const hist = { pop: [], births: [], deaths: [], sight: [] };
+let ants1, pher1, day1 = 0, dayT = 0, born = 0, died = 0, deadFor = 0;
+
+function resetS1() {
+  ants1 = Array.from({ length: 50 }, () => ({ x: 256, y: 256, a: rnd(0, 6.28), e: rnd(60, 100), sight: rnd(30, 90) }));
+  pher1 = [];
+  for (const k in hist) hist[k].length = 0;
+  day1 = 0; deadFor = 0;
+}
+resetS1();
+
+function stepS1(dt) {
+  for (const a of ants1) {
+    const target = pallets1.map(p => [Math.hypot(p.x - a.x, p.y - a.y), p]).sort((u, v) => u[0] - v[0])[0];
+    if (target[0] < a.sight) a.a += Math.atan2(Math.sin(Math.atan2(target[1].y - a.y, target[1].x - a.x) - a.a), Math.cos(Math.atan2(target[1].y - a.y, target[1].x - a.x) - a.a)) * 0.1;
+    else a.a += rnd(-0.4, 0.4);
+    a.x = (a.x + Math.cos(a.a) * 1.4 + 512) % 512;
+    a.y = (a.y + Math.sin(a.a) * 1.4 + 512) % 512;
+    a.e -= dt * 9;
+    for (const p of pallets1) if (Math.hypot(p.x - a.x, p.y - a.y) < 12) a.e = Math.min(120, a.e + 1.2);
+    if (Math.random() < 0.06) pher1.push({ x: a.x, y: a.y, life: 1 });
+  }
+  for (const p of pher1) p.life -= dt * 0.35;
+  pher1 = pher1.filter(p => p.life > 0);
+  const before = ants1.length;
+  ants1 = ants1.filter(a => a.e > 0);
+  died += before - ants1.length;
+  dayT += dt;
+  if (dayT > 1.2) {
+    dayT = 0; day1++;
+    for (const a of [...ants1]) if (a.e > 75) { a.e -= 35; ants1.push({ ...a, a: rnd(0, 6.28), sight: Math.max(10, a.sight + rnd(-12, 12)) }); born++; }
+    hist.pop.push(ants1.length); hist.births.push(born); hist.deaths.push(died);
+    hist.sight.push(ants1.length ? ants1.reduce((s, a) => s + a.sight, 0) / ants1.length : 0);
+    born = died = 0;
+  }
+  if (!ants1.length && (deadFor += dt) > 3) resetS1();
+}
+
+function drawS1() {
+  const c = s1.ctx;
+  c.fillStyle = '#4f9f55'; c.fillRect(0, 0, 512, 512);
+  c.strokeStyle = 'rgba(0,60,0,.18)'; c.lineWidth = 1;
+  for (let i = 0; i <= 512; i += 32) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i, 512); c.moveTo(0, i); c.lineTo(512, i); c.stroke(); }
+  c.fillStyle = '#2f6f35'; for (const p of pallets1) { c.beginPath(); c.arc(p.x, p.y, 9, 0, 6.28); c.fill(); }
+  c.fillStyle = '#a0522d'; c.strokeStyle = '#3a1f10'; c.lineWidth = 3;
+  c.beginPath(); c.arc(nest1.x, nest1.y, 36, 0, 6.28); c.fill(); c.stroke();
+  for (const p of pher1) { c.fillStyle = `rgba(70,120,255,${p.life * 0.35})`; c.beginPath(); c.arc(p.x, p.y, 3 + p.life * 9, 0, 6.28); c.fill(); }
+  c.lineWidth = 1.5; c.strokeStyle = '#111'; c.fillStyle = '#f2f2f2';
+  for (const a of ants1) { c.beginPath(); c.arc(a.x, a.y, 5, 0, 6.28); c.fill(); c.stroke(); }
+  s1.tex.needsUpdate = true;
+}
+
+// Diagramme: drei Panels hinter Station 1
+function chartPanel(x, title, draw) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 320;
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(12, 7.5), new THREE.MeshBasicMaterial({ map: tex }));
+  m.position.set(x, 6, -SIZE / 2 - 3);
+  scene.add(m);
+  return () => {
+    const g = c.getContext('2d');
+    g.fillStyle = '#f4f1e8'; g.fillRect(0, 0, 512, 320);
+    g.fillStyle = '#222'; g.font = '20px sans-serif'; g.fillText(title, 20, 32);
+    g.strokeStyle = '#222'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(40, 55); g.lineTo(40, 285); g.lineTo(490, 285); g.stroke();
+    draw(g);
+    tex.needsUpdate = true;
+  };
+}
+function line(g, data, color, max) {
+  if (data.length < 2) return;
+  g.strokeStyle = color; g.lineWidth = 2.5; g.beginPath();
+  data.forEach((v, i) => {
+    const px = 40 + (i / (data.length - 1)) * 450, py = 285 - (v / (max || 1)) * 225;
+    i ? g.lineTo(px, py) : g.moveTo(px, py);
+  });
+  g.stroke();
+}
+const max = a => Math.max(1, ...a);
+const charts = [
+  chartPanel(X1 - 13, 'Population', g => line(g, hist.pop, '#2a6', max(hist.pop))),
+  chartPanel(X1, 'Geburten vs. Tote pro Tag', g => { const m = Math.max(max(hist.births), max(hist.deaths)); line(g, hist.births, '#27c', m); line(g, hist.deaths, '#c33', m); }),
+  chartPanel(X1 + 13, 'Ø Sichtweite (Gen)', g => line(g, hist.sight, '#a60', max(hist.sight))),
+];
+
+// ───────── Station 2: 2024, 500 Stants, Pheromonstraßen ─────────
+const W2 = 1024;
+const s2 = canvasPlane(SIZE, X2, 0, 0, W2);
+const trail = document.createElement('canvas'); trail.width = trail.height = W2;
+const tc = trail.getContext('2d');
+tc.fillStyle = '#1b1f26'; tc.fillRect(0, 0, W2, W2);
+const nest2 = { x: W2 / 2, y: W2 / 2 };
+const pallets2 = Array.from({ length: 8 }, () => ({ x: rnd(80, W2 - 80), y: rnd(80, W2 - 80), w: 1 }));
+const JOBS = ['royalblue', 'limegreen', '#98fb98'];
+const ants2 = Array.from({ length: 500 }, () => ({
+  x: nest2.x, y: nest2.y, a: rnd(0, 6.28), job: Math.floor(rnd(0, 3)), target: null, carry: false, drunk: rnd(0.1, 0.35),
+}));
+function pick() { const tot = pallets2.reduce((s, p) => s + p.w, 0); let r = Math.random() * tot; for (const p of pallets2) if ((r -= p.w) <= 0) return p; return pallets2[0]; }
+function stepDrawS2() {
+  tc.fillStyle = 'rgba(27,31,38,0.035)'; tc.fillRect(0, 0, W2, W2);
+  for (const a of ants2) {
+    if (!a.target) a.target = pick();
+    const goal = a.carry ? nest2 : a.target;
+    const want = Math.atan2(goal.y - a.y, goal.x - a.x);
+    a.a += Math.atan2(Math.sin(want - a.a), Math.cos(want - a.a)) * 0.08 + rnd(-a.drunk, a.drunk);
+    const sp = a.job === 2 ? 2.4 : 1.7;
+    a.x += Math.cos(a.a) * sp; a.y += Math.sin(a.a) * sp;
+    if (Math.hypot(goal.x - a.x, goal.y - a.y) < 24) {
+      if (a.carry) { a.carry = false; a.target = null; } else { a.carry = true; a.target.w += 0.02; }
+    }
+    tc.fillStyle = a.carry ? 'rgba(255,255,255,.25)' : 'rgba(70,120,255,.18)';
+    tc.beginPath(); tc.arc(a.x, a.y, 4, 0, 6.28); tc.fill();
+  }
+  const c = s2.ctx;
+  c.drawImage(trail, 0, 0);
+  c.strokeStyle = 'rgba(255,255,255,.07)'; c.lineWidth = 1;
+  for (let i = 0; i <= W2; i += 256) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i, W2); c.moveTo(0, i); c.lineTo(W2, i); c.stroke(); }
+  c.fillStyle = '#3fbf5f'; for (const p of pallets2) { c.beginPath(); c.arc(p.x, p.y, 12, 0, 6.28); c.fill(); }
+  c.fillStyle = '#a0522d'; c.beginPath(); c.arc(nest2.x, nest2.y, 40, 0, 6.28); c.fill();
+  for (const a of ants2) { c.fillStyle = JOBS[a.job]; c.beginPath(); c.arc(a.x, a.y, 3.2, 0, 6.28); c.fill(); }
+  s2.tex.needsUpdate = true;
+}
+
+// ───────── Station 3: heute, 3D Erde + Ameise ─────────
+const hAt = (x, z) => 0.9 * Math.sin(x * 0.35) * Math.cos(z * 0.3) + 0.5 * Math.sin(x * 0.9 + z * 0.7) + 0.25 * Math.sin(z * 1.7 - x * 1.1);
+const terrain = new THREE.PlaneGeometry(SIZE, SIZE, 120, 120).rotateX(-Math.PI / 2);
+const tp = terrain.attributes.position, col = [];
+for (let i = 0; i < tp.count; i++) {
+  const h = hAt(tp.getX(i), tp.getZ(i));
+  tp.setY(i, h);
+  const t = (h + 1.5) / 3;
+  col.push(0.22 + 0.2 * t + rnd(0, 0.03), 0.13 + 0.12 * t, 0.07 + 0.05 * t);
+}
+terrain.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+terrain.computeVertexNormals();
+const terrainMesh = new THREE.Mesh(terrain, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
+terrainMesh.position.set(X3, 0, 0);
+scene.add(terrainMesh);
+const at3 = (x, z) => hAt(x, z);
+for (let i = 0; i < 10; i++) {
+  const x = rnd(-14, 14), z = rnd(-14, 14);
+  const r = new THREE.Mesh(new THREE.IcosahedronGeometry(rnd(0.3, 0.9), 1), new THREE.MeshStandardMaterial({ color: '#6b6a66', roughness: 1 }));
+  r.position.set(X3 + x, at3(x, z) + 0.15, z); r.scale.y = 0.6; scene.add(r);
+}
+for (let i = 0; i < 14; i++) {
+  const x = rnd(-14, 14), z = rnd(-14, 14);
+  const p = new THREE.Mesh(new THREE.ConeGeometry(0.25, rnd(1, 2.2), 6), new THREE.MeshStandardMaterial({ color: '#4c8f3c' }));
+  p.position.set(X3 + x, at3(x, z) + 0.6, z); scene.add(p);
+}
+const food3 = [[-6, -4], [7, 5], [3, -9]].map(([x, z]) => {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 8), new THREE.MeshStandardMaterial({ color: '#7bd36a' }));
+  m.position.set(X3 + x, at3(x, z) + 0.3, z); scene.add(m); return { x, z };
+});
+
+const N3 = 140;
+const crowdGeo = new THREE.CapsuleGeometry(0.1, 0.3, 4, 8).rotateX(Math.PI / 2);
+const crowd = new THREE.InstancedMesh(crowdGeo, new THREE.MeshStandardMaterial({ roughness: 0.6 }), N3);
+scene.add(crowd);
+const ants3 = Array.from({ length: N3 }, () => ({ x: rnd(-6, 6), z: rnd(-6, 6), a: rnd(0, 6.28), gene: Math.random() }));
+const dummy = new THREE.Object3D(), colr = new THREE.Color();
+function stepS3() {
+  ants3.forEach((a, i) => {
+    a.a += rnd(-0.25, 0.25);
+    a.x = THREE.MathUtils.clamp(a.x + Math.cos(a.a) * 0.03 * (0.7 + a.gene), -14, 14);
+    a.z = THREE.MathUtils.clamp(a.z + Math.sin(a.a) * 0.03 * (0.7 + a.gene), -14, 14);
+    dummy.position.set(X3 + a.x, at3(a.x, a.z) + 0.12, a.z);
+    dummy.rotation.y = -a.a + Math.PI / 2;
+    dummy.scale.setScalar(0.8 + a.gene * 0.6);
+    dummy.updateMatrix();
+    crowd.setMatrixAt(i, dummy.matrix);
+    crowd.setColorAt(i, colr.setHSL(0.05 + a.gene * 0.08, 0.6, 0.18 + a.gene * 0.15));
+  });
+  crowd.instanceMatrix.needsUpdate = crowd.instanceColor.needsUpdate = true;
+}
+
+const hero = buildAntModel('sammlerin');
+const box = new THREE.Box3().setFromObject(hero.group);
+hero.group.scale.setScalar(3 / box.getSize(V(0, 0, 0)).length());
+hero.group.position.set(X3 + 2, at3(2, 6) + 0.9, 6);
+hero.group.rotation.y = 2.4;
+scene.add(hero.group);
+const heroPos = hero.group.position.clone();
+
+// ───────── Notizen im Raum ─────────
+const noteDefs = [
+  [V(X1, 3, 15), 'Station 1 · 2022 · nur Kreise. Flach, kein Licht. Stirbt schnell aus (Absicht).'],
+  [V(X1, 12, -14), 'Diagramme wachsen live mit der Sim. x-Achse staucht sich.'],
+  [V(X2, 3, 15), 'Station 2 · 2024 · 500 Stants. Straßen entstehen durch Pheromon-Verstärkung. Hauptsache hier.'],
+  [V(X2 + 12, 1, -8), 'Chunk-Raster (optional) = „Optimierung".'],
+  [V(X3 - 2, 5, 12), 'Station 3 · heute · echtes Modell, Erde, Licht. Der Wow-Moment.'],
+  [V(X3 + 2, 3.2, 6), 'Portrait: Textur zeigen. Farbe = Gen / Job.'],
+  [V(X3 - 9, 2, -3), 'Masse = InstancedMesh, später unscharf / entsättigt. TODO: Pheromon-Spuren als Decal.'],
+  [V(0, 3, -18), 'Am Ende: Kamera hoch, alle 3 nebeneinander + Spuren. Dann Blende → neuer Seed.'],
+];
+const notes = noteDefs.map(([p, t]) => {
+  const el = document.createElement('div'); el.className = 'note'; el.textContent = t;
+  document.body.appendChild(el); return { p, el };
+});
+
+// ───────── Kamerafahrt ─────────
+const keys = [
+  { p: V(0, 70, 90), l: V(0, 0, 0), hold: 3, travel: 4, sub: '' },
+  { p: V(X1, 16, 32), l: V(X1, 3, -4), hold: 8, travel: 5, sub: '2022 · JavaScript · 50 Entities' },
+  { p: V(X2, 26, 22), l: V(X2, 0, 0), hold: 8, travel: 5, sub: '2024 · Java · multithreaded · 500 Entities' },
+  { p: V(X3 + 5.5, 2.6, 9.5), l: V(X3 + 2, 1.5, 6), hold: 5, travel: 5, sub: 'Heute · Three.js · 3D' },
+  { p: V(X3 - 2, 12, 26), l: V(X3, 0, 0), hold: 6, travel: 4, sub: 'Heute · Three.js · 3D' },
+  { p: V(0, 80, 25), l: V(0, 0, 0), hold: 5, travel: 5, sub: 'Was jede Version hinterlassen hat' },
+];
+const ss = t => t * t * (3 - 2 * t);
+function pose(t) {
+  const total = keys.reduce((s, k) => s + k.hold + k.travel, 0);
+  t %= total;
+  for (let i = 0; i < keys.length; i++) {
+    const k = keys[i], prev = keys[(i + keys.length - 1) % keys.length];
+    if (t < k.travel) { const u = ss(t / k.travel); return { p: prev.p.clone().lerp(k.p, u), l: prev.l.clone().lerp(k.l, u), sub: u > 0.5 ? k.sub : prev.sub }; }
+    t -= k.travel;
+    if (t < k.hold) return { p: k.p, l: k.l, sub: k.sub };
+    t -= k.hold;
+  }
+}
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enabled = false;
+let debug = false;
+addEventListener('keydown', e => {
+  if (e.key === 'd') { debug = !debug; controls.enabled = debug; if (debug) controls.target.set(0, 0, 0); }
+  if (e.key === 'n') document.body.classList.toggle('hide-notes');
+});
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+
+const sub = document.getElementById('sub');
+const clock = new THREE.Clock();
+const tmp = V(0, 0, 0);
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+  stepS1(dt); drawS1(); stepDrawS2(); stepS3();
+  if (Math.floor(t * 2) !== Math.floor((t - dt) * 2)) charts.forEach(f => f());
+  hero.group.position.y = heroPos.y + Math.sin(t * 1.5) * 0.03;
+  if (debug) controls.update();
+  else { const c = pose(t); camera.position.copy(c.p); camera.lookAt(c.l); if (sub.textContent !== c.sub) { sub.style.opacity = 0; setTimeout(() => { sub.textContent = c.sub; sub.style.opacity = c.sub ? 1 : 0; }, 300); } }
+  renderer.render(scene, camera);
+  for (const n of notes) {
+    tmp.copy(n.p).project(camera);
+    const vis = tmp.z < 1 && Math.abs(tmp.x) < 1.1 && Math.abs(tmp.y) < 1.1 && n.p.distanceTo(camera.position) < 60;
+    n.el.style.display = vis ? 'block' : 'none';
+    if (vis) n.el.style.left = (tmp.x * 0.5 + 0.5) * innerWidth + 'px', n.el.style.top = (-tmp.y * 0.5 + 0.5) * innerHeight + 'px';
+  }
+});
+</script>
+</body>
+</html>
