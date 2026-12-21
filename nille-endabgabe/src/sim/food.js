@@ -19,7 +19,8 @@ function farPosition(rng, params, nest) {
   for (;;) {
     const x = rng.range(-half, half)
     const y = rng.range(-half, half)
-    if (Math.hypot(x - nest.x, y - nest.y) > FAR_PALLET_MIN_DISTANCE) return { x, y }
+    const clearOfObstacles = params.obstacles.every((obstacle) => Math.hypot(x - obstacle.x, y - obstacle.y) > obstacle.r + CONTACT_DISTANCE)
+    if (Math.hypot(x - nest.x, y - nest.y) > FAR_PALLET_MIN_DISTANCE && clearOfObstacles) return { x, y }
   }
 }
 

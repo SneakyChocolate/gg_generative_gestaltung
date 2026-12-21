@@ -2,14 +2,14 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { createSim } from './sim/sim.js'
 import { PARAMS } from './sim/params.js'
-import * as placeholder from './render/placeholder.js'
+import { createPerf } from './perf.js'
 import * as station1 from './render/station1.js'
 import * as station2 from './render/station2.js'
+import * as station3 from './render/station3/index.js'
 
 const SIM_HZ = 30
 const DT = 1 / SIM_HZ
 const MAX_STEPS_PER_FRAME = 4
-const STATION_SIZE = 30
 const STATION_X = [-40, 0, 40]
 const RESTART_DELAY_TICKS = 3 * SIM_HZ
 
@@ -21,6 +21,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: true })
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5))
 renderer.setSize(innerWidth, innerHeight)
 document.body.appendChild(renderer.domElement)
+const perf = createPerf(renderer)
 
 const scene = new THREE.Scene()
 scene.background = new THREE.Color(0x0d1014)
@@ -42,14 +43,9 @@ const stations = STATION_X.map((x, i) => {
   const sim = createSim(stationParams[i], seed)
   if (i === 0) return { sim, renderer: station1.create(scene, sim, origin) }
   if (i === 1) return { sim, renderer: station2.create(scene, sim, origin) }
-  const surface = new THREE.Mesh(
-    new THREE.PlaneGeometry(STATION_SIZE, STATION_SIZE),
-    new THREE.MeshBasicMaterial({ color: 0x3a3f46, toneMapped: false }),
-  )
-  surface.rotation.x = -Math.PI / 2
-  surface.position.copy(origin)
-  scene.add(surface)
-  return { sim, renderer: placeholder.create(scene, sim, origin) }
+  const station3Renderer = station3.create(scene, sim, origin, seed)
+  sim.params.obstacles = station3Renderer.obstacles
+  return { sim, renderer: station3Renderer }
 })
 
 let station1Seed = seed
@@ -78,13 +74,19 @@ renderer.setAnimationLoop((now) => {
   const time = now / 1000
   accumulator += Math.min(time - (lastTime ?? time), MAX_STEPS_PER_FRAME * DT)
   lastTime = time
-  let steps = 0
-  while (accumulator >= DT && steps < MAX_STEPS_PER_FRAME) {
-    for (const station of stations) station.sim.step()
-    accumulator -= DT
-    steps++
-  }
-  restartExtinctStation1()
-  for (const station of stations) station.renderer.update(accumulator / DT, time)
-  renderer.render(scene, camera)
+  perf.begin()
+  perf.time('sim', () => {
+    let steps = 0
+    while (accumulator >= DT && steps < MAX_STEPS_PER_FRAME) {
+      for (const station of stations) station.sim.step()
+      accumulator -= DT
+      steps++
+    }
+    restartExtinctStation1()
+  })
+  perf.time('render', () => {
+    for (const station of stations) station.renderer.update(accumulator / DT, time)
+    renderer.render(scene, camera)
+  })
+  perf.end()
 })

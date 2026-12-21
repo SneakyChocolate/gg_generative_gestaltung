@@ -89,6 +89,16 @@ Kopieren statt importieren: Die Abgabe-ZIP muss für sich allein laufen. Quelle 
 - Nur Dateien anfassen, die das Ticket nennt. Wenn mehr nötig ist: im Ergebnis-Abschnitt begründen.
 - Stationen 1 und 2 bleiben flach: `MeshBasicMaterial`, `toneMapped: false`.
 
+## Abgabe-Regeln (NS-024)
+
+`npm run build` erzeugt eine einzige `dist/index.html` mit inline Modul-Script. Sie läuft per `file://` in Chrome, Firefox und Safari (geprüft 21.12.2026). Damit das so bleibt:
+
+- Keine getrennten Dateien zur Laufzeit: kein `fetch()` lokaler Dateien, kein dynamisches `import()` von Pfaden.
+- Worker nur inline: `import SimWorker from './sim.worker.js?worker&inline'`
+- WASM als Base64 einbetten, `WebAssembly.instantiate(bytes)` statt `instantiateStreaming(fetch(...))`
+- Bilder/Texturen per `import url from './x.png'` (wird durch `assetsInlineLimit` zur Data-URL) oder prozedural. Keine Pfade aus `public/`.
+- Nach jedem Meilenstein `npm run build` und `dist/index.html` per Doppelklick öffnen.
+
 ## Prüfen
 
 - `npm run dev` → `http://localhost:5173`

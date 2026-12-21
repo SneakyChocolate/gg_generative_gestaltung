@@ -7,8 +7,10 @@ import { sampleWeighted } from './field.js'
 const SPEED_SCOUT = 2
 const EPSILON = 1e-4
 const TWO_PI = 2 * Math.PI
+const OBSTACLE_MARGIN = 10
 
 const wrapAngle = (angle) => angle - TWO_PI * Math.round(angle / TWO_PI)
+const angleBetween = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)))
 
 export const speedOf = (agents, i, params) => agents.gSpeed[i] * (agents.job[i] === SPEED_SCOUT ? params.speedScoutBoost : 1)
 
@@ -45,6 +47,18 @@ export function moveAgents(sim, dt) {
     x += Math.cos(h) * v * dt
     y += Math.sin(h) * v * dt
     agents.odometer[i] += v * dt
+
+    for (const obstacle of params.obstacles) {
+      const dx = x - obstacle.x
+      const dy = y - obstacle.y
+      const clearance = obstacle.r + OBSTACLE_MARGIN
+      if (dx * dx + dy * dy >= clearance * clearance) continue
+      const normal = Math.atan2(dy, dx)
+      x = obstacle.x + Math.cos(normal) * clearance
+      y = obstacle.y + Math.sin(normal) * clearance
+      const tangent = normal + Math.PI / 2
+      h = angleBetween(tangent, h) <= angleBetween(tangent - Math.PI, h) ? tangent : tangent - Math.PI
+    }
 
     if (x < -half || x > half) {
       h = Math.PI - h

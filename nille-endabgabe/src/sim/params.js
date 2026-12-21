@@ -18,6 +18,7 @@ const shared = {
   RESPAWN_MIN: 20,
   RESPAWN_MAX: 60,
   scoutsCarry: false,
+  obstacles: [],
   E_MAX: 100,
   E_START: 60,
   FOOD_ENERGY: 35,
@@ -55,6 +56,7 @@ export const PARAMS = {
     C1: 1.5,
     C2: 0.8,
     MAX_AGE_DAYS: 6,
+    fieldN: 16,
     weights: [
       [0, 0, 0],
       [0, 0, 0],

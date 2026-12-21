@@ -56,6 +56,7 @@ Verbindlicher Vertrag (Einheiten, Koordinaten, Sim-API): [tickets/CONTEXT.md](ti
 - Jede Station hat **ihre eigene Sim-Instanz** mit eigenem Parameter-Set (50 / 500 / n Agenten, mit oder ohne Pheromon-Verstärkung). Gleicher Code, andere Konstanten.
 - Die Sim ist headless und deshalb schnell testbar: im Node-Script 10.000 Ticks laufen lassen und die Populationskurve prüfen, ohne Browser.
 - Die WASM-Frage wird erst gestellt, wenn messbar etwas zu langsam ist. Durch die Trennung lässt sich `sim/` später austauschen, ohne die Renderer anzufassen.
+- **Performance-Gate (NS-023, 21.12.2026), Empfehlung, Entscheidung durch Mensch offen:** reines JS reicht, NS-025 (Worker) und NS-026 (WASM) bleiben P2. Bei Zielgröße (s2+s3 je ~1270 Ameisen) kosten alle drei Sims zusammen 4,2 ms pro Sim-Tick, die Frames halten trotzdem 7,7 ms Median / 8,7 ms p95 auf dem M1 Max. Mit `PARAMS.s1.fieldN` klein (s1 nutzt das Pheromonfeld nicht) sinkt der Tick auf ~3,4 ms. Worker erst ab ~2000 Ameisen pro Station, Feld bei 256² lassen. Zahlen im Ticket.
 
 ## 5. Zeitplan und Meilensteine
 
