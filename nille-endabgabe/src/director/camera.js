@@ -21,6 +21,8 @@ const SETTLE_RATE = 1.5
 const FOOD_REACH = 0.35
 const HERO_NEST_DISTANCE = 5.5
 const HERO_LIFE_SECONDS = 30
+const FADE_SECONDS = 1.5
+const BLACK_SECONDS = 0.2
 const UP = new THREE.Vector3(0, 1, 0)
 
 const ease = (t) => THREE.MathUtils.smoothstep(t, 0, 1)
@@ -33,7 +35,7 @@ function level(quaternion) {
   return quaternion.premultiply(new THREE.Quaternion().setFromUnitVectors(right, flat))
 }
 
-export function createDirector(camera, { keyframes, sim, heightAt, obstacles, antPose, onEvent }) {
+export function createDirector(camera, { keyframes, sim, heightAt, obstacles, antPose, onEvent, onBlack }) {
   const places = obstacles.map(({ x, y, r }) => ({ x: x * S, z: y * S, r: r * S }))
   const focus = new THREE.Vector3()
   const hero = { id: null, position: new THREE.Vector3(), yaw: 0, rate: FOLLOW_RATE }
@@ -42,6 +44,7 @@ export function createDirector(camera, { keyframes, sim, heightAt, obstacles, an
   let index = 0
   let elapsed = keyframes[0].travel
   let arrived = false
+  let sinceRestart = Infinity
 
   const keyframeAt = (i) => keyframes[(i + keyframes.length) % keyframes.length]
 
@@ -186,12 +189,28 @@ export function createDirector(camera, { keyframes, sim, heightAt, obstacles, an
     keyframes,
     focus,
     paused: false,
+    get subtitle() {
+      return keyframeAt(elapsed < keyframeAt(index).travel / 2 ? index - 1 : index).subtitle
+    },
+    get blackness() {
+      const { travel, hold } = keyframeAt(index)
+      const left = travel + hold - elapsed - BLACK_SECONDS
+      const closing = index === keyframes.length - 1 ? 1 - left / FADE_SECONDS : 0
+      return THREE.MathUtils.clamp(Math.max(closing, 1 - sinceRestart / FADE_SECONDS), 0, 1)
+    },
     update(dt, alpha) {
       const step = this.paused ? 0 : dt
       elapsed += step
+      sinceRestart += step
       while (elapsed >= keyframeAt(index).travel + keyframeAt(index).hold) {
         elapsed -= keyframeAt(index).travel + keyframeAt(index).hold
-        enter(index + 1)
+        if (index < keyframes.length - 1) {
+          enter(index + 1)
+          continue
+        }
+        this.jump(0)
+        sinceRestart = 0
+        onBlack()
       }
       const to = keyframeAt(index)
       if (!arrived && elapsed >= to.travel) {
@@ -208,6 +227,7 @@ export function createDirector(camera, { keyframes, sim, heightAt, obstacles, an
     jump(next) {
       if (next >= keyframes.length) return
       enter(next)
+      sinceRestart = Infinity
       elapsed = keyframeAt(index).travel
       road = null
       hero.id = null

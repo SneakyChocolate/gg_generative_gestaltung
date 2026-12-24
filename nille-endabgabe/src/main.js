@@ -9,6 +9,7 @@ import * as station2 from './render/station2.js'
 import * as station3 from './render/station3/index.js'
 import * as morph from './render/morph.js'
 import { createDirector } from './director/camera.js'
+import { createOverlay } from './director/overlay.js'
 import path from './director/path.json'
 
 const SIM_HZ = 30
@@ -82,6 +83,7 @@ const director = createDirector(camera, {
   heightAt: station3Renderer.heightAt,
   obstacles: station3Renderer.obstacles,
   antPose: station3Renderer.antPose,
+  onBlack() {},
   onEvent(event, instant) {
     if (event !== 'morph' && event !== 'unmorph') return
     const reverse = event === 'unmorph'
@@ -89,6 +91,8 @@ const director = createDirector(camera, {
     else morph.start(performance.now() / 1000, reverse)
   },
 })
+
+const overlay = createOverlay()
 
 let riding = false
 function setRiding(next) {
@@ -166,6 +170,9 @@ renderer.setAnimationLoop((now) => {
     if (flatView.visible) station2Renderer.update()
     station3Renderer.update(accumulator / DT, time, camera)
     if (riding) director.update(elapsed, accumulator / DT)
+    const front = morph.uniforms.uFront.value
+    const waving = front > 0 && front < morph.FRONT_END
+    overlay.update(riding && !waving ? director.subtitle : '', riding ? director.blackness : 0)
     const focus = riding ? director.focus : controls.target
     lights.update(focus, camera.position.distanceTo(focus))
     renderer.render(scene, camera)
