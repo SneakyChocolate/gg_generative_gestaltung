@@ -25,6 +25,13 @@ Sequence (as of 24.12.2026, replaces the order in the concept). Durations are st
 The sketch `../demo.html` has a first version (`keys`).
 Rule: calm camera when a lot happens. Moving camera when little happens.
 
+## Notes from the implementation so far (24.12.2026)
+
+- The tree trunks (NS-087) leave only about ±40° open towards +z. Check every low and far keyframe against them.
+- Press `?debug` for the wave slider (NS-082). The descent in the second half of the wave belongs to this ticket.
+- The default camera is far away and hazy, so it is no reference for the look.
+- Before NS-044 and NS-045: measure the frame time on the presentation laptop. The GPU budget for 120 Hz is tight.
+
 ## Implementation
 
 - Copy `camera-path.js` to `src/director/camera.js` and extend it. Keyframe:
