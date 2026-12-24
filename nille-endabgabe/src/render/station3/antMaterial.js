@@ -41,12 +41,11 @@ vec3 yawAroundY(vec3 v, float angle) {
 `
 
 const NORMAL_YAW = /* glsl */ `
-float yaw = limbYaw();
-objectNormal = yawAroundY(objectNormal, yaw);
+objectNormal = yawAroundY(objectNormal, limbYaw());
 `
 
 const POSITION_YAW_AND_LIFT = /* glsl */ `
-transformed = aPivot + yawAroundY(transformed - aPivot, yaw);
+transformed = aPivot + yawAroundY(transformed - aPivot, limbYaw());
 if (isLeg()) transformed.y += ${glsl(LIFT)} * max(0.0, cos(limbPhase())) * distance(position, aPivot) / ${glsl(LEG_LENGTH)};
 if (isCrumb() && aCarry < 0.5) transformed = vec3(0.0);
 `
@@ -55,11 +54,9 @@ const GASTER_TINT_COLOR = /* glsl */ `
 if (isGaster()) vColor.rgb = mix(vColor.rgb, aTint, ${glsl(GASTER_TINT)});
 `
 
-export function createAntMaterial() {
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45 })
-  material.userData.uTime = { value: 0 }
+function animate(material, uTime) {
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.uTime = material.userData.uTime
+    shader.uniforms.uTime = uTime
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${VERTEX_HEADER}`)
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${NORMAL_YAW}`)
@@ -68,4 +65,13 @@ export function createAntMaterial() {
   }
   material.customProgramCacheKey = () => 'ant-crowd'
   return material
+}
+
+export function createAntMaterials() {
+  const uTime = { value: 0 }
+  return {
+    uTime,
+    material: animate(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, envMapIntensity: 0.35 }), uTime),
+    depthMaterial: animate(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), uTime),
+  }
 }

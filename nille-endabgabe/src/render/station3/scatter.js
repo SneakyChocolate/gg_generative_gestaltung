@@ -78,7 +78,7 @@ function createRocks(sim, field, random) {
     geometry.translate(x, field.heightAt(x, z) - ROCK_SINK * r, z)
     geometries.push(geometry)
   }
-  const mesh = new THREE.Mesh(mergeGeometries(geometries), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }))
+  const mesh = new THREE.Mesh(mergeGeometries(geometries), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, envMapIntensity: 0.1 }))
   mesh.castShadow = true
   mesh.receiveShadow = true
   return { mesh, rocks }
@@ -86,8 +86,9 @@ function createRocks(sim, field, random) {
 
 function createNeedles(sim, field, rocks, random) {
   const geometry = new THREE.CylinderGeometry(NEEDLE_RADIUS * 0.3, NEEDLE_RADIUS, NEEDLE_LENGTH, 4).rotateZ(Math.PI / 2)
-  const mesh = new THREE.InstancedMesh(geometry, new THREE.MeshStandardMaterial({ roughness: 0.7 }), NEEDLE_COUNT)
+  const mesh = new THREE.InstancedMesh(geometry, new THREE.MeshStandardMaterial({ roughness: 0.7, envMapIntensity: 0.1 }), NEEDLE_COUNT)
   mesh.castShadow = true
+  mesh.receiveShadow = true
   const along = new THREE.Vector3()
   const center = new THREE.Vector3()
   const rotation = new THREE.Quaternion()
@@ -144,7 +145,7 @@ function createSprouts(sim, field, rocks, random) {
   const spots = poissonPoints(random, SPROUT_MIN_DIST)
     .filter(([x, z]) => !blocked(sim, x, z, 0) && !rocks.some((rock) => Math.hypot(x - rock.x, z - rock.z) < rock.r + 0.3))
     .slice(0, Math.round(rangeOf(random, SPROUT_COUNT)))
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: THREE.DoubleSide })
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, envMapIntensity: 0.1, side: THREE.DoubleSide })
   const mesh = new THREE.InstancedMesh(createSproutGeometry(), material, spots.length)
   mesh.castShadow = true
   const dummy = new THREE.Object3D()

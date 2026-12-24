@@ -98,6 +98,7 @@ export function createSoilMaterial() {
     vertexColors: true,
     roughness: 0.95,
     metalness: 0,
+    envMapIntensity: 0.1,
     ...createCrumbMaps(),
     normalScale: new THREE.Vector2(DETAIL_STRENGTH, DETAIL_STRENGTH),
   })

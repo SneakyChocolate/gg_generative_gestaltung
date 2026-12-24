@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { createSim } from './sim/sim.js'
 import { PARAMS } from './sim/params.js'
 import { createPerf } from './perf.js'
+import { createLights } from './look/lights.js'
 import * as station1 from './render/station1.js'
 import * as station2 from './render/station2.js'
 import * as station3 from './render/station3/index.js'
@@ -43,6 +44,7 @@ const flatView = new THREE.Group()
 const soilView = new THREE.Group()
 soilView.visible = false
 scene.add(flatView, soilView)
+const lights = createLights(renderer, scene, soilView)
 
 const station1Renderer = station1.create(scene, sims.origin, STATION_1_ORIGIN)
 const station3Renderer = station3.create(soilView, sims.colony, COLONY_ORIGIN, seed)
@@ -96,6 +98,7 @@ renderer.setAnimationLoop((now) => {
     station1Renderer.update(accumulator / DT, time)
     const colonyRenderer = flatView.visible ? station2Renderer : station3Renderer
     colonyRenderer.update(accumulator / DT, time)
+    lights.update(controls.target, camera.position.distanceTo(controls.target))
     renderer.render(scene, camera)
   })
   perf.end()

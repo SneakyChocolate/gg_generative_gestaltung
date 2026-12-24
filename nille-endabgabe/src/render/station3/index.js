@@ -4,22 +4,9 @@ import { createScatter } from './scatter.js'
 import { createSoilMaterial, paintSoil } from './soilMaterial.js'
 import { createCrowd } from './crowd.js'
 
-const SUN_ELEVATION = THREE.MathUtils.degToRad(20)
-const SUN_AZIMUTH = THREE.MathUtils.degToRad(-120)
-const SUN_DISTANCE = 30
 const TRAIL_INTERVAL = 0.1
 const SATURATION_K = 3
 const SATURATION_STEPS = 1024
-
-function addProvisionalLights(group) {
-  const sun = new THREE.DirectionalLight('#ffd9a8', 3)
-  sun.position.set(
-    Math.cos(SUN_ELEVATION) * Math.cos(SUN_AZIMUTH),
-    Math.sin(SUN_ELEVATION),
-    Math.cos(SUN_ELEVATION) * Math.sin(SUN_AZIMUTH),
-  ).multiplyScalar(SUN_DISTANCE)
-  group.add(sun, sun.target, new THREE.HemisphereLight('#bcd4ff', '#3b2a1e', 0.6))
-}
 
 const SATURATION = Uint8Array.from({ length: SATURATION_STEPS }, (_, i) => 255 * (1 - Math.exp(-SATURATION_K * i / (SATURATION_STEPS - 1))))
 const saturate = (amount) => SATURATION[(Math.min(amount, 1) * (SATURATION_STEPS - 1) + 0.5) | 0]
@@ -57,7 +44,6 @@ export function create(scene, sim, origin, seed) {
   soil.trail.value = trails.texture
   const scatter = createScatter(sim, field, seed)
   group.add(scatter.group)
-  addProvisionalLights(group)
 
   const crowd = createCrowd(sim, heightAt)
   group.add(crowd.mesh)

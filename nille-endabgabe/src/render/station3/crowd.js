@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { createAntGeometry } from './antGeometry.js'
-import { createAntMaterial } from './antMaterial.js'
+import { createAntMaterials } from './antMaterial.js'
 
 const S = 30 / 4000
 const ANT_LENGTH = 0.2
@@ -20,10 +20,13 @@ export function createCrowd(sim, heightAt = () => 0) {
   geometry.setAttribute('aPhase', phase)
   geometry.setAttribute('aTint', tint)
   geometry.setAttribute('aCarry', carry)
-  const material = createAntMaterial()
+  const { material, depthMaterial, uTime } = createAntMaterials()
   const mesh = new THREE.InstancedMesh(geometry, material, capacity)
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
   mesh.frustumCulled = false
+  mesh.customDepthMaterial = depthMaterial
+  mesh.castShadow = true
+  mesh.receiveShadow = true
 
   const matrix = new THREE.Matrix4()
   const up = new THREE.Vector3()
@@ -35,7 +38,7 @@ export function createCrowd(sim, heightAt = () => 0) {
   return {
     mesh,
     update(time) {
-      material.userData.uTime.value = time
+      uTime.value = time
       if (sim.clock.tick === renderedTick) return
       renderedTick = sim.clock.tick
       const { count, x, y, heading, odometer, gSize, job, carrying } = sim.agents
