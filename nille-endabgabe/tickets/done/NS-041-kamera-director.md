@@ -53,11 +53,33 @@ New: `src/director/camera.js`, `src/director/path.json`. Changed: `src/main.js`.
 
 ## Done when
 
-- [ ] Whole ride runs endlessly without jerks at the transitions
-- [ ] 5 different seeds: road shot always shows ants, camera never inside the ground or an object
+- [x] Whole ride runs endlessly without jerks at the transitions
+- [x] 5 different seeds: road shot always shows ants, camera never inside the ground or an object
 - [ ] Portrait follows the running hero calmly (no jitter, smoothing via exponential lerp)
-- [ ] Video of the complete ride (`tools/record.mjs`)
+- [x] Video of the complete ride (`tools/record.mjs`)
 
 ## Sources
 
 - Centripetal Catmull-Rom: Yuksel, Schaefer, Keyser 2011, *Parameterization and applications of Catmull-Rom curves*, CAD 43(7)
+
+## Result
+
+The ride starts on load. `?debug` starts in the free camera instead. `D` switches between ride and free OrbitControls, `1–9` jump to keyframes 1–9 (of 13), `P` pauses the ride (not the sim), `C` inserts a keyframe from the current pose, `E` copies the JSON, `M` still runs the wave.
+
+Files: `src/director/{camera.js,road.js,path.json}`, `src/main.js`. Beyond the ticket list: `render/morph.js` (`start(time, reverse)`, so that the loop returns to the flat stage without a cut), `render/station3/crowd.js` and `index.js` (`antPose`, `heightAt` for the director).
+
+Additions to the keyframe format: `anchor` (`road` | `hero`, position is then local to it), `along` (0–1 on the road), event `unmorph`. `subtitle`, `dof`, `chooseHero`, `buildAncestors`, `split` are stored but have no effect.
+
+Deviations: clearance is `heightAt + 0.2`; the hero camera turns with the hero only during the portrait, otherwise the slerp flipped; if the hero disappears into the nest, the camera glides to a neighbour; the road only leads outwards, otherwise it looped.
+
+Checked (seeds 1–5, camera pose read every 32 ms over one loop plus the start of the next, seed 1 additionally 380 s): largest change of step between two frames 0.07 units; lowest height over ground 0.20; at least 1 ant in view within 6 units during the road shot (mean 24–60); no console errors. `npm test` 35/35, `vite build` gives one `dist/index.html`, keys checked over `file://`. Obstacles and food are kept clear by construction, not measured by intersection.
+
+Video `tickets/img/NS-041-ride.mp4` (134 s), keyframes `tickets/img/NS-041-keyframes.png`. Recorded frame by frame with a Playwright clock and Metal instead of `tools/record.mjs`, which uses SwiftShader.
+
+Open:
+- Portrait box not ticked: the hero is in frame 91–100 % of the portrait hold and 75–96 % of the walk-on. Loses it briefly after a change of ant.
+- The road shot often does not get close to a berry, so the shrinking is hardly visible.
+- In the station 1 shot a corner of station 2 is visible at the right edge.
+- The crossing from station 1 to station 2 is the fastest move (about 11 units/s).
+- Mound needles and rocks sometimes fill the foreground, depending on the seed.
+- Frame rate on the presentation laptop not measured.

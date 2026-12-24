@@ -26,18 +26,23 @@ export function weight(x, z) {
 export const pop = (w) => w * (1 + OVERSHOOT * Math.sin(Math.PI * w))
 
 let startedAt = null
+let reversed = false
 
 export function setFront(front) {
   startedAt = null
   uniforms.uFront.value = front
 }
 
-export const start = (time) => { startedAt = time }
+export function start(time, reverse = false) {
+  startedAt = time
+  reversed = reverse
+}
 
 export function update(time) {
   if (startedAt === null) return
   const t = (time - startedAt) / SECONDS
-  uniforms.uFront.value = FRONT_END * THREE.MathUtils.smoothstep(t, 0, 1)
+  const progress = THREE.MathUtils.smoothstep(t, 0, 1)
+  uniforms.uFront.value = FRONT_END * (reversed ? 1 - progress : progress)
   if (t >= 1) startedAt = null
 }
 

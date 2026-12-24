@@ -8,6 +8,7 @@ import * as morph from '../morph.js'
 
 const S = 30 / 4000
 const ANT_LENGTH = 0.2
+const VISIBLE_LENGTH = 0.6 * ANT_LENGTH
 const NORMAL_STEP = 0.08
 const NEAR_ENTER = 3
 const NEAR_LEAVE = 3.5
@@ -69,6 +70,7 @@ export function createCrowd(sim, heightAt) {
   const side = new THREE.Vector3()
   const scale = new THREE.Vector3()
   const shown = createPose()
+  const asked = createPose()
   let renderedTick = -Infinity
 
   function readPose(pose, i, night) {
@@ -138,6 +140,13 @@ export function createCrowd(sim, heightAt) {
   return {
     group,
     jobStrength: materials.uJobStrength,
+    poseOf(id, alpha) {
+      const walker = walkers.get(id)
+      if (!walker) return null
+      const { position, heading, scale: length } = blendPose(asked, walker.from, walker.to, alpha)
+      position.y *= morph.weight(position.x, position.z)
+      return { position, heading, visible: length > VISIBLE_LENGTH }
+    },
     update(alpha, time, camera) {
       materials.uTime.value = time
       followTick()

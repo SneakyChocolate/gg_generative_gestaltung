@@ -66,6 +66,8 @@ export function create(scene, sim, origin, seed) {
   return {
     obstacles: [...scatter.obstacles, ...surroundings.obstacles],
     haze: surroundings.haze,
+    heightAt,
+    antPose: crowd.poseOf,
     setWorldWeight: surroundings.setWeight,
     setFloorMap: (map) => { soil.floorMap.value = map },
     update(alpha, time, camera) {

@@ -8,6 +8,8 @@ import * as station1 from './render/station1.js'
 import * as station2 from './render/station2.js'
 import * as station3 from './render/station3/index.js'
 import * as morph from './render/morph.js'
+import { createDirector } from './director/camera.js'
+import path from './director/path.json'
 
 const SIM_HZ = 30
 const DT = 1 / SIM_HZ
@@ -56,7 +58,8 @@ scene.fog = station3Renderer.haze
 
 station3Renderer.setFloorMap(station2Renderer.floorMap)
 
-const slider = new URLSearchParams(location.search).has('debug') ? document.createElement('input') : null
+const debug = new URLSearchParams(location.search).has('debug')
+const slider = debug ? document.createElement('input') : null
 if (slider) {
   Object.assign(slider, { id: 'front', type: 'range', min: 0, max: morph.FRONT_END + 0.1, step: 'any', value: 0 })
   slider.style.cssText = 'position:fixed;left:2%;bottom:2%;width:96%'
@@ -73,10 +76,50 @@ function applyMorph(time) {
   if (slider) slider.value = front
 }
 
+const director = createDirector(camera, {
+  keyframes: path,
+  sim: sims.colony,
+  heightAt: station3Renderer.heightAt,
+  obstacles: station3Renderer.obstacles,
+  antPose: station3Renderer.antPose,
+  onEvent(event, instant) {
+    if (event !== 'morph' && event !== 'unmorph') return
+    const reverse = event === 'unmorph'
+    if (instant) morph.setFront(reverse ? 0 : morph.FRONT_END)
+    else morph.start(performance.now() / 1000, reverse)
+  },
+})
+
+let riding = false
+function setRiding(next) {
+  if (riding && !next) {
+    controls.target.copy(director.focus)
+    controls.update()
+  }
+  riding = next
+  controls.enabled = !next
+}
+setRiding(!debug)
+
+const keys = {
+  m() {
+    if (morph.uniforms.uFront.value > 0) morph.setFront(0)
+    else morph.start(performance.now() / 1000)
+  },
+  d: () => setRiding(!riding),
+  p: () => { director.paused = !director.paused },
+  c: () => director.add(),
+  e: () => navigator.clipboard.writeText(director.toJson()),
+}
+
 addEventListener('keydown', (event) => {
-  if (event.key !== 'm' && event.key !== 'M') return
-  if (morph.uniforms.uFront.value > 0) morph.setFront(0)
-  else morph.start(performance.now() / 1000)
+  if (event.metaKey || event.ctrlKey || event.altKey) return
+  if (/^[1-9]$/.test(event.key)) {
+    director.jump(Number(event.key) - 1)
+    setRiding(true)
+  } else {
+    keys[event.key.toLowerCase()]?.()
+  }
 })
 
 let station1Seed = seed
@@ -103,7 +146,8 @@ let accumulator = 0
 let lastTime = null
 renderer.setAnimationLoop((now) => {
   const time = now / 1000
-  accumulator += Math.min(time - (lastTime ?? time), MAX_STEPS_PER_FRAME * DT)
+  const elapsed = Math.min(time - (lastTime ?? time), MAX_STEPS_PER_FRAME * DT)
+  accumulator += elapsed
   lastTime = time
   perf.begin()
   perf.time('sim', () => {
@@ -121,7 +165,9 @@ renderer.setAnimationLoop((now) => {
     station1Renderer.update(accumulator / DT, time)
     if (flatView.visible) station2Renderer.update()
     station3Renderer.update(accumulator / DT, time, camera)
-    lights.update(controls.target, camera.position.distanceTo(controls.target))
+    if (riding) director.update(elapsed, accumulator / DT)
+    const focus = riding ? director.focus : controls.target
+    lights.update(focus, camera.position.distanceTo(focus))
     renderer.render(scene, camera)
   })
   perf.end()
