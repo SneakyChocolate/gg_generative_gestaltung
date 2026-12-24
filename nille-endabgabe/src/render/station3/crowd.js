@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { createAntGeometry } from './antGeometry.js'
 import { createAntMaterials } from './antMaterial.js'
+import { antVisibility, nightness } from './nest.js'
 
 const S = 30 / 4000
 const ANT_LENGTH = 0.2
@@ -41,8 +42,9 @@ export function createCrowd(sim, heightAt = () => 0) {
       uTime.value = time
       if (sim.clock.tick === renderedTick) return
       renderedTick = sim.clock.tick
-      const { count, x, y, heading, odometer, gSize, job, carrying } = sim.agents
+      const { count, id, x, y, heading, odometer, gSize, job, carrying } = sim.agents
       const e = NORMAL_STEP
+      const night = nightness(sim.clock, sim.params)
       for (let i = 0; i < count; i++) {
         const length = ANT_LENGTH * gSize[i]
         const px = x[i] * S
@@ -56,7 +58,7 @@ export function createCrowd(sim, heightAt = () => 0) {
         forward.set(Math.cos(heading[i]), 0, Math.sin(heading[i]))
         forward.addScaledVector(up, -forward.dot(up)).normalize()
         side.crossVectors(forward, up)
-        matrix.makeBasis(forward, up, side).scale(scale.setScalar(length)).setPosition(px, groundY, pz)
+        matrix.makeBasis(forward, up, side).scale(scale.setScalar(length * antVisibility(id[i], px, pz, night))).setPosition(px, groundY, pz)
         mesh.setMatrixAt(i, matrix)
         phase.array[i] = ((2 * Math.PI * odometer[i] * S) / (STRIDE * length)) % PHASE_WRAP
         JOB_TINTS[job[i]].toArray(tint.array, i * 3)

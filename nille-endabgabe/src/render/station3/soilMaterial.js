@@ -1,6 +1,7 @@
 // Shader hook after three.js Material.onBeforeCompile, https://threejs.org/docs/#api/en/materials/Material.onBeforeCompile
 import * as THREE from 'three'
 import { mulberry32, noise2, smoothstep } from './noise.js'
+import { ENTRANCES } from './nest.js'
 
 const STATION_SIZE = 30
 const DRY = new THREE.Color('#6b5038')
@@ -20,6 +21,9 @@ const DETAIL_STRENGTH = 0.6
 const TRAIL_DARKEN = 0.65
 const TRAIL_GLOSS = 0.25
 const TRAIL_SMOOTH = 0.8
+
+const ENTRANCE_SHADE = ENTRANCES.map(({ x, z, radius }) =>
+  `outgoingLight *= smoothstep(0.55, 1.05, distance(vTrailUv, vec2(${x.toFixed(4)}, ${z.toFixed(4)}) / ${STATION_SIZE.toFixed(1)} + 0.5) * ${(STATION_SIZE / radius).toFixed(4)});`).join('\n')
 
 export function paintSoil(geometry) {
   const position = geometry.attributes.position
@@ -115,6 +119,7 @@ diffuseColor.rgb *= 1.0 - ${TRAIL_DARKEN} * trail;
 roughnessFactor *= 1.0 - ${TRAIL_GLOSS} * trail;`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 normal = normalize(mix(normal, nonPerturbedNormal, ${TRAIL_SMOOTH} * trail));`)
+      .replace('#include <opaque_fragment>', `${ENTRANCE_SHADE}\n#include <opaque_fragment>`)
   }
   material.customProgramCacheKey = () => 'soil'
   return { material, trail: uniforms.uTrail }

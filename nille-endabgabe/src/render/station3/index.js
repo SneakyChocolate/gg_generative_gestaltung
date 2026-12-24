@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { createHeightField, createTerrainMesh } from './terrain.js'
 import { createScatter } from './scatter.js'
+import { createNest } from './nest.js'
 import { createSoilMaterial, paintSoil } from './soilMaterial.js'
 import { createCrowd } from './crowd.js'
 
@@ -43,7 +44,7 @@ export function create(scene, sim, origin, seed) {
   const trails = createTrailTexture(sim)
   soil.trail.value = trails.texture
   const scatter = createScatter(sim, field, seed)
-  group.add(scatter.group)
+  group.add(scatter.group, createNest(field, seed))
 
   const crowd = createCrowd(sim, heightAt)
   group.add(crowd.mesh)

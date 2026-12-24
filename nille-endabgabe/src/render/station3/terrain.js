@@ -1,6 +1,7 @@
 // Domain warping and fBM after Inigo Quilez, https://iquilezles.org/articles/warp/ and https://iquilezles.org/articles/fbm/
 import * as THREE from 'three'
 import { mulberry32, noise2, smoothstep } from './noise.js'
+import { FLAT_SPOT, flatness, moundHeight } from './nest.js'
 
 const SIZE = 30
 const HALF = SIZE / 2
@@ -31,7 +32,7 @@ export function createHeightField(seed) {
   const ox = random() * SEED_RANGE
   const oz = random() * SEED_RANGE
 
-  function heightAt(x, z) {
+  function groundAt(x, z) {
     const px = x * FREQUENCY + ox
     const pz = z * FREQUENCY + oz
     const qx = fbm(px, pz)
@@ -42,6 +43,13 @@ export function createHeightField(seed) {
     return RIM_HEIGHT + (relief + crumbs - RIM_HEIGHT) * inside
   }
 
+  const flatLevel = groundAt(FLAT_SPOT.x, FLAT_SPOT.z)
+
+  function heightAt(x, z) {
+    const height = groundAt(x, z) + moundHeight(x, z)
+    return height + (flatLevel - height) * flatness(x, z)
+  }
+
   function normalAt(x, z, target = new THREE.Vector3()) {
     const e = NORMAL_STEP
     const dx = (heightAt(x + e, z) - heightAt(x - e, z)) / (2 * e)
@@ -49,7 +57,7 @@ export function createHeightField(seed) {
     return target.set(-dx, 1, -dz).normalize()
   }
 
-  return { heightAt, normalAt }
+  return { heightAt, normalAt, flatness }
 }
 
 export function createTerrainMesh(heightAt, material) {

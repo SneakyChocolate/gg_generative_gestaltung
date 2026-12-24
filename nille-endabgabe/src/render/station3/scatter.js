@@ -84,17 +84,37 @@ function createRocks(sim, field, random) {
   return { mesh, rocks }
 }
 
-function createNeedles(sim, field, rocks, random) {
+export function createNeedleMesh(count) {
   const geometry = new THREE.CylinderGeometry(NEEDLE_RADIUS * 0.3, NEEDLE_RADIUS, NEEDLE_LENGTH, 4).rotateZ(Math.PI / 2)
-  const mesh = new THREE.InstancedMesh(geometry, new THREE.MeshStandardMaterial({ roughness: 0.7, envMapIntensity: 0.1 }), NEEDLE_COUNT)
+  const mesh = new THREE.InstancedMesh(geometry, new THREE.MeshStandardMaterial({ roughness: 0.7, envMapIntensity: 0.1 }), count)
   mesh.castShadow = true
   mesh.receiveShadow = true
-  const along = new THREE.Vector3()
-  const center = new THREE.Vector3()
-  const rotation = new THREE.Quaternion()
-  const matrix = new THREE.Matrix4()
-  const scale = new THREE.Vector3(1, 1, 1)
-  const xAxis = new THREE.Vector3(1, 0, 0)
+  return mesh
+}
+
+const along = new THREE.Vector3()
+const center = new THREE.Vector3()
+const rotation = new THREE.Quaternion()
+const matrix = new THREE.Matrix4()
+const scale = new THREE.Vector3()
+const xAxis = new THREE.Vector3(1, 0, 0)
+
+export function layNeedle(mesh, index, field, { x, z, yaw, stretch, thickness, lift, color }) {
+  const half = stretch * NEEDLE_LENGTH / 2
+  const dx = Math.cos(yaw) * half
+  const dz = Math.sin(yaw) * half
+  const yA = field.heightAt(x - dx, z - dz)
+  const yB = field.heightAt(x + dx, z + dz)
+  const resting = Math.max(field.heightAt(x, z), (yA + yB) / 2)
+  scale.set(stretch, thickness, thickness)
+  along.set(2 * dx, yB - yA, 2 * dz).normalize()
+  center.set(x, resting + NEEDLE_RADIUS + lift, z)
+  mesh.setMatrixAt(index, matrix.compose(center, rotation.setFromUnitVectors(xAxis, along), scale))
+  mesh.setColorAt(index, color)
+}
+
+function createNeedles(sim, field, rocks, random) {
+  const mesh = createNeedleMesh(NEEDLE_COUNT)
   const color = new THREE.Color()
   const longest = NEEDLE_LENGTH * (1 + NEEDLE_LENGTH_SPREAD) / 2
   let placed = 0
@@ -105,18 +125,11 @@ function createNeedles(sim, field, rocks, random) {
     if (Math.hypot(x - sim.nest.x * S, z - sim.nest.y * S) < sim.nest.radius * S + longest) continue
     if (sim.food.some((pallet) => Math.hypot(x - pallet.x * S, z - pallet.y * S) < PALLET_RADIUS + longest)) continue
     if (rocks.some((rock) => Math.hypot(x - rock.x, z - rock.z) < rock.r + longest)) continue
-    scale.x = 1 + NEEDLE_LENGTH_SPREAD * (2 * random() - 1)
-    const half = scale.x * NEEDLE_LENGTH / 2
+    const stretch = 1 + NEEDLE_LENGTH_SPREAD * (2 * random() - 1)
     const yaw = random() * Math.PI * 2
-    const dx = Math.cos(yaw) * half
-    const dz = Math.sin(yaw) * half
-    const yA = field.heightAt(x - dx, z - dz)
-    const yB = field.heightAt(x + dx, z + dz)
-    const resting = Math.max(field.heightAt(x, z), (yA + yB) / 2)
-    along.set(2 * dx, yB - yA, 2 * dz).normalize()
-    center.set(x, resting + NEEDLE_RADIUS, z)
-    mesh.setMatrixAt(placed, matrix.compose(center, rotation.setFromUnitVectors(xAxis, along), scale))
-    mesh.setColorAt(placed, color.lerpColors(NEEDLE_OLD, NEEDLE_FRESH, random() ** 2))
+    color.lerpColors(NEEDLE_OLD, NEEDLE_FRESH, random() ** 2)
+    const thickness = field.flatness(x, z) > 0 ? 0 : 1
+    layNeedle(mesh, placed, field, { x, z, yaw, stretch, thickness, lift: 0, color })
     placed++
   }
   return mesh
