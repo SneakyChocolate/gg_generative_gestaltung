@@ -3,6 +3,7 @@ import { bakeAnt } from './bakeAnt.js'
 import { createAntMaterials, STRIDE } from './antMaterial.js'
 import { antVisibility, nightness } from './nest.js'
 import { nearestFoodKind } from './food.js'
+import { formOf, gasterOf } from './phenotype.js'
 
 const S = 30 / 4000
 const ANT_LENGTH = 0.2
@@ -11,6 +12,7 @@ const NEAR_ENTER = 3
 const NEAR_LEAVE = 3.5
 const LONGEST_VISIBLE_GAP = 4
 const HEADING_FOLLOW = 0.4
+const GASTER_FOLLOW = 0.05
 const GOLDEN_RATIO = 0.618034
 
 const mix = (a, b, t) => a + (b - a) * t
@@ -29,19 +31,22 @@ function blendPose(target, from, to, t) {
 
 function createLevel(geometry, material, shadow, capacity) {
   const mesh = new THREE.InstancedMesh(geometry, material, capacity)
-  const state = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 4), 4).setUsage(THREE.DynamicDrawUsage)
-  geometry.setAttribute('aState', state)
+  const perAnt = (name, itemSize) => {
+    const attribute = new THREE.InstancedBufferAttribute(new Float32Array(capacity * itemSize), itemSize).setUsage(THREE.DynamicDrawUsage)
+    geometry.setAttribute(name, attribute)
+    return attribute
+  }
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
   mesh.frustumCulled = false
   mesh.customDepthMaterial = shadow
   mesh.castShadow = true
   mesh.receiveShadow = true
-  return { mesh, state }
+  return { mesh, state: perAnt('aState', 4), form: perAnt('aForm', 4), gaster: perAnt('aGaster', 1) }
 }
 
-function upload({ mesh, state }) {
+function upload({ mesh, state, form, gaster }) {
   if (mesh.count === 0) return
-  for (const attribute of [mesh.instanceMatrix, state]) {
+  for (const attribute of [mesh.instanceMatrix, state, form, gaster]) {
     attribute.clearUpdateRanges()
     attribute.addUpdateRange(0, mesh.count * attribute.itemSize)
     attribute.needsUpdate = true
@@ -87,19 +92,23 @@ export function createCrowd(sim, heightAt) {
     if (gap === 0) return
     renderedTick = tick
     if (gap < 0 || gap > LONGEST_VISIBLE_GAP) walkers.clear()
-    const { count, id, x, y, gSize, job, carrying } = sim.agents
+    const { count, id, x, y, energy, gSpeed, gSight, gDrunk, gSize, job, carrying } = sim.agents
+    const { genes, E_MAX } = sim.params
     const night = nightness(sim.clock, sim.params)
     for (let i = 0; i < count; i++) {
+      const gaster = gasterOf(energy[i], E_MAX)
       let walker = walkers.get(id[i])
       const isNew = !walker
       if (isNew) {
-        walker = { from: createPose(), to: createPose(), isNear: false, carried: 0, strideLength: STRIDE * ANT_LENGTH * gSize[i], job: job[i], seed: (id[i] * GOLDEN_RATIO) % 1 }
+        const form = formOf({ speed: gSpeed[i], sight: gSight[i], drunk: gDrunk[i], size: gSize[i] }, genes)
+        walker = { from: createPose(), to: createPose(), isNear: false, carried: 0, form, gaster, strideLength: STRIDE * ANT_LENGTH * form.size * form.legs, job: job[i], seed: (id[i] * GOLDEN_RATIO) % 1 }
         walkers.set(id[i], walker)
       }
       [walker.from, walker.to] = [walker.to, walker.from]
       readPose(walker.to, i, night)
       if (!isNew) walker.to.heading = walker.from.heading + turnTo(walker.from.heading, walker.to.heading) * HEADING_FOLLOW
       blendPose(walker.from, isNew ? walker.to : walker.from, walker.to, 1 - 1 / gap)
+      walker.gaster = mix(walker.gaster, gaster, GASTER_FOLLOW)
       if (!carrying[i]) walker.carried = 0
       else if (!walker.carried) walker.carried = 1 + nearestFoodKind(sim.food, x[i], y[i])
       walker.tick = tick
@@ -110,13 +119,16 @@ export function createCrowd(sim, heightAt) {
   function draw(walker, alpha, cameraPosition) {
     const { position, up, heading, odometer, scale: length } = blendPose(shown, walker.from, walker.to, alpha)
     walker.isNear = position.distanceTo(cameraPosition) < (walker.isNear ? NEAR_LEAVE : NEAR_ENTER)
-    const { mesh, state } = walker.isNear ? near : crowd
+    const { mesh, state, form, gaster } = walker.isNear ? near : crowd
+    const { legs, antennae, eyes, head } = walker.form
     up.normalize()
     forward.set(Math.cos(heading), 0, Math.sin(heading))
     forward.addScaledVector(up, -forward.dot(up)).normalize()
     side.crossVectors(forward, up)
     mesh.setMatrixAt(mesh.count, matrix.makeBasis(forward, up, side).scale(scale.setScalar(length)).setPosition(position))
     state.setXYZW(mesh.count, ((odometer * S) / walker.strideLength) % 1, walker.seed, walker.job, walker.carried)
+    form.setXYZW(mesh.count, legs, antennae, eyes, head)
+    gaster.setX(mesh.count, walker.gaster)
     mesh.count++
   }
 

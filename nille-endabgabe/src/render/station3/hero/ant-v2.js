@@ -26,6 +26,8 @@ const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; retu
 const smax = (a, b, k) => -smin(-a, -b, k);
 
 export const TERGITE_FRONT = 0.32, TERGITE_LEN = 0.27;
+export const TROCHANTER_HEIGHT = 0.375;
+export const GASTER_LIFT = 0.45;
 
 export const sphereRays = (widthSegments, heightSegments) => () => new THREE.SphereGeometry(1, widthSegments, heightSegments);
 
@@ -56,6 +58,7 @@ function partSDFs(f) {
       d = smin(d, sdEllipsoid(x, y - 0.02, z, 0.13, 0.14, 0.22), 0.16);
       d = smin(d, sdEllipsoid(x, y, z + 0.27, 0.13, 0.145, 0.17), 0.14);
       d = smin(d, sdEllipsoid(x, y + 0.06, z - 0.5, 0.08, 0.08, 0.12), 0.08);
+      d = smin(d, sdEllipsoid(x, y, z - 0.58, 0.05, 0.05, 0.12), 0.05);
       return d + 0.018 * Math.exp(-(((z + 0.15) / 0.045) ** 2)) * (y > 0 ? 1 : 0.3);
     },
     head(x, y, z) {
@@ -193,10 +196,10 @@ function hairGeo(len) {
   return g;
 }
 
-function clawGeo([radial, tubular]) {
-  const g = new THREE.TorusGeometry(0.022, 0.0045, radial, tubular, Math.PI * 0.8);
-  g.rotateY(Math.PI / 2).rotateX(-Math.PI * 0.15).translate(0, 0.02, -0.02);
-  return withAO(g);
+function clawGeo([radial, tubular], size) {
+  const curve = new THREE.QuadraticBezierCurve3(new V3(), new V3(0.022, 0.018, 0).multiplyScalar(size), new V3(0.042, -0.004, 0).multiplyScalar(size));
+  const thickness = (t) => 0.006 * size * (1 - 0.8 * t);
+  return withAO(sweep(curve, tubular, radial, thickness, thickness));
 }
 
 const n1 = (x) => (Math.sin(x) + 0.5 * Math.sin(2.3 * x + 1.7) + 0.25 * Math.sin(4.7 * x + 0.3)) / 1.75;
@@ -219,7 +222,7 @@ function ik(a, c, la, lb, pole, out) {
 }
 
 export function createAnt(form, presetName, detail = STUDIO_DETAIL) {
-  const f = { head: 1, gaster: 1, legs: 1, ...form };
+  const f = { head: 1, eyes: 1, antennae: 1, gaster: 1, legs: 1, ...form };
   const P = PRESETS[presetName];
   const L = layout(f);
   const sdf = partSDFs(f);
@@ -255,7 +258,8 @@ export function createAnt(form, presetName, detail = STUDIO_DETAIL) {
 
   const root = new THREE.Group();
   const body = new THREE.Group();
-  body.position.y = 0.62;
+  const bodyHeight = 0.62 + TROCHANTER_HEIGHT * (f.legs - 1);
+  body.position.y = bodyHeight;
   root.add(body);
   const mesh = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.receiveShadow = true; return m; };
 
@@ -278,7 +282,7 @@ export function createAnt(form, presetName, detail = STUDIO_DETAIL) {
   const mandibles = [], eyes = [], ocelli = [];
   for (const s of [-1, 1]) {
     const eye = mesh(withAO(new THREE.SphereGeometry(1, ...detail.eye)), mats.eye);
-    eye.scale.set(0.038, 0.058, 0.078).multiplyScalar(hs);
+    eye.scale.set(0.038, 0.058, 0.078).multiplyScalar(hs * f.eyes);
     eye.position.set(s * 0.272 * hs, 0.035 * hs, 0.05 * hs);
     eye.rotation.y = s * 0.3;
     head.add(eye);
@@ -335,6 +339,11 @@ export function createAnt(form, presetName, detail = STUDIO_DETAIL) {
   const restFeet = [[0.72, 0.98], [0.92, 0.12], [0.86, -0.9]];
   const coxaDirs = [[0.35, -0.9, 0.35], [0.45, -0.9, 0], [0.4, -0.9, -0.35]];
   const ankleOffsets = [[-0.16, 0.13, -0.14], [-0.2, 0.13, 0], [-0.16, 0.13, 0.16]];
+  const tarsusPoint = (leg, w, out) => {
+    out.copy(leg.ankleOff).multiplyScalar(1 - w);
+    out.y += Math.sin(Math.PI * w) * 0.035 * lf;
+    return out;
+  };
   const legHairGeo = hairGeo(0.035);
   const segHairs = (segMesh, len, radius, count) => {
     const im = new THREE.InstancedMesh(legHairGeo, hairMat, count);
@@ -351,11 +360,13 @@ export function createAnt(form, presetName, detail = STUDIO_DETAIL) {
   };
   for (const s of [-1, 1]) {
     for (let i = 0; i < 3; i++) {
+      const hip = new V3(s * 0.08, -0.12, [0.28, 0.02, -0.22][i]);
+      const coxaDir = new V3(s * coxaDirs[i][0], coxaDirs[i][1], coxaDirs[i][2]).normalize();
+      const troch = hip.clone().addScaledVector(coxaDir, coxaLen);
+      const home = new V3(s * restFeet[i][0], 0, restFeet[i][1]).sub(troch).multiplyScalar(lf).add(troch).setY(0);
       const leg = {
-        s, i,
-        hip: new V3(s * 0.08, -0.12, [0.28, 0.02, -0.22][i]),
-        coxaDir: new V3(s * coxaDirs[i][0], coxaDirs[i][1], coxaDirs[i][2]).normalize(),
-        rest: new V3(s * restFeet[i][0] * lf, 0, restFeet[i][1] * lf),
+        s, i, hip, coxaDir, home,
+        rest: home.clone(),
         ankleOff: new V3(s * ankleOffsets[i][0], ankleOffsets[i][1], ankleOffsets[i][2]).multiplyScalar(lf),
         phaseOff: ((i + (s > 0 ? 1 : 0)) % 2) * 0.5,
         foot: new V3(), anchor: new V3(), lift: new V3(), planted: false,
@@ -363,17 +374,20 @@ export function createAnt(form, presetName, detail = STUDIO_DETAIL) {
         coxa: mesh(roundSeg(detail.limb, coxaLen, 0.06, 0.045, 0.15), mats.leg),
         femur: mesh(roundSeg(detail.limb, femurLen, 0.046, 0.028, 0.35, 0.75), mats.leg),
         tibia: mesh(roundSeg(detail.limb, tibiaLen, 0.024, 0.026, 0.05), mats.leg),
-        tarsi: tarsLens.map((l, k) => mesh(roundSeg(detail.joint, l, 0.018 - k * 0.0015, 0.014 - k * 0.0012, 0.15), mats.leg)),
+        tarsi: tarsLens.map((l, k) => mesh(roundSeg(detail.joint, l, (0.018 - k * 0.0015) * lf, (0.014 - k * 0.0012) * lf, 0.15), mats.leg)),
       };
       const spur = mesh(withAO(new THREE.ConeGeometry(0.007, 0.06, 6).translate(0, 0.03, 0)), mats.leg);
       spur.position.set(0, tibiaLen * 0.97, 0.012);
       spur.rotation.x = Math.PI * 0.82;
       leg.tibia.add(spur);
       const last = leg.tarsi[leg.tarsi.length - 1];
+      const lastJoint = tarsusPoint(leg, 1 - tarsLens[4] / tarsTotal, new V3());
+      const toLastTarsus = new THREE.Quaternion().setFromUnitVectors(_up, lastJoint.clone().negate().normalize()).invert();
+      const footYaw = Math.atan2(lastJoint.z, -lastJoint.x);
       for (const c of [-1, 1]) {
-        const claw = mesh(clawGeo(detail.claw), mats.leg);
-        claw.position.set(c * 0.006, tarsLens[4], 0);
-        claw.rotation.y = c * 0.25;
+        const claw = mesh(clawGeo(detail.claw, lf), mats.leg);
+        claw.position.y = tarsLens[4];
+        claw.quaternion.copy(toLastTarsus).multiply(new THREE.Quaternion().setFromAxisAngle(_up, footYaw + c * 0.5));
         last.add(claw);
       }
       if (detail.hairs) {
@@ -387,13 +401,14 @@ export function createAnt(form, presetName, detail = STUDIO_DETAIL) {
   }
 
   const antennae = [];
-  const funLens = [0.07, 0.045, 0.046, 0.048, 0.05, 0.052, 0.054, 0.057, 0.06, 0.064, 0.08];
-  const funRadius = (k) => 0.0095 + k * 0.0006 + (k >= 8 ? (k - 7) * 0.0018 : 0);
+  const scapeLen = 0.22 * f.antennae;
+  const funLens = [0.07, 0.045, 0.046, 0.048, 0.05, 0.052, 0.054, 0.057, 0.06, 0.064, 0.08].map((v) => v * f.antennae);
+  const funRadius = (k) => (0.0095 + k * 0.0006 + (k >= 8 ? (k - 7) * 0.0018 : 0)) * f.antennae;
   for (const s of [-1, 1]) {
     antennae.push({
       s,
       socket: new V3(s * 0.075 * hs, 0.065 * hs, 0.17 * hs),
-      scape: [mesh(roundSeg(detail.limb, 0.22, 0.011, 0.012, 0.02), mats.leg), mesh(roundSeg(detail.limb, 0.22, 0.012, 0.015, 0.04), mats.leg)],
+      scape: [[0.011, 0.012, 0.02], [0.012, 0.015, 0.04]].map(([r0, r1, bulge]) => mesh(roundSeg(detail.limb, scapeLen, r0 * f.antennae, r1 * f.antennae, bulge), mats.leg)),
       fun: funLens.map((l, k) => mesh(roundSeg(detail.joint, l, funRadius(k) * 0.85, funRadius(k), 0.3), mats.leg)),
     });
     head.add(...antennae[antennae.length - 1].scape, ...antennae[antennae.length - 1].fun);
@@ -468,18 +483,18 @@ export function createAnt(form, presetName, detail = STUDIO_DETAIL) {
 
     if (state.gait < 0.05 && (state.fidgetTimer -= dt) < 0) {
       const leg = legs[Math.floor(Math.random() * legs.length)];
-      const base = new V3(leg.s * restFeet[leg.i][0] * lf, 0, restFeet[leg.i][1] * lf);
+      const base = leg.home.clone();
       leg.fidget = { t: 0, dur: 0.35, from: leg.foot.clone(), to: base.add(new V3((Math.random() - 0.5) * 0.12, 0, (Math.random() - 0.5) * 0.16)) };
       state.fidgetTimer = 0.8 + Math.random() * 2.5;
     }
 
     const bob = Math.sin(state.phase * Math.PI * 4) * 0.014 * state.gait;
-    body.position.set(0, 0.62 + bob + Math.sin(t * 1.3) * 0.004 * (1 - state.gait), 0);
+    body.position.set(0, bodyHeight + bob + Math.sin(t * 1.3) * 0.004 * (1 - state.gait), 0);
     body.rotation.set(-0.03 + Math.sin(state.phase * Math.PI * 4 + 1) * 0.012 * state.gait, Math.sin(state.phase * Math.PI * 2) * 0.03 * state.gait, Math.sin(state.phase * Math.PI * 2) * 0.035 * state.gait);
     body.updateMatrix();
 
     neck.rotation.set(0.18 + n1(t * 0.45 + 3) * 0.1 + state.gait * 0.08, n1(t * 0.5) * 0.18 * (1 - state.gait * 0.6), n1(t * 0.37 + 9) * 0.05);
-    gasterPivot.rotation.x = -0.12 + n1(t * 0.3 + 7) * 0.05 - bob * 2;
+    gasterPivot.rotation.x = -0.12 + GASTER_LIFT * Math.max(0, 1 - f.legs) + n1(t * 0.3 + 7) * 0.05 - bob * 2;
     gaster.scale.setScalar(1 + Math.sin(t * 1.7) * 0.008);
 
     for (const { s, pivot } of mandibles) {
@@ -502,8 +517,7 @@ export function createAnt(form, presetName, detail = STUDIO_DETAIL) {
       for (let k = 0; k < leg.tarsi.length; k++) {
         acc += tarsLens[k];
         const w = acc / tarsTotal;
-        const next = new V3().lerpVectors(tmp.ankle, footW, w);
-        next.y += Math.sin(Math.PI * w) * 0.035;
+        const next = tarsusPoint(leg, w, new V3()).add(footW);
         place(leg.tarsi[k], prev, next, tarsLens[k]);
         prev = next;
       }
@@ -515,8 +529,8 @@ export function createAnt(form, presetName, detail = STUDIO_DETAIL) {
       const yaw = 0.48 + n1(t * 0.8 + s * 10) * 0.22 + Math.sin(state.phase * Math.PI * 2 + (s > 0 ? Math.PI : 0)) * 0.25 * w;
       const pitch = 0.6 + n1(t * 0.6 + s * 4) * 0.14 - w * 0.1;
       const dirOf = (yw, pt) => new V3(s * Math.sin(yw) * Math.cos(pt), Math.sin(pt), Math.cos(yw) * Math.cos(pt));
-      const mid = a.socket.clone().addScaledVector(dirOf(yaw, pitch), 0.22);
-      const elbow = mid.clone().addScaledVector(dirOf(yaw + 0.06, pitch - 0.14), 0.22);
+      const mid = a.socket.clone().addScaledVector(dirOf(yaw, pitch), scapeLen);
+      const elbow = mid.clone().addScaledVector(dirOf(yaw + 0.06, pitch - 0.14), scapeLen);
       place(a.scape[0], a.socket, mid);
       place(a.scape[1], mid, elbow);
       let yaw2 = 0.1 + n1(t * 1.1 + s * 6) * 0.2;

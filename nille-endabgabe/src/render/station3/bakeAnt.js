@@ -58,14 +58,14 @@ const tergiteRings = (offsets) => [0, 1, 2, 3].flatMap((k) => offsets.map((offse
 const DETAIL = {
   near: {
     gaster: ringRays(32, [0.62, 0.56, 0.49, 0.42, 0.36, ...tergiteRings([-0.004, 0.012, 0.025, 0.09, 0.18]).filter((z) => z > -0.58)]),
-    meso: ringRays(20, [0.52, 0.47, 0.42, 0.36, 0.29, 0.21, 0.13, 0.05, -0.02, -0.07, -0.11, -0.15, -0.19, -0.23, -0.29, -0.35, -0.4]),
+    meso: ringRays(20, [0.67, 0.6, 0.54, 0.47, 0.42, 0.36, 0.29, 0.21, 0.13, 0.05, -0.02, -0.07, -0.11, -0.15, -0.19, -0.23, -0.29, -0.35, -0.4]),
     petiole: sphereRays(16, 12), head: sphereRays(36, 24), normalStep: 0.008,
     limb: [4, 8], joint: [1, 6], eye: [14, 10], ocellus: [6, 4], mandible: [8, 6], teeth: 6, claw: [3, 4], crumb: [20, 14], chains: false,
   },
   crowd: {
     gaster: ringRays(12, [0.6, 0.46, ...tergiteRings([-0.004, 0.03]), -0.56]),
-    meso: ringRays(8, [0.5, 0.38, 0.24, 0.06, -0.07, -0.15, -0.23, -0.36]),
-    petiole: sphereRays(6, 6), head: sphereRays(14, 10), normalStep: 0.02,
+    meso: ringRays(8, [0.62, 0.5, 0.38, 0.24, 0.06, -0.07, -0.15, -0.23, -0.36]),
+    petiole: sphereRays(8, 6), head: sphereRays(14, 10), normalStep: 0.02,
     limb: [1, 3], joint: [1, 3], eye: [6, 4], ocellus: [3, 2], mandible: [3, 3], teeth: 0, claw: [3, 2], crumb: [8, 6], chains: true,
   },
 }
@@ -236,6 +236,7 @@ export function bakeAnt(level) {
       trochanters: legs.map(({ femur }) => toColony(startOf(femur))),
       knees: legs.map(({ tibia }) => toColony(startOf(tibia))),
       ankles: legs.map(({ tarsi }) => toColony(startOf(tarsi[0]))),
+      neck: toColony(headPivot),
       elbows: antennae.map(({ fun }) => toColony(startOf(fun[0]))),
       gasterFrame,
     },

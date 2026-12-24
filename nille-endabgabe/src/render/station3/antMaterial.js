@@ -2,12 +2,12 @@
 // Foot path, two-bone IK and cuticle after hero/ant-v2.js and hero/ant-material-v2.js
 // Translucency after Barré-Brisebois & Bouchard 2011, Approximating Translucency for a Fast, Cheap and Convincing Subsurface Scattering Look, GDC
 import * as THREE from 'three'
-import { PRESETS, TERGITE_FRONT, TERGITE_LEN } from './hero/ant-v2.js'
+import { GASTER_LIFT, PRESETS, TERGITE_FRONT, TERGITE_LEN, TROCHANTER_HEIGHT } from './hero/ant-v2.js'
 import { GLSL_CUTICLE } from './hero/ant-material-v2.js'
 import { PART, PRESET_NAME, STUDIO_LENGTH } from './bakeAnt.js'
 
 const DUTY = 0.55
-const STANCE_TRAVEL = 0.25
+const STANCE_TRAVEL = 0.245
 export const STRIDE = STANCE_TRAVEL / DUTY
 const LIFT = 0.038
 const TUCK = 0.016
@@ -62,11 +62,18 @@ attribute float aPart;
 attribute float aLimb;
 attribute vec3 aPivot;
 attribute vec4 aState;
+attribute vec4 aForm;
+attribute float aGaster;
 uniform float uTime;
 uniform vec3 uTrochanters[6];
 uniform vec3 uKnees[6];
 uniform vec3 uAnkles[6];
 uniform vec3 uElbows[2];
+uniform vec3 uNeck;
+#define legScale aForm.x
+#define antennaScale aForm.y
+#define eyeScale aForm.z
+#define headScale aForm.w
 
 bool isPart(int part) { return int(aPart + 0.5) == part; }
 bool isCrumb() { return isPart(${PART.crumb}); }
@@ -94,12 +101,13 @@ vec3 footShift(int leg) {
 vec3 swayed(vec3 p) {
   float turn = 2.0 * PI * aState.x;
   vec3 sway = vec3(${glsl(SWAY[0])}, ${glsl(SWAY[1])}, 0.0) * sin(turn);
-  return p + cross(sway, p - vec3(0.0, ${glsl(BODY_HEIGHT)}, 0.0)) + vec3(0.0, ${glsl(BOB)} * sin(2.0 * turn), 0.0);
+  float rise = ${glsl(TROCHANTER_HEIGHT / STUDIO_LENGTH)} * (legScale - 1.0);
+  return p + cross(sway, p - vec3(0.0, ${glsl(BODY_HEIGHT)}, 0.0)) + vec3(0.0, ${glsl(BOB)} * sin(2.0 * turn) + rise, 0.0);
 }
 
 vec3 kneeBetween(vec3 trochanter, vec3 ankle, vec3 restTrochanter, vec3 restKnee, vec3 restAnkle) {
-  float femur = distance(restTrochanter, restKnee);
-  float tibia = distance(restKnee, restAnkle);
+  float femur = legScale * distance(restTrochanter, restKnee);
+  float tibia = legScale * distance(restKnee, restAnkle);
   vec3 along = ankle - trochanter;
   float reach = min(length(along), femur + tibia - 1e-4);
   along = normalize(along);
@@ -110,28 +118,37 @@ vec3 kneeBetween(vec3 trochanter, vec3 ankle, vec3 restTrochanter, vec3 restKnee
   return trochanter + femur * (along * cosine + normalize(bend) * sqrt(1.0 - cosine * cosine));
 }
 
+vec3 besideTrochanter(vec3 p, vec3 trochanter) {
+  trochanter.y = 0.0;
+  return trochanter + (p - trochanter) * legScale;
+}
+
+vec3 stretched(vec3 v, vec3 along) {
+  return v + along * dot(v, along) * (legScale - 1.0);
+}
+
 void poseLeg(inout vec3 p, inout vec3 n) {
   int leg = int(aLimb + 0.5);
-  vec3 shift = footShift(leg);
+  vec3 shift = footShift(leg) * legScale;
+  vec3 restTrochanter = uTrochanters[leg];
   if (isPart(${PART.tarsus})) {
-    p += shift;
+    p = besideTrochanter(p, restTrochanter) + shift;
     return;
   }
-  vec3 restTrochanter = uTrochanters[leg];
   vec3 restKnee = uKnees[leg];
   vec3 restAnkle = uAnkles[leg];
   vec3 trochanter = swayed(restTrochanter);
-  vec3 ankle = restAnkle + shift;
+  vec3 ankle = besideTrochanter(restAnkle, restTrochanter) + shift;
   vec3 knee = kneeBetween(trochanter, ankle, restTrochanter, restKnee, restAnkle);
   if (isPart(${PART.femur})) {
     vec3 from = normalize(restKnee - restTrochanter);
     vec3 to = normalize(knee - trochanter);
-    p = trochanter + turnBetween(p - restTrochanter, from, to);
+    p = trochanter + turnBetween(stretched(p - restTrochanter, from), from, to);
     n = turnBetween(n, from, to);
   } else {
     vec3 from = normalize(restAnkle - restKnee);
     vec3 to = normalize(ankle - knee);
-    p = knee + turnBetween(p - restKnee, from, to);
+    p = knee + turnBetween(stretched(p - restKnee, from), from, to);
     n = turnBetween(n, from, to);
   }
 }
@@ -146,8 +163,19 @@ void poseAntenna(inout vec3 p, inout vec3 n) {
     p = elbow + turnAround(p - elbow, vec3(0.0, 0.0, 1.0), pitch);
     n = turnAround(n, vec3(0.0, 0.0, 1.0), pitch);
   }
-  p = aPivot + turnAround(p - aPivot, vec3(0.0, 1.0, 0.0), yaw);
+  p = aPivot + turnAround(p - aPivot, vec3(0.0, 1.0, 0.0), yaw) * antennaScale;
   n = turnAround(n, vec3(0.0, 1.0, 0.0), yaw);
+}
+
+void shapeBody(inout vec3 p, inout vec3 n) {
+  if (isPart(${PART.gaster})) {
+    float lift = -${glsl(GASTER_LIFT)} * max(0.0, 1.0 - legScale);
+    p = aPivot + turnAround(p - aPivot, vec3(0.0, 0.0, 1.0), lift) * aGaster;
+    n = turnAround(n, vec3(0.0, 0.0, 1.0), lift);
+  }
+  if (isPart(${PART.eye})) p = aPivot + (p - aPivot) * eyeScale;
+  if (isPart(${PART.head}) || isPart(${PART.eye}) || isPart(${PART.mandible})) p = uNeck + (p - uNeck) * headScale;
+  if (isCrumb() || aLimb > 5.5) p += (aPivot - uNeck) * (headScale - 1.0);
 }
 
 void poseAnt(inout vec3 p, inout vec3 n) {
@@ -164,6 +192,7 @@ void poseAnt(inout vec3 p, inout vec3 n) {
     return;
   }
   if (aLimb > 5.5) poseAntenna(p, n);
+  shapeBody(p, n);
   p = swayed(p);
 }
 `
@@ -309,7 +338,7 @@ poseAnt(transformed, outward);
 if (aLimb > -0.5) transformed += outward * ${glsl(LIMB_SHADOW_MARGIN)};
 `
 
-export function createAntMaterials({ trochanters, knees, ankles, elbows, gasterFrame }) {
+export function createAntMaterials({ trochanters, knees, ankles, neck, elbows, gasterFrame }) {
   const uTime = { value: 0 }
   const uJobStrength = { value: 0 }
   const uniforms = {
@@ -319,6 +348,7 @@ export function createAntMaterials({ trochanters, knees, ankles, elbows, gasterF
     uKnees: { value: knees },
     uAnkles: { value: ankles },
     uElbows: { value: elbows },
+    uNeck: { value: neck },
     uGasterFrame: { value: gasterFrame },
   }
 
