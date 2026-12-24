@@ -1,31 +1,31 @@
-# NS-062 README und Doku des Regelsystems
+# NS-062 README and docs for the rule system
 
-Meilenstein: M7 · Kategorie: doku · Priorität: P0 · Größe: M · Bearbeiter: agent + mensch · Abhängig von: NS-052
+Milestone: M7 · Category: docs · Priority: P0 · Size: M · Assignee: agent + human · Depends on: NS-052
 
-## Ziel
+## Goal
 
-Ein README, mit dem der Dozent die Arbeit ohne Vortrag versteht: Idee, Regelsystem, was Zufall ist und was fest, Quellen, Bedienung.
+A README with which the lecturer understands the work without a talk: idea, rule system, what is random and what is fixed, sources, operation.
 
-## Kontext
+## Context
 
-Die Aufgabe fragt ausdrücklich: Ausgangsmaterial, was bleibt und was sich ändert, Regeln, Beziehungen, Zufall vs. Gesetz, Veränderung über die Zeit. Das Konzept beantwortet das schon größtenteils (`../ressources/konzept.md`). Die Paper-Notizen liegen in `../ressources/papers/`.
+The assignment explicitly asks for: starting material, what stays and what changes, rules, relationships, chance vs. law, change over time. The concept already answers most of this (`../ressources/konzept.md`). The paper notes are in `../ressources/papers/`.
 
-## Umsetzung
+## Implementation
 
-Abschnitte:
+Sections:
 
-1. Idee in 3 Sätzen + ein Standbild pro Station
-2. Ausgangsmaterial: das eigene Projekt Natural Selection (2022 → 2024 → heute), Link zum Repo
-3. Regelsystem in einem Diagramm + max. 10 Sätzen (Sensoren, Pheromone, Energie, Tag/Nacht, Vererbung)
-4. Zufall vs. fest (Tabelle aus dem Konzept, aktualisiert)
-5. Bedienung: Öffnen, Debug-Tasten, `?seed=`
-6. Technik: Three.js, Sim in JS (bzw. WASM), Performance-Zahlen aus NS-023
-7. Quellen: alle Paper mit einer Zeile, wofür sie genutzt wurden
-8. Was neu ist gegenüber dem Original (Selektion erstmals vollständig)
+1. Idea in 3 sentences + one still per station
+2. Starting material: own project Natural Selection (2022 → 2024 → today), link to the repo
+3. Rule system in one diagram + max. 10 sentences (sensors, pheromones, energy, day/night, inheritance)
+4. Random vs. fixed (table from the concept, updated)
+5. Operation: opening, debug keys, `?seed=`
+6. Technology: Three.js, sim in JS (or WASM), performance numbers from NS-023
+7. Sources: all papers with one line each on what they were used for
+8. What is new compared to the original (selection fully for the first time)
 
-**Mensch** schreibt Abschnitt 1 und 2 selbst oder überarbeitet sie. Persönliche Stimme.
+**Human** writes sections 1 and 2 themselves or revises them. Personal voice.
 
-## Fertig, wenn
+## Done when
 
-- [ ] README im ZIP, Bilder eingebettet oder daneben
-- [ ] Gegengelesen von jemandem, der das Projekt nicht kennt
+- [ ] README in the ZIP, images embedded or next to it
+- [ ] Proofread by someone who does not know the project

@@ -1,30 +1,30 @@
-# NS-052 Vergleichsbild am Ende
+# NS-052 Comparison image at the end
 
-Meilenstein: M6 · Kategorie: director · Priorität: P1 · Größe: M · Bearbeiter: agent · Abhängig von: NS-051, NS-106 · ⚠ NS-106
+Milestone: M6 · Category: director · Priority: P1 · Size: M · Assignee: agent · Depends on: NS-051, NS-106 · ⚠ NS-106
 
-## Ziel
+## Goal
 
-Am Ende der Fahrt sieht man alle drei Stationen nebeneinander von oben, jede zeigt, was sie hinterlassen hat: Spuren und die Endverteilung der Gene. Vorher und nachher auf einen Blick.
+At the end of the ride all three stations are seen side by side from above; each shows what it has left behind: trails and the final distribution of genes. Before and after at a glance.
 
-## Kontext
+## Context
 
-Konzept, Abschluss: „Nach den drei Stationen fährt die Kamera hoch und zeigt alle drei Stationen nebeneinander von oben. Zu sehen ist, was jede Version hinterlassen hat: Bewegungs- bzw. Pheromonspuren und die Endverteilung der Stats.“
-**Wie das genau aussieht, ist offen** und wird in NS-106 von Philipp entschieden. Dieses Ticket erst starten, wenn dort eine Skizze oder Beschreibung steht. Der Default unten ist ein Vorschlag.
+Concept, conclusion: "After the three stations, the camera rises and shows all three stations side by side from above. What each version left behind is visible: movement or pheromone trails and the final distribution of the stats."
+**How exactly this looks is open** and will be decided by Philipp in NS-106. Start this ticket only once a sketch or description exists there. The default below is a proposal.
 
-## Umsetzung (Default-Vorschlag)
+## Implementation (default proposal)
 
-- Beim Anfahren des letzten Keyframes blendet über 2 s auf jeder Station die Besuchskarte (NS-051) ein, im Stil der Station:
-  - S1: dunkelgrüne Kreise-Dichte auf grünem Grund
-  - S2: weiß-blaue Heatmap
-  - S3: Pfade im Boden kräftiger (`uTrail` auf Besuchskarte umschalten)
-- Unter jeder Station ein kleines Histogramm pro Gen (aus `stats.histogram`), als flaches Panel im Stil von Station 1, damit sich die Verteilungen vergleichen lassen.
-- Die Agenten laufen weiter, werden aber halb transparent.
+- When the last keyframe is reached, over 2 s the visit map (NS-051) fades in on each station, in the style of that station:
+  - S1: dark green circle density on green ground
+  - S2: white-blue heatmap
+  - S3: trails in the ground stronger (switch `uTrail` to the visit map)
+- Under each station a small histogram per gene (from `stats.histogram`), as a flat panel in the style of station 1, so the distributions can be compared.
+- The ants keep walking but become half transparent.
 
-## Dateien
+## Files
 
-Neu: `src/director/finale.js`. Geändert: Renderer der Stationen (Umschalter Karte/Feld).
+New: `src/director/finale.js`. Changed: station renderers (toggle map/field).
 
-## Fertig, wenn
+## Done when
 
-- [ ] Bild von oben: alle drei Hinterlassenschaften lesbar ohne Erklärung (Test: jemand, der das Projekt nicht kennt)
-- [ ] Zwei Seeds nebeneinander: sichtbar verschiedene Endbilder
+- [ ] Image from above: all three legacies readable without explanation (test: someone who does not know the project)
+- [ ] Two seeds side by side: visibly different final images

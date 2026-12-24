@@ -1,57 +1,58 @@
-# NS-017 Station 1 (2022): nur Kreise
+# NS-017 Station 1 (2022): circles only
 
-Meilenstein: M2 · Kategorie: render-s1 · Priorität: P0 · Größe: M · Bearbeiter: agent · Abhängig von: NS-009, NS-016
+Milestone: M2 · Category: render-s1 · Priority: P0 · Size: M · Assignee: agent · Depends on: NS-009, NS-016
 
-## Ziel
+## Goal
 
-Station 1 sieht aus wie die erste JS-Version von 2022: flach, Kreise, grün. Gezeichnet aus der echten Sim-Instanz `s1`.
+Station 1 looks like the first JS version from 2022: flat, circles, green. Drawn from the real sim instance `s1`.
 
-## Kontext
+## Context
 
-Kein Code, keine Screenshots von 2022 erhalten. Nachbau nach Beschreibung (Konzept, Station 1):
+No code, no screenshots from 2022 preserved. Rebuilt from description (concept, station 1):
 
-- Hintergrund grün, darüber ein sehr dezentes Raster in etwas dunklerem Grün
-- Nest: Kreis mit Rand in der Mitte (früher ein Smiley, bewusst weggelassen)
-- Stants: Kreise mit Rand, ~50
-- Pheromone: transparente Kreise, die mit der Zeit kleiner und durchsichtiger werden
-- Kein Licht, kein Effekt. Optional ein Ruckeln als Zitat des damaligen Laggens
-Erste Annäherung existiert in `../demo.html` (`drawS1`). Farben dort sind ein guter Start.
+- Background green, over it a very subtle grid in a slightly darker green
+- Nest: circle with edge in the middle (earlier a smiley, deliberately left out)
+- Stants: circles with edge, ~50
+- Pheromones: transparent circles that get smaller and more transparent over time
+- No light, no effect. Optionally a stutter, quoting the lag of the time
 
-## Umsetzung
+First approximation exists in `../demo.html` (`drawS1`). Colors there are a good starting point.
 
-- Canvas 2D 1024×1024 → `CanvasTexture` auf Plane 30×30, `MeshBasicMaterial({ toneMapped: false })`.
-- Pheromon-Kreise sind **nur Darstellung**: Der Renderer merkt sich alle 0.25 s die Agenten-Positionen als Kreise mit `life = 1`, die in ~3 s auf 0 gehen (Radius `3 + life·9` px, Alpha `life·0.35`). Das Grid der Sim wird hier nicht gezeichnet, weil 2022 so aussah.
-- Textur-Update nur alle 3 Frames (~40 fps bei 120 Hz) als leichtes Ruckeln. Wert `JITTER_EVERY` am Dateikopf.
-- Positionen zwischen zwei Sim-Ticks nicht interpolieren (Absicht, Zitat).
+## Implementation
 
-## Dateien
+- Canvas 2D 1024×1024 → `CanvasTexture` on plane 30×30, `MeshBasicMaterial({ toneMapped: false })`.
+- Pheromone circles are **display only**: the renderer stores the agent positions every 0.25 s as circles with `life = 1`, which fade to 0 in ~3 s (radius `3 + life·9` px, alpha `life·0.35`). The sim grid is not drawn here, because 2022 looked like that.
+- Texture update only every 3 frames (~40 fps at 120 Hz) as a light stutter. Value `JITTER_EVERY` at the top of the file.
+- Do not interpolate positions between two sim ticks (intentional, quote).
 
-Neu: `src/render/station1.js`. Geändert: `src/main.js`.
+## Files
 
-## Fertig, wenn
+New: `src/render/station1.js`. Changed: `src/main.js`.
 
-- [x] Station 1 zeigt Nest, Pallets, Kreise, verblassende Pheromon-Kreise
-- [x] Population stirbt typischerweise aus, danach Neustart der s1-Sim nach 3 s (nur Station 1)
-- [x] Screenshot ins Ergebnis, Vergleich mit `../demo.html`
+## Done when
 
-## Ergebnis
+- [x] Station 1 shows nest, pallets, circles, fading pheromone circles
+- [x] Population typically dies out, then restart of the s1 sim after 3 s (station 1 only)
+- [x] Screenshot in the result, comparison with `../demo.html`
 
-**Dateien:** neu `src/render/station1.js`, geändert `src/main.js` (Station 1 nutzt `station1.create` statt Placeholder und graue Fläche; `restartExtinctStation1()` setzt die s1-Sim 3 s Sim-Zeit (90 Ticks) nach dem Aussterben mit `seed + 1`, `seed + 2` … neu auf).
+## Result
 
-**Umsetzung:** Canvas 1024×1024 → `CanvasTexture` auf einer Plane 30×30, `MeshBasicMaterial({ toneMapped: false })`. Gezeichnet werden grüner Grund mit dezentem Raster (64 px), Pallets (Radius nach Restmenge), das Nest mit Rand, die Pheromon-Kreise und die Ameisen als weiße Kreise mit dunklem Rand. Die Farben stammen aus `drawS1` in `demo.html`. Die Pheromon-Kreise sind reine Darstellung: Alle 0,25 s Sim-Zeit wird jede Agentenposition gespeichert, nach 3 s verschwindet sie. Gezeichnet wird nur jeden 3. Frame (`JITTER_EVERY = 3`), ohne Interpolation. Ein Reset der Sim erkennt der Renderer an einem neuen `sim.agents`-Objekt und leert dann die Pheromon-Kreise.
+**Files:** new `src/render/station1.js`, changed `src/main.js` (station 1 uses `station1.create` instead of the placeholder and grey surface; `restartExtinctStation1()` re-creates the s1 sim 3 s sim time (90 ticks) after extinction with `seed + 1`, `seed + 2` … ).
 
-**Geprüft:**
+**Implementation:** Canvas 1024×1024 → `CanvasTexture` on a plane 30×30, `MeshBasicMaterial({ toneMapped: false })`. Drawn are: green ground with subtle grid (64 px), pallets (radius by remaining amount), the nest with edge, the pheromone circles and the ants as white circles with dark edge. The colors come from `drawS1` in `demo.html`. The pheromone circles are pure display: every 0.25 s of sim time each agent position is stored, after 3 s it disappears. Drawn only every 3rd frame (`JITTER_EVERY = 3`), without interpolation. A reset of the sim is detected by the renderer by a new `sim.agents` object, and then clears the pheromone circles.
 
-- Eigenes Playwright-Skript mit Station 1 allein, s1 Seed 1 (Nah- und Draufsicht): Nest, 31 Pallets, Ameisen und blaue, verblassende Kreise sind zu sehen. Nach dem Aussterben bleiben nur Nest und Pallets übrig. Keine Fehler.
-- Echte Seite `?seed=1`, Kamera per Shift-Drag und Mausrad auf Station 1 gestellt, alle ~6 s ein Screenshot über 99 s: Bei 41 s lebt noch 1 Ameise. Bei 47 s gibt es eine neue Population mit neuer Pallet-Verteilung und leeren Diagrammen. Danach stirbt sie wieder aus. `tools/record.mjs 15` lief ohne Console-Fehler.
-- Kosten (Chrome headless, ANGLE Metal, M1 Max, Median mit erzwungenem GPU-Sync): nur Rendern 0,5 ms, Rendern mit Neuzeichnen und Upload der 1024er-Textur 1,2–1,3 ms. Das Neuzeichnen kostet also etwa 0,7 ms, und zwar nur in jedem 3. Frame. Mipmaps an oder aus macht keinen messbaren Unterschied. Draw-Calls von Station 1 inklusive Diagrammen: konstant 4.
+**Checked:**
+
+- Own Playwright script with station 1 alone, s1 seed 1 (close-up and top view): nest, 31 pallets, ants and blue, fading circles are visible. After extinction only nest and pallets remain. No errors.
+- Real page `?seed=1`, camera set to station 1 via Shift-drag and mouse wheel, screenshot every ~6 s over 99 s: at 41 s 1 ant still alive. At 47 s a new population with new pallet distribution and empty charts. Then it dies out again. `tools/record.mjs 15` ran without console errors.
+- Cost (Chrome headless, ANGLE Metal, M1 Max, median with forced GPU sync): rendering alone 0.5 ms, rendering with redraw and upload of the 1024 texture 1.2–1.3 ms. The redraw therefore costs about 0.7 ms, and only in every 3rd frame. Mipmaps on or off makes no measurable difference. Draw calls of station 1 including charts: constant 4.
 
 **Screenshot:** [img/NS-017-station1.png](../img/NS-017-station1.png)
 
-**Vergleich mit `demo.html`:** Grund, Raster, Pallet-, Nest-, Pheromon- und Ameisenfarben sowie der Stil (Kreise mit Rand) sind gleich. Unterschiede: Die Daten kommen aus der echten s1-Sim (31 Pallets statt 5, Nestgröße aus `nest.radius`, keine Welt ohne Rand). Die Pheromon-Kreise entstehen regelmäßig alle 0,25 s statt zufällig.
+**Comparison with `demo.html`:** Ground, grid, pallet, nest, pheromone and ant colors as well as the style (circles with edge) are the same. Differences: the data come from the real s1 sim (31 pallets instead of 5, nest size from `nest.radius`, no world without edge). The pheromone circles arise regularly every 0.25 s instead of randomly.
 
-**Abweichung:** Die Pixelmaße im Ticket (Pheromon-Radius `3 + life·9`) stammen vom 512er-Canvas der Demo. Auf 1024 px habe ich sie verdoppelt (`6 + life·18`, Ameise 10 px, Pallet 18 px), damit die Proportionen der Demo erhalten bleiben. Der Neustart liegt in `main.js`, damit der Renderer die Sim nur liest.
+**Deviation:** The pixel sizes in the ticket (pheromone radius `3 + life·9`) come from the 512 canvas of the demo. At 1024 px I doubled them (`6 + life·18`, ant 10 px, pallet 18 px) to keep the proportions of the demo. The restart is in `main.js` so that the renderer only reads the sim.
 
-**Beobachtung Sim (nicht angefasst):** s1 stirbt bei Seed 1–3 an Tag 7–8 aus (Seed 1 aktuell: 50, 49, 35, 15, 8, 2, 0). Es gibt kaum Geburten, und die meisten Ameisen bleiben am Nest. Während meiner Arbeit hat NS-016 `params.js` geändert (11:04), dadurch haben sich die Zahlen zwischen zwei Läufen verschoben.
+**Observation on sim (not touched):** s1 dies out at seeds 1–3 on days 7–8 (seed 1 currently: 50, 49, 35, 15, 8, 2, 0). There are hardly any births, and most ants stay at the nest. While I was working, NS-016 changed `params.js` (11:04), so the numbers shifted between two runs.
 
-**Offen:** Ob die Pixelmaße bleiben sollen, entscheidet der Review. Der Untertitel „2022 · JavaScript · 50 Entities“ ist nicht Teil dieses Tickets.
+**Open:** Whether the pixel sizes stay is for the review to decide. The subtitle „2022 · JavaScript · 50 Entities“ is not part of this ticket.

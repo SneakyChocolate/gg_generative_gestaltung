@@ -1,24 +1,24 @@
-# NS-071 Spinne als Räuber (optional)
+# NS-071 Spider as predator (optional)
 
-Meilenstein: optional · Kategorie: sim + render-s3 · Priorität: P2 (P1, falls NS-101 „Punkt zählt“ ergibt) · Größe: L · Bearbeiter: agent · Abhängig von: NS-101, NS-037
+Milestone: optional · Category: sim + render-s3 · Priority: P2 (P1 if NS-101 finds that the point counts) · Size: L · Assignee: agent · Depends on: NS-101, NS-037
 
-## Ziel
+## Goal
 
-Eine Spinne jagt in Station 3, Ameisen fliehen. Deckt den Bewertungspunkt „Fluchtverhalten / Jagdverhalten“ ab.
+A spider hunts in station 3, ants flee. Covers the assessment point "flight behavior / hunting behavior".
 
-## Kontext
+## Context
 
-Entscheidung vom 2026-12-19: **kein Räuber**, Selektion nur über Futter und Hunger. Die Bewertung nennt aber „Fluchtverhalten vor Raubfischen / Jagdverhalten“ als 1 von 5 Punkten (vermutlich aus HA5 kopiert). Nur umsetzen, wenn NS-101 ergibt, dass der Punkt zählt.
-Vorbild aus HA5 (`../../ha5/`, `../../ha5/zig-implementation.md`): vorausschauende Jagd auf die nächste Beute, Räuber schneller, aber weniger wendig. `spiderGeometry()` gibt es in `../mockups/shared.js`.
+Decision of 2026-12-19: **no predator**, selection only via food and hunger. The assessment however names "flight from predatory fish / hunting behavior" as 1 of 5 points (probably copied from HA5). Only implement if NS-101 shows that the point counts.
+Model from HA5 (`../../ha5/`, `../../ha5/zig-implementation.md`): anticipatory hunt of the next prey, predator faster but less agile. `spiderGeometry()` exists in `../mockups/shared.js`.
 
-## Umsetzung (Skizze, vor Start verfeinern)
+## Implementation (sketch, refine before start)
 
-- Sim: ein Räuber-Agent in s3 (eigene kleine Struktur, nicht in `agents`), Pursuit (Reynolds) auf die nächste Ameise in Sichtweite, Fressradius, Abklingzeit.
-- Ameisen: Flucht (Reynolds Flee/Evade), wenn Spinne in `gSight`, überlagert alle anderen Ziele. Gefressen = Tod, zählt in `deaths`.
-- Neues Gen-Thema: Sicht lohnt sich jetzt doppelt → Selektion wird interessanter.
-- Render: Spinne als Modell mit Laufanimation (8 Beine, Gang: abwechselnde Vierergruppen).
-- Konzept-Regel: „Rot = Gefahr“.
+- Sim: one predator agent in s3 (own small structure, not in `agents`), pursuit (Reynolds) toward the nearest ant in sight, catch radius, cooldown.
+- Ants: flight (Reynolds flee/evade) when a spider is in `gSight`, overrides all other goals. Eaten = death, counts in `deaths`.
+- New gene theme: sight now pays off twice → selection becomes more interesting.
+- Render: spider as a model with walking animation (8 legs, gait: alternating groups of four).
+- Concept rule: "Red = danger".
 
-## Quellen
+## Sources
 
 - Reynolds 1999: Pursuit, Evasion, Flee

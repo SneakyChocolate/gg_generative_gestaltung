@@ -1,95 +1,95 @@
-# NS-036 Laufanimation: Dreifußgang im Vertex-Shader
+# NS-036 Walk animation: tripod gait in the vertex shader
 
-Meilenstein: M4 · Kategorie: render-s3 · Priorität: P0 · Größe: M · Bearbeiter: agent · Abhängig von: NS-035, NS-108
+Milestone: M4 · Category: render-s3 · Priority: P0 · Size: M · Assignee: agent · Depends on: NS-035, NS-108
 
-## Ziel
+## Goal
 
-Hunderte Ameisen laufen sichtbar mit Beinen, ohne dass die Füße über den Boden rutschen. Ruhende Ameisen stehen still. Alles auf der GPU, ein Draw-Call.
+Hundreds of ants walk visibly on their legs without their feet sliding over the ground. Resting ants stand still. Everything runs on the GPU, in one draw call.
 
-## Kontext
+## Context
 
-Insekten laufen im **Dreifußgang (Tripod Gait):** Zwei Dreiecke aus Beinen wechseln sich ab. Gruppe A = L1, R2, L3, Gruppe B = R1, L2, R3, um eine halbe Periode versetzt. Gelesen in NS-108.
-Damit die Füße nicht rutschen, hängt die Phase an der **zurückgelegten Strecke** (`odometer` aus der Sim), nicht an der Zeit.
-Die Geometrie hat `aLimb` und `aPivot` (NS-035).
+Insects walk in the **tripod gait:** two triangles of legs alternate. Group A = L1, R2, L3, group B = R1, L2, R3, offset by half a period. Read in NS-108.
+To stop the feet sliding, the phase depends on the **distance covered** (`odometer` from the sim), not on time.
+The geometry has `aLimb` and `aPivot` (NS-035).
 
-## Umsetzung
+## Implementation
 
-- `InstancedBufferAttribute aPhase` (float pro Instanz), jeden Frame gesetzt.
-- `MeshStandardMaterial` + `onBeforeCompile`, im Vertex-Shader nach `#include <begin_vertex>`:
-  - Für Beine: Rotation um die y-Achse durch `aPivot` mit Winkel `α`, dann Anheben (Formeln).
-  - Für Antennen: kleines Wackeln `0.15·sin(uTime·6 + aPhase·0.3 + aLimb)`.
-  - Körper: unverändert.
-- Normalen mitdrehen (gleiche Rotation auf `objectNormal`).
-- `customProgramCacheKey` setzen.
+- `InstancedBufferAttribute aPhase` (float per instance), set every frame.
+- `MeshStandardMaterial` + `onBeforeCompile`, in the vertex shader after `#include <begin_vertex>`:
+  - For legs: rotation about the y-axis through `aPivot` with angle `α`, then lifting (formulas).
+  - For antennae: small wobble `0.15·sin(uTime·6 + aPhase·0.3 + aLimb)`.
+  - Body: unchanged.
+- Rotate the normals along (same rotation on `objectNormal`).
+- Set `customProgramCacheKey`.
 
-Params: `STRIDE = 0.6` (Schrittlänge in Körperlängen), `SWING = 0.35 rad`, `LIFT = 0.08` (Körperlängen).
+Params: `STRIDE = 0.6` (step length in body lengths), `SWING = 0.35 rad`, `LIFT = 0.08` (body lengths).
 
-## Formeln
+## Formulas
 
-- Phase: `φ = 2π · odometer · S / (STRIDE · antLength)`, mit `S` = Sim→Three-Faktor.
-- Pro Bein: `φ_l = φ + (l ∈ {L1, R2, L3} ? 0 : π)`.
-- Schwenk: `α = side · SWING · sin(φ_l)`, `side = −1` links, `+1` rechts. Vorzeichen so prüfen, dass sich der Fuß bei `sin(φ_l) > 0` nach +x bewegt. Mit einem Standbild testen.
-- Anheben nur in der Vorschwung-Phase: `lift = LIFT · max(0, cos(φ_l)) · |p − aPivot| / legLength`. Der Fuß hebt mehr als die Hüfte.
+- Phase: `φ = 2π · odometer · S / (STRIDE · antLength)`, with `S` = sim→Three factor.
+- Per leg: `φ_l = φ + (l ∈ {L1, R2, L3} ? 0 : π)`.
+- Swing: `α = side · SWING · sin(φ_l)`, `side = −1` left, `+1` right. Check the sign so that the foot moves toward +x when `sin(φ_l) > 0`. Test with a still image.
+- Lift only in the forward-swing phase: `lift = LIFT · max(0, cos(φ_l)) · |p − aPivot| / legLength`. The foot lifts more than the hip.
 
-## Dateien
+## Files
 
-Neu: `src/render/station3/antMaterial.js`, `src/render/station3/crowd.js`.
+New: `src/render/station3/antMaterial.js`, `src/render/station3/crowd.js`.
 
-## Fertig, wenn
+## Done when
 
-- [x] Video: Ameisen laufen, Gruppen A/B sichtbar gegenläufig
-- [x] Stehende Ameise (Tempo 0) bewegt die Beine nicht
-- [ ] Füße rutschen nicht sichtbar (Nahaufnahme-Video, 0.5× abspielen)
-- [x] Weiterhin 1 Draw-Call für die Masse
+- [x] Video: ants walk, groups A/B visibly in opposite phase
+- [x] Standing ant (speed 0) does not move its legs
+- [ ] Feet do not visibly slide (close-up video, played at 0.5×)
+- [x] Still 1 draw call for the crowd
 
-## Quellen
+## Sources
 
 - Wilson 1966, *Insect Walking*, Annual Review of Entomology 11
 - Wikipedia: Gait (Hexapod) https://en.wikipedia.org/wiki/Gait#Hexapod
 - three.js `InstancedBufferAttribute`, `onBeforeCompile`
 
-## Ergebnis
+## Result
 
-**Dateien**
+**Files**
 
-- Neu: `src/render/station3/antMaterial.js`
-  - `createAntMaterial()`: `MeshStandardMaterial` mit Vertexfarben und `onBeforeCompile`.
-  - Die Beine drehen sich um die y-Achse durch `aPivot` und heben sich beim Vorschwung. Die Normalen drehen mit; das geschieht nach `beginnormal_vertex`, weil three die Normalen vor `begin_vertex` transformiert. Die Antennen wackeln mit `uTime`.
-  - `customProgramCacheKey` ist gesetzt.
-- Neu: `src/render/station3/crowd.js`
-  - `createCrowd(sim, heightAt)` gibt `{ mesh, update(time) }` zurück.
-  - Ein `InstancedMesh` mit `capacity` Instanzen und `frustumCulled = false`. Pro Instanz gibt es `aPhase`, berechnet aus `odometer`.
-  - Die Instanzen werden nur bei einem neuen Sim-Tick neu gesetzt. `uTime` wird in jedem Frame gesetzt.
-  - Die Position ist `(x·S, heightAt, y·S)` und `rotation.y = −heading`. Die Ausrichtung an der Terrain-Normale fehlt noch (NS-037).
-- Geändert: `src/render/station3/index.js`, minimal. Die Platzhalter-Punkte und ihre Konstanten sind entfernt, die Masse steht auf `heightAt`, und `update(alpha, time)` ruft `crowd.update(time)` auf.
-- Geändert: `antGeometry.js` (NS-035), Füße vorn und hinten bei x = ±0.38.
+- New: `src/render/station3/antMaterial.js`
+  - `createAntMaterial()`: `MeshStandardMaterial` with vertex colors and `onBeforeCompile`.
+  - The legs rotate about the y-axis through `aPivot` and lift during the forward swing. The normals rotate along; this happens after `beginnormal_vertex`, because three transforms the normals before `begin_vertex`. The antennae wobble with `uTime`.
+  - `customProgramCacheKey` is set.
+- New: `src/render/station3/crowd.js`
+  - `createCrowd(sim, heightAt)` returns `{ mesh, update(time) }`.
+  - One `InstancedMesh` with `capacity` instances and `frustumCulled = false`. Each instance has `aPhase`, computed from `odometer`.
+  - The instances are only reset on a new sim tick. `uTime` is set in every frame.
+  - The position is `(x·S, heightAt, y·S)` and `rotation.y = −heading`. Alignment to the terrain normal is still missing (NS-037).
+- Changed: `src/render/station3/index.js`, minimal. The placeholder dots and their constants are removed, the crowd stands on `heightAt`, and `update(alpha, time)` calls `crowd.update(time)`.
+- Changed: `antGeometry.js` (NS-035), front and rear feet at x = ±0.38.
 
-**Prüfung** mit Playwright-Skripten im Scratchpad, die die Module über den Vite-Server laden. Bild: `tickets/img/NS-036-laufanimation.png`.
+**Verification** with Playwright scripts in scratchpad that load the modules via the Vite server. Image: `tickets/img/NS-036-laufanimation.png`.
 
-- **Vorzeichen** (oben im Bild): Draufsicht bei φ = 0, π/2, π, 3π/2. Die Testansicht färbt Gruppe A (L1, R2, L3) gelb und Gruppe B cyan. Bei φ = π/2 zeigen alle gelben Füße nach +x (zum Kopf), alle cyanen nach hinten. Bei 3π/2 ist es umgekehrt. Das Vorzeichen `side = −1` links stimmt also.
-- **Laufen, A/B gegenläufig:**
-  - 28 Ticks mit 90 Sim-Einheiten/s gerendert und als 15-fps-Video zusammengesetzt (0.5×).
-  - Dazu ein Video der echten s3-Masse in Nahaufnahme. Die Videos habe ich als Frame-Bögen angesehen und danach gelöscht.
-  - Die zwei Dreiecke heben und schwenken abwechselnd.
-  - Mitte im Bild: s3-Masse auf dem Terrain.
-- **Stehende Ameise:** Eine zweite Ameise hat ein konstantes `odometer`. Im Differenzbild zweier Frames (Tick 3 und Tick 20) unterscheiden sich nur ihre Antennen, die Beine bleiben gleich.
-- **Draw-Calls:** Eine Szene mit nur der Masse (704 Ameisen nach 600 Ticks s3) ergibt `renderer.info.render.calls = 1`. Station 3 über `index.js` mit 590 Ameisen braucht 5 Calls für alles im Bild. Die volle App (`?seed=1`) läuft ohne Fehler in der Konsole.
-- **Rutschen, nur teilweise erfüllt.** Unten im Bild ist eine Seitenansicht des Streifens 0 < y < 0.004, 120 Unterschritte übereinandergelegt, rechte Beine rot, grün, blau. Jeder Fußabdruck ist ein schmaler Fleck statt eines Strichs. Die Restbewegung im Stand beträgt etwa 0.06 Körperlängen (≈ 0.013 Einheiten bei 0.2 Länge).
-  - Mit dem Sinus-Schwenk ist sie unvermeidbar, weil die Sinus-Geschwindigkeit nicht konstant ist und Vorder- und Hinterfüße um die Coxa einen Bogen beschreiben.
-  - Aus der Stationsentfernung ist das nicht zu sehen. In einer extremen Nahaufnahme gleiten die Füße leicht.
-  - Ganz weg ginge es nur mit einem anderen Schwenkprofil (Sägezahn statt Sinus), also einer anderen Formel als im Ticket.
+- **Sign** (top of the image): top view at φ = 0, π/2, π, 3π/2. The test view colors group A (L1, R2, L3) yellow and group B cyan. At φ = π/2 all yellow feet point toward +x (toward the head), all cyan ones backward. At 3π/2 it is the other way round. The sign `side = −1` for the left side is therefore correct.
+- **Walking, A/B in opposite phase:**
+  - 28 ticks rendered at 90 sim units/s and assembled into a 15 fps video (0.5×).
+  - Plus a video of the real s3 crowd in close-up. I viewed the videos as frame strips and deleted them afterward.
+  - The two triangles lift and swing alternately.
+  - Middle of the image: s3 crowd on the terrain.
+- **Standing ant:** a second ant has a constant `odometer`. In the difference image of two frames (tick 3 and tick 20) only its antennae differ; the legs stay the same.
+- **Draw calls:** a scene with only the crowd (704 ants after 600 ticks of s3) gives `renderer.info.render.calls = 1`. Station 3 via `index.js` with 590 ants needs 5 calls for everything in view. The full app (`?seed=1`) runs without console errors.
+- **Sliding, only partly met.** At the bottom of the image is a side view of the strip 0 < y < 0.004, 120 sub-steps overlaid, right legs red, green, blue. Each footprint is a narrow spot rather than a line. The residual movement while standing is about 0.06 body lengths (≈ 0.013 units at 0.2 length).
+  - With the sine swing this is unavoidable, because the sine speed is not constant and the front and rear feet describe an arc around the coxa.
+  - From station distance it is not visible. In an extreme close-up the feet slide slightly.
+  - Removing it entirely would only be possible with a different swing profile (sawtooth instead of sine), i.e. a different formula from the ticket.
 
-**Abweichungen**
+**Deviations**
 
-- **`SWING = 0.55` statt 0.35.**
-  - Mit 0.35 überstreicht ein Fuß im Stand nur ~0.18 Körperlängen, während der Körper 0.3 (STRIDE/2) vorankommt. Die Füße rutschen dann um ~0.13 Körperlängen pro Schritt.
-  - Für Rutschfreiheit muss gelten `sin(SWING) · Fußabstand seitlich (0.25) ≈ STRIDE / 4`. Nachgerechnet liegt das Minimum bei 0.55.
-- **`STRIDE = 0.6` und `LIFT = 0.08`** wie im Ticket.
-- **Länge:** `ANT_LENGTH = 0.2 · gSize` ist schon in `crowd.js`, weil die Phase dieselbe Länge braucht wie die Skalierung. Sonst rutschen große Ameisen. NS-037 kann den Wert übernehmen.
-- **Phase:** `aPhase` wird modulo 20π gespeichert. Damit bleibt die Phase in float32 genau, und das Antennen-Wackeln `0.3·aPhase` springt nicht (0.3 · 20π = 6π).
+- **`SWING = 0.55` instead of 0.35.**
+  - With 0.35 a foot sweeps only ~0.18 body lengths while standing, while the body advances 0.3 (STRIDE/2). The feet then slide ~0.13 body lengths per step.
+  - For no slipping the following must hold: `sin(SWING) · Fußabstand seitlich (0.25) ≈ STRIDE / 4`. Calculated, the minimum is at 0.55.
+- **`STRIDE = 0.6` and `LIFT = 0.08`** as in the ticket.
+- **Length:** `ANT_LENGTH = 0.2 · gSize` is already in `crowd.js`, because the phase needs the same length as the scaling. Otherwise large ants slide. NS-037 can adopt the value.
+- **Phase:** `aPhase` is stored modulo 20π. This keeps the phase exact in float32, and the antenna wobble `0.3·aPhase` does not jump (0.3 · 20π = 6π).
 
-**Offen**
+**Open**
 
-- **NS-108 steht aus.** Prüfen sind `SWING` (0.55 rad), `LIFT` (0.08 Körperlängen) und `STRIDE` (0.6 Körperlängen). Gekoppelt sind `STRIDE` ↔ `SWING` ↔ seitlicher Fußabstand (`FOOT_Z` in `antGeometry.js`). Wer einen Wert ändert, muss die anderen nachziehen (Bedingung oben).
-- Phase und Position springen mit 30 Hz (Sim-Takt). Schnelle Speed Scouts machen ~10 Schritte/s, also gut 2 rad Phase pro Tick. Für flüssige 120 Hz müssten Position und `odometer` mit `alpha` interpoliert werden. Das ist nicht gemacht, weil die anderen Stationen auch nicht interpolieren.
-- Schatten (NS-043): Der Standard-Tiefenshader kennt die Beinbewegung nicht. Für korrekte Schatten braucht es ein `customDepthMaterial` mit demselben Patch.
+- **NS-108 is still pending.** To check are `SWING` (0.55 rad), `LIFT` (0.08 body lengths) and `STRIDE` (0.6 body lengths). `STRIDE` ↔ `SWING` ↔ lateral foot distance (`FOOT_Z` in `antGeometry.js`) are coupled. Whoever changes one value must adjust the others (condition above).
+- Phase and position jump at the 30 Hz sim rate. Fast speed scouts take ~10 steps/s, so a good 2 rad of phase per tick. For smooth 120 Hz, position and `odometer` would need to be interpolated with `alpha`. This is not done, because the other stations do not interpolate either.
+- Shadows (NS-043): the standard depth shader does not know the leg motion. Correct shadows need a `customDepthMaterial` with the same patch.

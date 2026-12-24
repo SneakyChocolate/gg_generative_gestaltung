@@ -1,28 +1,28 @@
-# NS-109 Vortrag vorbereiten
+# NS-109 Prepare talk
 
-Meilenstein: M7 · Kategorie: doku · Priorität: P1 · Größe: M · Bearbeiter: mensch · Abhängig von: NS-062
+Milestone: M7 · Category: docs · Priority: P1 · Size: M · Assignee: human · Depends on: NS-062
 
-## Ziel
+## Goal
 
-Ein Vortrag, nach dem das Publikum sagt: *„Dieselben Regeln der natürlichen Selektion, und man sieht, wie das Projekt über die Jahre gewachsen ist. Am Ende leben die Agenten in einer echten Welt.“* (Konzept)
+A talk after which the audience says: *"The same rules of natural selection, and you can see how the project grew over the years. In the end the agents live in a real world."* (concept)
 
-## Material, das schon unterwegs entsteht
+## Material already in progress
 
-- Meilenstein-Videos M0–M6 (`demo.mp4`, `videos/m*.mp4`) → „so sah es in Woche 2 aus“
-- Paper-Notizen → je eine Zeile „daher kommt diese Regel“
-- Performance-Tabelle NS-023
+- Milestone videos M0–M6 (`demo.mp4`, `videos/m*.mp4`) → "this is what it looked like in week 2"
+- Paper notes → one line each: "this is why this rule exists"
+- Performance table NS-023
 
-## Aufbau (Vorschlag)
+## Structure (proposal)
 
-1. Natural Selection seit 2022 (30 s)
-2. Regelsystem auf einer Folie (60 s)
-3. Live-Szene laufen lassen, Zwischenbemerkungen an den Haltepunkten
-4. Entstehung: Zeitraffer der Meilenstein-Videos
-5. Was neu ist: Selektion erstmals vollständig
+1. Natural Selection since 2022 (30 s)
+2. Rule system on one slide (60 s)
+3. Live scene running, comments at the hold points
+4. Origin: time-lapse of the milestone videos
+5. What is new: selection fully for the first time
 
-Bestehende Folien: `ressources/Presentation_Endabgabe.pptx`.
+Existing slides: `ressources/Presentation_Endabgabe.pptx`.
 
-## Fertig, wenn
+## Done when
 
-- [ ] Einmal mit Stoppuhr geprobt
-- [ ] Szene läuft auf dem Präsentations-Laptop vom ZIP aus (nicht vom Dev-Server)
+- [ ] Rehearsed once with a stopwatch
+- [ ] Scene runs on the presentation laptop from the ZIP (not from the dev server)

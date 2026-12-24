@@ -1,17 +1,17 @@
-# NS-104 Paper: Jones 2010, Physarum-Agenten
+# NS-104 Paper: Jones 2010, Physarum agents
 
-Meilenstein: M1 · Kategorie: recherche · Priorität: P1 · Größe: S · Bearbeiter: mensch · Abhängig von: – · Vor: NS-004
+Milestone: M1 · Category: research · Priority: P1 · Size: S · Assignee: human · Depends on: – · Before: NS-004
 
-## Quelle
+## Source
 
 Jeff Jones 2010, *Characteristics of pattern formation and evolution in approximations of Physarum transport networks*, Artificial Life 16(2), 127–153.
 
-## Worauf achten
+## What to look for
 
-- Agent: Sensor Angle (SA), Sensor Offset (SO), Rotation Angle (RA), Step Size. Welche Werte erzeugen Netzwerke statt Klumpen?
-- Trail Map: Deposit, Diffusion (Kernel), Decay. Wie hängen Muster von Decay ab?
-- Das Modell ist fast identisch mit unserem. Was können wir für die Optik der Straßen übernehmen?
+- Agent: Sensor Angle (SA), Sensor Offset (SO), Rotation Angle (RA), Step Size. Which values produce networks instead of clumps?
+- Trail map: Deposit, Diffusion (kernel), Decay. How do the patterns depend on decay?
+- The model is almost identical to ours. What can we take over for the look of the roads?
 
-## Ergebnis
+## Result
 
-Notiz nach `ressources/papers/jones-2010.md` mit Parametertabelle. NS-004/NS-005 ggf. anpassen.
+Note in `ressources/papers/jones-2010.md` with a parameter table. Adjust NS-004/NS-005 if needed.

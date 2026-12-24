@@ -1,20 +1,20 @@
-# NS-108 Recherche: Wie laufen Ameisen?
+# NS-108 Research: how do ants walk?
 
-Meilenstein: M3 · Kategorie: recherche · Priorität: P1 · Größe: S · Bearbeiter: mensch · Abhängig von: – · Vor: NS-036
+Milestone: M3 · Category: research · Priority: P1 · Size: S · Assignee: human · Depends on: – · Before: NS-036
 
-## Quellen
+## Sources
 
 - Wilson 1966, *Insect Walking*, Annual Review of Entomology 11, 103–122
-- Zeitlupen-Videos laufender Ameisen (YouTube, Suchbegriff „ant walking slow motion“)
-- Optional: Ameisen und Tripod Gait bei hohen Geschwindigkeiten (z. B. Wüstenameise *Cataglyphis*)
+- Slow-motion videos of walking ants (YouTube, search term "ant walking slow motion")
+- Optional: ants and tripod gait at high speeds (e.g. desert ant *Cataglyphis*)
 
-## Worauf achten
+## What to look for
 
-- Dreifußgang: welche Beine gleichzeitig, wie groß der Schwenkwinkel, wie hoch der Fuß
-- Schrittlänge im Verhältnis zur Körperlänge
-- Was machen Antennen beim Laufen?
-- Bewegt sich der Körper mit (Wippen, Rollen)?
+- Tripod gait: which legs move together, how large the swing angle, how high the foot
+- Stride length relative to body length
+- What do the antennae do while walking?
+- Does the body move along (bobbing, rolling)?
 
-## Ergebnis
+## Result
 
-Notiz nach `ressources/papers/insektengang.md` mit Zahlen für `STRIDE`, `SWING`, `LIFT` in NS-036. Am besten ein Zeitlupen-Clip als Referenz verlinkt.
+Note in `ressources/papers/insektengang.md` with numbers for `STRIDE`, `SWING`, `LIFT` in NS-036. Best to link a slow-motion clip as reference.

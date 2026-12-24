@@ -1,53 +1,53 @@
-# Ticket-System
+# Ticket system
 
-## Status = Ordner
-
-```
-backlog/   geplant
-doing/     in Arbeit (max. 2 gleichzeitig)
-done/      reviewed und abgenommen
-```
-
-Ticket verschieben = Status ändern: `git mv tickets/backlog/NS-004-*.md tickets/doing/`
-
-## Kopfzeile jedes Tickets
+## Status = folder
 
 ```
-Meilenstein: M1 · Kategorie: sim · Priorität: P0 · Größe: M · Bearbeiter: agent · Abhängig von: NS-002
+backlog/   planned
+doing/     in progress (max. 2 at a time)
+done/      reviewed and accepted
 ```
 
-| Feld | Werte |
+Moving a ticket = changing its status: `git mv tickets/backlog/NS-004-*.md tickets/doing/`
+
+## Header of every ticket
+
+```
+Milestone: M1 · Category: sim · Priority: P0 · Size: M · Assignee: agent · Depends on: NS-002
+```
+
+| Field | Values |
 |---|---|
-| Kategorie | `infra`, `sim`, `render-s1`, `render-s2`, `render-s3`, `director`, `look`, `recherche`, `entscheidung`, `doku` |
-| Priorität | **P0** ohne geht die Abgabe nicht · **P1** macht die Note · **P2** schön, wenn Zeit ist |
-| Größe | **S** < 1 h · **M** ein Nachmittag · **L** mehrere Tage (dann besser teilen) |
-| Bearbeiter | `agent` (Claude/Subagent) · `mensch` (du: lesen, entscheiden, fotografieren, mailen) |
+| Category | `infra`, `sim`, `render-s1`, `render-s2`, `render-s3`, `director`, `look`, `research`, `decision`, `docs` |
+| Priority | **P0** without it the submission fails · **P1** makes the grade · **P2** nice if there is time |
+| Size | **S** < 1 h · **M** one afternoon · **L** several days (better split it then) |
+| Assignee | `agent` (Claude/subagent) · `human` (you: read, decide, photograph, email) |
 
-⚠ in der Übersicht = enthält eine offene Entscheidung, die vor dem Start fallen muss.
+⚠ in the overview = contains an open decision that must be made before starting.
 
-## Nummern
+## Numbers
 
-| Bereich | Meilenstein |
+| Range | Milestone |
 |---|---|
-| NS-001–010 | M1 Fundament |
-| NS-011–019 | M2 Regelsystem + Station 1 |
-| NS-021–026 | M3 Station 2 + Performance-Gate |
-| NS-031–039 | M4 Station 3 Rohbau |
-| NS-041–046 | M5 Look + Dramaturgie |
-| NS-051–054 | M6 Abschluss |
-| NS-061–062 | M7 Abgabe |
+| NS-001–010 | M1 Foundation |
+| NS-011–019 | M2 Rule system + station 1 |
+| NS-021–026 | M3 Station 2 + performance gate |
+| NS-031–039 | M4 Station 3 rough build |
+| NS-041–046 | M5 Look + dramaturgy |
+| NS-051–054 | M6 Wrap-up |
+| NS-061–062 | M7 Submission |
 | NS-071+ | optional |
-| NS-101+ | Mensch: Recherche, Entscheidungen, Fotos, Vortrag |
+| NS-101+ | Human: research, decisions, photos, talk |
 
-## Ablauf mit Subagent
+## Workflow with subagent
 
-1. Ticket nach `doing/` verschieben, offene Entscheidungen (⚠) vorher klären und ins Ticket schreiben.
-2. Agent starten mit: *„Lies `nille-endabgabe/tickets/CONTEXT.md` und `nille-endabgabe/tickets/doing/NS-XXX-….md`. Setze das Ticket um, prüfe alle Punkte unter ‚Fertig, wenn‘, und hänge einen Abschnitt ‚Ergebnis‘ an.“*
-3. Review: Ergebnis lesen, Video/Screenshot ansehen, Diff prüfen.
-4. Abgenommen → `done/`. Nicht abgenommen → Notiz ins Ticket, nochmal.
+1. Move the ticket to `doing/`, settle open decisions (⚠) beforehand and write them into the ticket.
+2. Start the agent with: *“Read `nille-endabgabe/tickets/CONTEXT.md` and `nille-endabgabe/tickets/doing/NS-XXX-….md`. Implement the ticket, check all points under ‘Done when’, and append a section ‘Result’.”*
+3. Review: read the Result, watch the video/look at the screenshot, check the diff.
+4. Accepted → `done/`. Not accepted → note in the ticket, try again.
 
-Tickets ohne gegenseitige Abhängigkeit können parallel an Subagents gehen. In [BOARD.md](BOARD.md) stehen die Abhängigkeiten.
+Tickets without mutual dependencies can go to subagents in parallel. The dependencies are listed in [BOARD.md](BOARD.md).
 
-## Neues Ticket
+## New ticket
 
-Vorlage: [TEMPLATE.md](TEMPLATE.md). Klein halten: ein sichtbares Ergebnis pro Ticket.
+Template: [TEMPLATE.md](TEMPLATE.md). Keep it small: one visible result per ticket.

@@ -1,22 +1,22 @@
-# NS-105 Entscheidung: Regelsystem festlegen
+# NS-105 Decision: fix the rule system
 
-Meilenstein: M1 · Kategorie: entscheidung · Priorität: P0 · Größe: S · Bearbeiter: mensch (mit Claude) · Abhängig von: NS-102, NS-103 · Vor: NS-006, NS-011, NS-013
+Milestone: M1 · Category: decision · Priority: P0 · Size: S · Assignee: human (with Claude) · Depends on: NS-102, NS-103 · Before: NS-006, NS-011, NS-013
 
-## Ziel
+## Goal
 
-Die offenen Regelfragen sind entschieden, bevor Agents sie bauen. Die Regel muss in einem Satz erklärbar sein.
+The open rule questions are decided before the agents build them. The rule must be explainable in one sentence.
 
-## Fragen (Default in Klammern)
+## Questions (default in brackets)
 
-1. Tragen nur Porter Futter, Scouts markieren nur? (ja, wie im Original)
-2. Fressen Ameisen direkt am Pallet, aus dem Nest-Vorrat bei Tagesanbruch oder beides? (beides)
-3. Kostenmodell `C0·size^0.75 + C1·size·v² + C2·sight` ok? (ja)
-4. Gene: `speed`, `sight`, `drunk`, `size`, `job`. Fehlt etwas? Konzept nennt noch „Spurstärke“ und „Neugier“. (nein, so lassen: weniger ist lesbarer)
-5. Fortpflanzung ungeschlechtlich oder mit zwei Eltern? (ungeschlechtlich)
-6. Altersgrenze ~10 Tage? (ja, sonst keine Generationen)
-7. Station 1: folgt sie Pheromonen, oder legt sie sie nur zur Optik? (nur Optik)
-8. Station 1 und 2: Originallogik nachbauen oder nur stilistisch zitieren? (dieselbe neue Sim, andere Parameter, Original nur als Stil)
+1. Do only porters carry food, and scouts only mark? (yes, as in the original)
+2. Do ants eat directly at the pallet, from the nest store at dawn, or both? (both)
+3. Is the cost model `C0·size^0.75 + C1·size·v² + C2·sight` ok? (yes)
+4. Genes: `speed`, `sight`, `drunk`, `size`, `job`. Is anything missing? The concept still mentions "trail strength" and "curiosity". (no, leave it: less is more legible)
+5. Reproduction asexual or with two parents? (asexual)
+6. Age limit ~10 days? (yes, otherwise there are no generations)
+7. Station 1: does it follow pheromones, or does it lay them only for looks? (only looks)
+8. Stations 1 and 2: rebuild the original logic, or only cite the style? (same new sim, different parameters, original only as style)
 
-## Ergebnis
+## Result
 
-Antworten hier eintragen, betroffene Tickets anpassen (⚠ entfernen), Konzept-Abschnitt „Regelsystem“ aktualisieren.
+Enter the answers here, adjust the affected tickets (remove ⚠), update the concept section "rule system".

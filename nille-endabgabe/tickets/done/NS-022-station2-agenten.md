@@ -1,51 +1,51 @@
-# NS-022 Station 2: Agenten, Nest, Futter
+# NS-022 Station 2: ants, nest, food
 
-Meilenstein: M3 · Kategorie: render-s2 · Priorität: P0 · Größe: S · Bearbeiter: agent · Abhängig von: NS-021
+Milestone: M3 · Category: render-s2 · Priority: P0 · Size: S · Assignee: agent · Depends on: NS-021
 
-## Ziel
+## Goal
 
-Die Stants der s2-Sim erscheinen als flache Kreise in ihren Job-Farben auf dem Feld, dazu Nest und Pallets.
+The stants of the s2 sim appear as flat circles in their job colors on the field, plus nest and pallets.
 
-## Kontext
+## Context
 
-Original-Farben: Porter `royalblue`, Vision Scout `green`, Speed Scout `palegreen`, Nest `sienna` (Radius 300), Pallets grün. Station 2 soll dichter und strukturierter wirken als Station 1, aber immer noch flach.
+Original colors: porter `royalblue`, vision scout `green`, speed scout `palegreen`, nest `sienna` (radius 300), pallets green. Station 2 should look denser and more structured than station 1, but still flat.
 
-## Umsetzung
+## Implementation
 
-- `InstancedMesh(CircleGeometry(r, 12), MeshBasicMaterial({ toneMapped: false }), capacity)`, `r` = 14 Sim-Einheiten · S.
-- Pro Frame: für `i < count` Matrix (Position, liegend: `rotation.x = −π/2`) und `setColorAt` nach Job. `mesh.count = sim.agents.count`.
-- Positionen zwischen zwei Ticks interpolieren: vorherige `x, y` pro Agent merken, nach `id` zuordnen oder einfacher: Interpolation weglassen, wenn es bei 30 Hz Sim nicht ruckelt. Erst ohne probieren.
-- Tragende Porter bekommen einen kleinen hellen Punkt (Futter) obendrauf: zweites InstancedMesh, nur für `carrying = 1`.
-- Nest: `CircleGeometry` sienna. Pallets: Kreise, Größe ∝ `amount / 20`, leere ausgeblendet.
+- `InstancedMesh(CircleGeometry(r, 12), MeshBasicMaterial({ toneMapped: false }), capacity)`, `r` = 14 sim units · S.
+- Per frame: for `i < count` matrix (position, lying flat: `rotation.x = −π/2`) and `setColorAt` by job. `mesh.count = sim.agents.count`.
+- Interpolate positions between two ticks: store previous `x, y` per agent, map by `id`, or simpler: leave out interpolation if it does not stutter at 30 Hz sim. Try without it first.
+- Carrying porters get a small bright dot (food) on top: second InstancedMesh, only for `carrying = 1`.
+- Nest: `CircleGeometry` sienna. Pallets: circles, size ∝ `amount / 20`, empty ones hidden.
 
-## Dateien
+## Files
 
-Geändert: `src/render/station2.js`.
+Changed: `src/render/station2.js`.
 
-## Fertig, wenn
+## Done when
 
-- [x] 500 Agenten sichtbar in drei Farben, Träger erkennbar
-- [x] Ein Draw-Call für alle Agenten (plus einer für Träger), geprüft mit `renderer.info.render.calls`
-- [x] Kurzes Video mit `tools/record.mjs` von Station 2
+- [x] 500 ants visible in three colors, carriers recognizable
+- [x] One draw call for all ants (plus one for carriers), checked with `renderer.info.render.calls`
+- [x] Short video with `tools/record.mjs` of station 2
 
-## Ergebnis
+## Result
 
-**Datei:** `src/render/station2.js`, liegt im selben Renderer wie NS-021.
+**File:** `src/render/station2.js`, in the same renderer as NS-021.
 
-**Umsetzung:**
-- Agenten: `InstancedMesh(CircleGeometry(14·S, 12))`. Die Kreise sind in der Geometrie schon flach gelegt (`rotateX(−π/2)`), pro Instanz kommt nur eine Translation dazu. `setColorAt` nach Job (royalblue, green, palegreen), `count = sim.agents.count`. Die Arrays werden in jedem Update frisch aus `sim.agents` gelesen.
-- Träger: zweites `InstancedMesh`, weißer Punkt (r = 6) über jedem Agenten mit `carrying = 1`.
-- Nest: gefüllter Kreis in sienna, r = 300. Pallets: ein `InstancedMesh` in `#22ff22` (Farbe und Radius 30 aus `Pallet.java` im Original), skaliert mit `amount / 20`. Leere Pallets kommen nicht in die Instanzliste.
-- Ebenen: Boden 0, Raster 0.01, Nest 0.02, Pallets 0.03, Agenten 0.04, Träger 0.05. Bei der Standardkamera gibt es kein sichtbares Z-Fighting.
-- Ohne Interpolation: Pro Tick bewegt sich ein Agent höchstens ~0,03 Einheiten, bei r = 0,105. Geruckelt hat im Video nichts, auf echter 120-Hz-Hardware ist es noch nicht geprüft.
+**Implementation:**
+- Ants: `InstancedMesh(CircleGeometry(14·S, 12))`. The circles are already laid flat in the geometry (`rotateX(−π/2)`), each instance only gets a translation. `setColorAt` by job (royalblue, green, palegreen), `count = sim.agents.count`. The arrays are read fresh from `sim.agents` in every update.
+- Carriers: second `InstancedMesh`, white dot (r = 6) above every agent with `carrying = 1`.
+- Nest: filled circle in sienna, r = 300. Pallets: one `InstancedMesh` in `#22ff22` (color and radius 30 from `Pallet.java` in the original), scaled by `amount / 20`. Empty pallets do not enter the instance list.
+- Layers: ground 0, grid 0.01, nest 0.02, pallets 0.03, ants 0.04, carriers 0.05. With the default camera there is no visible z-fighting.
+- Without interpolation: per tick an agent moves at most ~0.03 units, at r = 0.105. Nothing stuttered in the video; on real 120 Hz hardware this is not yet checked.
 
-**Geprüft:**
-- `renderer.info.render.calls` mit Station 2 allein: 4 ohne Agenten (Boden, Raster, Nest, Pallets), 5 mit 500 Agenten ohne Träger, 6 mit 500 Agenten und 101 Trägern. Das heißt: ein Call für alle Agenten, einer für die Träger.
-- Draufsicht nach 60 s (Energie und Nacht im Skript aus): 500 Agenten, Jobs 167/177/156, in drei Farben gut zu unterscheiden. Träger sind als blaue Kreise mit weißem Kern erkennbar.
-- Video: `node tools/record.mjs 65 …/s2.mp4` von der Haupt-App. Station 2 ist in der Mitte zu sehen, mit Agenten, Nest, Pallets und Spuren. Danach gelöscht.
+**Checked:**
+- `renderer.info.render.calls` with station 2 alone: 4 without ants (ground, grid, nest, pallets), 5 with 500 ants without carriers, 6 with 500 ants and 101 carriers. That means: one call for all ants, one for the carriers.
+- Top view after 60 s (energy and night off in the script): 500 ants, jobs 167/177/156, clearly distinguishable in three colors. Carriers are recognizable as blue circles with a white core.
+- Video: `node tools/record.mjs 65 …/s2.mp4` from the main app. Station 2 is visible in the middle, with ants, nest, pallets and trails. Deleted afterwards.
 
-**Offen:**
-- Vision Scouts (`green`) haben auf dem grünen Original-Hintergrund wenig Kontrast. Das ist originalgetreu, sollte aber im Review angeschaut werden.
-- Das App-Video zeigt im Moment, dass die WIP-Sim ausstirbt (NS-011) und `process is not defined` wirft (`src/sim/food.js:88`). Wenn das behoben ist, sollte das Video neu aufgenommen werden.
+**Open:**
+- Vision scouts (`green`) have little contrast on the green original background. This is faithful to the original, but should be looked at in review.
+- The app video currently shows that the WIP sim dies out (NS-011) and throws `process is not defined` (`src/sim/food.js:88`). Once that is fixed, the video should be re-recorded.
 
-Nachtrag (Review, 2026-12-21): Mit den finalen NS-016-Presets im echten App-Lauf (`?seed=1`, 60 s) geprüft: Straßen bilden sich sternförmig vom Nest, keine Seitenfehler. Offen für NS-046: Bei `foodFar = 90` dominieren die hellgrünen Pallets das Bild.
+Addendum (review, 2026-12-21): Checked with the final NS-016 presets in a real app run (`?seed=1`, 60 s): roads form star-shaped from the nest, no page errors. Open for NS-046: with `foodFar = 90` the light-green pallets dominate the picture.

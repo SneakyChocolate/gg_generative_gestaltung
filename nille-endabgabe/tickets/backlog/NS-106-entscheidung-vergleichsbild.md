@@ -1,18 +1,18 @@
-# NS-106 Entscheidung: Wie sieht das Vergleichsbild aus?
+# NS-106 Decision: what does the comparison image look like?
 
-Meilenstein: M5 · Kategorie: entscheidung · Priorität: P1 · Größe: S · Bearbeiter: mensch · Abhängig von: NS-051 · Vor: NS-052
+Milestone: M5 · Category: decision · Priority: P1 · Size: S · Assignee: human · Depends on: NS-051 · Before: NS-052
 
-## Ziel
+## Goal
 
-Eine Skizze (Papier, Foto reicht) oder klare Beschreibung des Endbilds.
+A sketch (paper, a photo is enough) or a clear description of the final image.
 
-## Fragen
+## Questions
 
-- Kamera fährt hoch und zeigt alle drei Stationen (Konzept), oder wird ein flaches Vergleichsbild eingeblendet?
-- Was zeigt jede Station: Spuren (Besuchskarte), Gen-Verteilung (Histogramme), beides?
-- Wie lange hält das Bild? Text dazu?
-- Bachelorarbeit: hier als Ausblick erwähnen oder nur im Vortrag? (offener Punkt aus dem Konzept)
+- Does the camera rise and show all three stations (concept), or is a flat comparison image faded in?
+- What does each station show: trails (visit map), gene distribution (histograms), or both?
+- How long does the image hold? Text for it?
+- Bachelor thesis: mention it here as an outlook, or only in the talk? (open point from the concept)
 
-## Ergebnis
+## Result
 
-Skizze nach `ressources/vergleichsbild.*`, Beschreibung hier. NS-052 anpassen.
+Sketch to `ressources/vergleichsbild.*`, description here. Adjust NS-052.

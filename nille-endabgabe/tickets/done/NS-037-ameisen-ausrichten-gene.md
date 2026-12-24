@@ -1,89 +1,88 @@
-# NS-037 Ameisen auf dem Terrain, Gene sichtbar
+# NS-037 Ants on the terrain, genes visible
 
-Meilenstein: M4 · Kategorie: render-s3 · Priorität: P0 · Größe: M · Bearbeiter: agent · Abhängig von: NS-031, NS-036
+Milestone: M4 · Category: render-s3 · Priority: P0 · Size: M · Assignee: agent · Depends on: NS-031, NS-036
 
-## Ziel
+## Goal
 
-Die Agenten der s3-Sim stehen als Ameisen auf dem Relief, an die Neigung angepasst. Man sieht ihre Gene: Größe und Job.
+The agents of the s3 sim stand as ants on the relief, adjusted to the slope. Their genes are visible: size and job.
 
-## Kontext
+## Context
 
-Konzept: „Gene im Bild sichtbar machen, z. B. über Farbton und Größe. Dann sieht man die Selektion auch ohne Diagramm.“ Und: „Die Job-Farben aus dem Original werden in Station 3 zu Farbakzenten am Ameisenmodell (z. B. Gaster-Tönung). So bleibt sichtbar, dass es dieselben Wesen sind.“
-Job-Farben: Porter `royalblue`, Vision Scout `green`, Speed Scout `palegreen`.
+Concept: “Make genes visible in the picture, e.g. via hue and size. Then the selection is visible even without a diagram.” And: “The job colors from the original become color accents on the ant model in station 3 (e.g. a gaster tint). This keeps it visible that these are the same beings.”
+Job colors: porter `royalblue`, vision scout `green`, speed scout `palegreen`.
 
-## Umsetzung
+## Implementation
 
-- Pro Agent und Frame: Position `(X_3 + x·S, heightAt, y·S)`, Basis aus Terrain-Normale und Heading (Formeln), `Matrix4.makeBasis(fwd, up, side)`, Skalierung `antLength · gSize`.
-- Instanz-Attribut `aTint` (vec3): Job-Farbe. Im Shader nur auf `aPart == 2` (Gaster): `color = mix(color, aTint, 0.35)`.
-- Tragende Porter: kleines Futterkrümel-Instanz-Mesh vor den Mandibeln.
-- `antLength` so wählen, dass eine Ameise ~0.2 Einheiten lang ist (Startwert, mit Philipp im Bild abstimmen).
-- `frustumCulled = false` oder Bounding-Sphere auf die Station setzen. Sonst verschwinden Instanzen am Rand.
+- Per agent and frame: position `(X_3 + x·S, heightAt, y·S)`, basis from terrain normal and heading (formulas), `Matrix4.makeBasis(fwd, up, side)`, scale `antLength · gSize`.
+- Instance attribute `aTint` (vec3): job color. In the shader only on `aPart == 2` (gaster): `color = mix(color, aTint, 0.35)`.
+- Carrying porters: a small food-crumb instance mesh in front of the mandibles.
+- Choose `antLength` so that an ant is ~0.2 units long (starting value, to be agreed with Philipp in the picture).
+- `frustumCulled = false` or set a bounding sphere on the station. Otherwise instances disappear at the edge.
 
-## Formeln
+## Formulas
 
 - `up = normalAt(x, z)`
-- `f = (cos h, 0, sin h)`, auf die Tangentialebene projiziert: `fwd = normalize(f − (f·up)·up)`
-- `side = normalize(fwd × up)` (rechte Hand: zeigt nach +z, wenn fwd = +x und up = +y → prüfen und ggf. Reihenfolge tauschen, damit links = −z bleibt)
+- `f = (cos h, 0, sin h)`, projected onto the tangent plane: `fwd = normalize(f − (f·up)·up)`
+- `side = normalize(fwd × up)` (right-hand rule: points to +z when fwd = +x and up = +y → check, and swap the order if needed so that left = −z stays)
 
-## Dateien
+## Files
 
-Geändert: `src/render/station3/crowd.js`, `src/render/station3/antMaterial.js`.
+Changed: `src/render/station3/crowd.js`, `src/render/station3/antMaterial.js`.
 
-## Fertig, wenn
+## Done when
 
-- [x] Ameisen kippen an Hängen mit, keine Beine im Boden
-- [x] Jobs in der Übersicht unterscheidbar, aber dezent (Screenshot)
-- [x] 500 Ameisen, 1 Draw-Call, fps-Messung ins Ergebnis
+- [x] Ants tilt with slopes, no legs in the ground
+- [x] Jobs distinguishable in the overview, but subtle (screenshot)
+- [x] 500 ants, 1 draw call, fps measurement in the result
 
-## Ergebnis
+## Result
 
-**Dateien**
+**Files**
 
 - `src/render/station3/crowd.js`
-  - Pro Agent wird `heightAt` an fünf Punkten abgefragt: Mitte und ±0.08 in x und z.
-  - Daraus kommt die Normale (zentrale Differenzen) und daraus die Basis nach den Formeln: `side = fwd × up`. Nachgerechnet: Bei fwd = +x und up = +y zeigt `side` nach +z, also bleibt links = −z.
-  - Die Matrix wird mit `makeBasis(fwd, up, side)` gebaut und mit `0.2 · gSize` skaliert, also mit derselben Länge wie die Gangphase.
-  - Neue Instanz-Attribute `aTint` (Job-Farbe) und `aCarry` (`carrying`).
-  - `terrain.js` hat inzwischen `normalAt`. `index.js` gibt der Masse aber nur `heightAt`, und beide Dateien gehören gerade zur parallelen Boden-Arbeit. Deshalb rechnet `crowd.js` die Normale selbst.
+  - For each agent, `heightAt` is sampled at five points: center and ±0.08 in x and z.
+  - From these the normal (central differences) and from that the basis per the formulas: `side = fwd × up`. Calculated: with fwd = +x and up = +y, `side` points to +z, so left = −z stays.
+  - The matrix is built with `makeBasis(fwd, up, side)` and scaled by `0.2 · gSize`, i.e. with the same length as the gait phase.
+  - New instance attributes `aTint` (job color) and `aCarry` (`carrying`).
+  - `terrain.js` now has `normalAt`. `index.js`, however, only gives the crowd `heightAt`, and both files are currently being worked on in parallel on the ground. So `crowd.js` computes the normal itself.
 - `src/render/station3/antMaterial.js`
-  - Gaster (`aPart == 2`): `vColor = mix(vColor, aTint, 0.35)` nach `color_vertex`.
-  - Krümel (`aPart == 5`): Fällt auf einen Punkt zusammen, wenn `aCarry < 0.5`.
-- `src/render/station3/antGeometry.js` (nicht im Ticket genannt)
-  - Der Futterkrümel ist als Teil `aPart = 5` vor dem Kopf in die Ameisengeometrie eingebaut (Ellipsoid bei x = 0.45, Farbe `#d8cc8a`).
-  - Ein eigenes Krümel-Instanz-Mesh, wie im Ticket vorgeschlagen, wäre ein zweiter Draw-Call. So bleibt die Masse bei einem.
-  - Die Ameise hat jetzt 656 statt 620 Dreiecke. Ohne Last sind die 36 Krümel-Dreiecke entartet.
+  - Gaster (`aPart == 2`): `vColor = mix(vColor, aTint, 0.35)` after `color_vertex`.
+  - Crumb (`aPart == 5`): collapses to a point when `aCarry < 0.5`.
+- `src/render/station3/antGeometry.js` (not named in the ticket)
+  - The food crumb is built into the ant geometry as part `aPart = 5` in front of the head (ellipsoid at x = 0.45, color `#d8cc8a`).
+  - A separate crumb instance mesh, as the ticket suggested, would be a second draw call. This keeps the crowd at one.
+  - The ant now has 656 triangles instead of 620. Without load the 36 crumb triangles are degenerate.
 
-**Abweichung: Höhe.** Die Ameise steht nicht auf `heightAt(Mitte)`, sondern auf `max(Mitte, (vorn + hinten)/2, (links + rechts)/2)`. Dafür braucht es keine weiteren Abfragen. In Mulden halbiert das die Beine im Boden (Zahlen unten).
+**Deviation: height.** The ant does not stand on `heightAt(Mitte)`, but on `max(Mitte, (vorn + hinten)/2, (links + rechts)/2)`. This needs no additional lookups. In hollows this halves the legs sunk into the ground (numbers below).
 
-**Prüfung** mit Playwright-Skripten im Scratchpad (`ns037.mjs`, `ns037b.mjs`, `ns037fps.mjs`). Bild: `tickets/img/NS-037-ameisen-hang-jobs.png`.
+**Verification** with Playwright scripts in scratchpad (`ns037.mjs`, `ns037b.mjs`, `ns037fps.mjs`). Image: `tickets/img/NS-037-ameisen-hang-jobs.png`.
 
-- **Hang, numerisch.** s3, Seed 7, 900 Ticks, 917 Ameisen. Gemessen sind die sechs Fußpunkte jeder Instanzmatrix gegen `heightAt`, in Körperlängen.
+- **Slope, numerical.** s3, seed 7, 900 ticks, 917 ants. Measured are the six foot points of each instance matrix against `heightAt`, in body lengths.
 
   | | Median | p95 | Max |
   |---|---|---|---|
-  | Neigung | 9° | 21° | 33° |
-  | Fuß im Boden (tiefster Fuß pro Ameise) | 0.003 | 0.024 | 0.05 |
-  | dasselbe nur mit Mittelhöhe | 0.012 | 0.057 | 0.10 |
+  | Tilt | 9° | 21° | 33° |
+  | Foot in the ground (lowest foot per ant) | 0.003 | 0.024 | 0.05 |
+  | same, but with mid height only | 0.012 | 0.057 | 0.10 |
 
-  Körperpunkte (Gaster unten und hinten, Mesosoma, Kopf) liegen immer mindestens 0.06 Körperlängen über dem Boden.
-- **Hang, Bild** (oben im Bild): Testameise am steilsten Punkt im Inneren (39°). Das Terrain ist an der Linie der nahen Füße abgeschnitten.
-  - Links: Seitenansicht bergauf. Der Körper liegt parallel zum Hang, die Füße auf der Schnittkante.
-  - Rechts: Ansicht von hinten quer zum Hang. Die Ameise ist seitlich gekippt, die Füße stehen auf beiden Seiten auf.
-  - Der Krümel vor dem Kopf ist sichtbar.
-- **Jobs** (unten im Bild, ca. 4 Einheiten Abstand): royalblue, green und palegreen sind klar zu unterscheiden.
-  - Aus der Stationsentfernung (~14 Einheiten) sind die Ameisen nur ein paar Pixel groß. Blau und Grün sind dann als Tönung erkennbar, Hell- und Dunkelgrün nur noch schwach. Das ist dezent.
-  - Aus der Nähe wirkt 0.35 kräftig, weil der Gaster fast schwarz ist und damit fast nur noch die Job-Farbe zeigt. Wer es zurückhaltender will, senkt `GASTER_TINT` in `antMaterial.js`.
-- **Draw-Calls:** Eine Szene nur mit der Masse ergibt `renderer.info.render.calls = 1`. Station 3 hat 5 Calls mit der Masse und 4 ohne sie.
-- **fps:** Chrome mit GPU (Apple M1 Max), 1920×1080, Pixel-Ratio 1.5, Station-3-Ansicht, ohne Vsync, je 8 s gemessen.
-  - Mit 514 Ameisen: 499 fps, 2.0 ms pro Frame.
-  - Ohne Masse: 982 fps, 1.0 ms pro Frame.
-- **CPU:** `crowd.update` mit 1250 Ameisen kostet 1.0 ms pro Sim-Tick (Mittel aus 100 Ticks, SwiftShader-Chrome). Es läuft nur bei neuem Tick, also 30-mal pro Sekunde. Fast die ganze Zeit geht in die fünf `heightAt`-Aufrufe.
-- Die volle App (`?seed=1`) läuft ohne Fehler in der Konsole.
+  Body points (gaster bottom and rear, mesosoma, head) always lie at least 0.06 body lengths above the ground.
+- **Slope, image** (top of the image): test ant at the steepest point inside (39°). The terrain is cut off at the line of the near feet.
+  - Left: side view uphill. The body lies parallel to the slope, the feet on the cut edge.
+  - Right: view from behind across the slope. The ant is tilted sideways, the feet stand on both sides.
+  - The crumb in front of the head is visible.
+- **Jobs** (bottom of the image, about 4 units apart): royalblue, green and palegreen are clearly distinguishable.
+  - From station distance (~14 units) the ants are only a few pixels in size. Blue and green are then recognizable as a tint, light and dark green only faintly. That is subtle.
+  - Up close, 0.35 looks strong, because the gaster is almost black and so shows almost only the job color. For a more restrained look, lower `GASTER_TINT` in `antMaterial.js`.
+- **Draw calls:** a scene with only the crowd gives `renderer.info.render.calls = 1`. Station 3 has 5 calls with the crowd and 4 without it.
+- **fps:** Chrome with GPU (Apple M1 Max), 1920×1080, pixel ratio 1.5, station 3 view, without vsync, each measured for 8 s.
+  - With 514 ants: 499 fps, 2.0 ms per frame.
+  - Without the crowd: 982 fps, 1.0 ms per frame.
+- **CPU:** `crowd.update` with 1250 ants costs 1.0 ms per sim tick (mean of 100 ticks, SwiftShader Chrome). It only runs on a new tick, i.e. 30 times per second. Almost all of the time goes into the five `heightAt` calls.
+- The full app (`?seed=1`) runs without console errors.
 
-**Offen**
+**Open**
 
-- Wenn sich der Gaster-Tint (0.35) und die Krümelfarbe ändern sollen, mit Philipp im Bild abstimmen.
-- `odometer` misst die 2D-Strecke. Am 30°-Hang ist der echte Weg ~15 % länger, dort rutschen die Füße leicht. Aus der Stationsentfernung sieht man das nicht.
-- Sobald `index.js` frei ist, kann `crowd.js` die Normale über `normalAt` aus `terrain.js` holen. Die Schrittweite (0.08 statt 0.05) und die Höhenregel oben müssen dann gleich bleiben.
-- Schatten (NS-043) brauchen ein `customDepthMaterial` mit demselben Patch, sonst wirft auch der versteckte Krümel einen Schatten.
-
+- If the gaster tint (0.35) and the crumb color are to change, agree with Philipp on the picture.
+- `odometer` measures the 2D distance. On a 30° slope the actual path is ~15% longer, and there the feet slide slightly. From station distance this is not visible.
+- As soon as `index.js` is free, `crowd.js` can take the normal from `normalAt` in `terrain.js`. The step size (0.08 instead of 0.05) and the height rule above must then stay the same.
+- Shadows (NS-043) need a `customDepthMaterial` with the same patch, otherwise the hidden crumb also casts a shadow.

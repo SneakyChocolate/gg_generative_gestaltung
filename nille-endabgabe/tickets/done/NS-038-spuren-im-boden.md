@@ -1,54 +1,54 @@
-# NS-038 Pheromonspuren im Boden
+# NS-038 Pheromone trails in the ground
 
-Meilenstein: M4 · Kategorie: look · Priorität: P1 · Größe: M · Bearbeiter: agent · Abhängig von: NS-032, NS-021
+Milestone: M4 · Category: look · Priority: P1 · Size: M · Assignee: agent · Depends on: NS-032, NS-021
 
-## Ziel
+## Goal
 
-Die Straßen aus Station 2 gibt es auch in Station 3, aber realistisch: als dunklere, festgetretene Pfade im Erdboden, nicht als bunte Farbe.
+The roads from station 2 also exist in station 3, but realistically: as darker, trampled paths in the soil, not as colored paint.
 
-## Kontext
+## Context
 
-Echte Pheromone sind unsichtbar. Echte Ameisenstraßen sieht man aber trotzdem, weil der Boden dort festgetreten und blank ist. Das ist die Übersetzung der Pheromonkreise von 2022 in „echte Welt“ (Konzept: „aus den Pheromon-Kreisen werden echte Spuren auf der Erde“).
-Hook und Uniform `uTrail` sind in NS-032 vorbereitet. Die Feld-Textur-Umrechnung gibt es in NS-021.
+Real pheromones are invisible. Real ant roads are still visible, because the ground there is trampled and bare. This is the translation of the 2022 pheromone circles into the “real world” (concept: “the pheromone circles become real trails on the earth”).
+The hook and the uniform `uTrail` are prepared in NS-032. The field-to-texture conversion exists in NS-021.
 
-## Umsetzung
+## Implementation
 
-- Eigene `DataTexture` aus dem s3-Feld (weiß + blau summiert, grün getrennt), `LinearFilter`, Update höchstens 10× pro Sekunde (Spuren ändern sich langsam).
-- Im Fragment-Shader des Bodens: Weltposition → UV der Station, `t = smoothstep(0.05, 0.6, trail)`:
-  - `diffuseColor.rgb *= 1.0 − 0.35·t` (dunkler, feucht)
-  - `roughnessFactor *= 1.0 − 0.25·t` (etwas glänzender)
-- Grüne Futtermarke: Optik offen. Default: unsichtbar.
-- Optional (P2): stilisierte Variante als Umschalter `?trails=stylized` mit Farbe wie Station 2, um beide Versionen zu vergleichen.
+- Own `DataTexture` from the s3 field (white + blue summed, green separate), `LinearFilter`, update at most 10× per second (trails change slowly).
+- In the fragment shader of the ground: world position → UV of the station, `t = smoothstep(0.05, 0.6, trail)`:
+  - `diffuseColor.rgb *= 1.0 − 0.35·t` (darker, damp)
+  - `roughnessFactor *= 1.0 − 0.25·t` (slightly glossier)
+- Green food marker: look open. Default: invisible.
+- Optional (P2): stylized variant as a toggle `?trails=stylized` with the color of station 2, to compare both versions.
 
-## Dateien
+## Files
 
-Geändert: `src/render/station3/soilMaterial.js`, `src/render/station3/index.js`.
+Changed: `src/render/station3/soilMaterial.js`, `src/render/station3/index.js`.
 
-## Fertig, wenn
+## Done when
 
-- [x] Nach ~1 min sind Pfade zwischen Nest und Futter im Boden sichtbar
-- [x] Pfade liegen exakt unter den laufenden Ameisen (Ausrichtung geprüft)
-- [x] Screenshot vorher/nachher
+- [x] After ~1 min, paths between nest and food are visible in the ground
+- [x] Paths lie exactly under the walking ants (alignment checked)
+- [x] Screenshot before/after
 
-## Ergebnis
+## Result
 
-**Dateien:** geändert `src/render/station3/soilMaterial.js` (Shader-Wirkung), `src/render/station3/index.js` (`createTrailTexture`, Upload höchstens alle 0.1 s über `update(alpha, time)`).
+**Files:** changed `src/render/station3/soilMaterial.js` (shader effect), `src/render/station3/index.js` (`createTrailTexture`, upload at most every 0.1 s via `update(alpha, time)`).
 
-**Umsetzung:**
-- `DataTexture` 256² RGBA aus `sim.field`: R = gesättigt(blau + weiß), G = gesättigt(grün), `LinearFilter`. Die Sättigung ist dieselbe wie in NS-021 (`1 − exp(−3·v)`, als Tabelle mit 1024 Stufen). Ohne sie lagen die meisten Pfadzellen nach 60 s unter 0.3 und fielen nach dem `smoothstep` fast ganz weg. Texelzeile = `gy`, ohne Spiegelung, passend zu `vTrailUv = position.xz / 30 + 0.5`.
-- Shader nach `roughnessmap_fragment`: `t = smoothstep(0.05, 0.6, trail)`, `diffuseColor *= 1 − 0.65·t`, `roughnessFactor *= 1 − 0.25·t`. Nach `normal_fragment_maps` kommt `normal = mix(normal, nonPerturbedNormal, 0.8·t)`: Auf dem Pfad verschwinden die Krümel, der Boden wirkt festgetreten und glatt.
-- Grüne Futtermarke liegt in G, ist aber unsichtbar (Default laut Ticket).
+**Implementation:**
+- `DataTexture` 256² RGBA from `sim.field`: R = saturated(blue + white), G = saturated(green), `LinearFilter`. The saturation is the same as in NS-021 (`1 − exp(−3·v)`, as a table with 1024 steps). Without it most path cells after 60 s were below 0.3 and almost vanished after the `smoothstep`. Texel row = `gy`, not mirrored, matching `vTrailUv = position.xz / 30 + 0.5`.
+- Shader after `roughnessmap_fragment`: `t = smoothstep(0.05, 0.6, trail)`, `diffuseColor *= 1 − 0.65·t`, `roughnessFactor *= 1 − 0.25·t`. After `normal_fragment_maps` comes `normal = mix(normal, nonPerturbedNormal, 0.8·t)`: on the path the crumbs disappear, and the ground looks trampled and smooth.
+- The green food marker lies in G, but is invisible (default per ticket).
 
-**Abweichungen:**
-- Abdunklung **0.65 statt 0.35**. Gemessen: 0.35 linear heißt auf dem dunklen Boden nur ca. 12 % weniger Helligkeit auf dem Bildschirm. Im Streiflicht ging das im Relief unter (Pixelvergleich mit und ohne Spur-Textur: Unterschied da, mit dem Auge nicht zu sehen).
-- Zusätzlich die Glättung der Normalen (s. o.). Aus der Schräge gegen das Licht glänzen die Pfade dadurch leicht, sie wirken „blank“ statt nur dunkel.
-- `?trails=stylized` (P2) nicht umgesetzt.
+**Deviations:**
+- Darkening **0.65 instead of 0.35**. Measured: 0.35 linear means only about 12% less brightness on screen against dark ground. In raking light it disappeared in the relief (pixel comparison with and without the trail texture: difference present, not visible to the eye).
+- In addition, the smoothing of the normals (see above). Viewed against the light at an angle, the paths therefore shine slightly, they look “bare” rather than just dark.
+- `?trails=stylized` (P2) not implemented.
 
-**Geprüft** (Playwright, SwiftShader, Seed 2):
-- Vorher/nachher von oben, ohne Ameisen, 0 s gegen 60 s (1800 Ticks): `img/NS-038-vorher-nachher-60s.png`. Nach 60 s ist der Stern aus Pfaden vom Nest zu den Pallets im Boden zu sehen. Dass die Arme an Pallets enden, zeigt die Spur-Textur selbst als Bild (G-Kanal an den Armenden).
-- Ausrichtung, zwei Tests: (1) ins leere Feld ein unsymmetrisches L aus Deposits bei Sim `(1000…1800, 1000)` und `(1000, 1000…1800)` geschrieben, dazu rote Marker bei `(x·S, heightAt, y·S)`. Jeder dunkle Fleck liegt mittig unter seinem Marker, in beiden Achsen, also nicht gespiegelt. (2) Nach 60 s Sim dieselbe Draufsicht mit und ohne Crowd-Ameisen: Die Ameisenkolonne liegt genau auf dem dunklen, glatten Band.
-- Kosten: `update()` von Station 3 inklusive Spur-Upload 0.2–0.3 ms Median (CPU, 1046 Agenten). Der Upload läuft höchstens 10× pro Sekunde. Die GPU-Kosten (ein Texture-Upload 256², ein Texturzugriff mehr im Boden-Shader) sind mit SwiftShader nicht sinnvoll messbar.
+**Checked** (Playwright, SwiftShader, seed 2):
+- Before/after from above, without ants, 0 s vs. 60 s (1800 ticks): `img/NS-038-vorher-nachher-60s.png`. After 60 s the star of paths from the nest to the pallets is visible in the ground. That the arms end at pallets is shown by the trail texture itself as an image (G channel at the arm ends).
+- Alignment, two tests: (1) an asymmetric L of deposits was written into the empty field at sim `(1000…1800, 1000)` and `(1000, 1000…1800)`, plus red markers at `(x·S, heightAt, y·S)`. Each dark spot lies centered under its marker, on both axes, i.e. not mirrored. (2) After 60 s sim, the same top view with and without crowd ants: the ant column lies exactly on the dark, smooth band.
+- Cost: `update()` of station 3 including trail upload 0.2–0.3 ms median (CPU, 1046 agents). The upload runs at most 10× per second. The GPU cost (one 256² texture upload, one extra texture lookup in the ground shader) cannot be meaningfully measured with SwiftShader.
 
-**Offen:**
-- Die Lesbarkeit hängt am Licht (NS-043). Mit dem vorläufigen Streiflicht sind die Pfade aus der Übersicht dezent sichtbar, im Porträt deutlich.
-- Idee, nicht umgesetzt: Echte Ameisenstraßen sind frei von Streu. Nadeln, die auf starken Pfaden liegen, auszublenden (Vertex-Shader der Nadeln liest `uTrail`), würde die Pfade noch klarer und realistischer machen.
+**Open:**
+- Readability depends on the light (NS-043). With the temporary raking light the paths are subtly visible in the overview and clearly visible in close-up.
+- Idea, not implemented: real ant roads are free of litter. Hiding needles that lie on strong paths (the needles' vertex shader reads `uTrail`) would make the paths clearer and more realistic.

@@ -1,52 +1,52 @@
-# NS-002 Seedbarer Zufall
+# NS-002 Seedable randomness
 
-Meilenstein: M1 · Kategorie: sim · Priorität: P0 · Größe: S · Bearbeiter: agent · Abhängig von: NS-001
+Milestone: M1 · Category: sim · Priority: P0 · Size: S · Assignee: agent · Depends on: NS-001
 
-## Ziel
+## Goal
 
-`createRng(seed)` liefert gleichverteilte und normalverteilte Zufallszahlen, bei gleichem Seed immer dieselbe Folge.
+`createRng(seed)` returns uniformly and normally distributed random numbers; with the same seed it always returns the same sequence.
 
-## Kontext
+## Context
 
-Jeder Durchlauf soll anders sein (Aufgabe), aber zum Debuggen und Balancing muss sich ein Lauf exakt wiederholen lassen. Darum läuft aller Zufall in `sim/` über diesen RNG. `Math.random` ist in `sim/` verboten.
+Each run should be different (task), but for debugging and balancing a run must be exactly repeatable. Therefore all randomness in `sim/` goes through this RNG. `Math.random` is forbidden in `sim/`.
 
-## Umsetzung
+## Implementation
 
-- `mulberry32` aus `../../ha5/noise.js` kopieren (Quelle im Dateikopf).
-- API: `const rng = createRng(seed)` mit `rng()` → `[0, 1)`, `rng.range(a, b)`, `rng.int(n)` → `0..n-1`, `rng.gauss()` → Standardnormalverteilung, `rng.pick(array)`.
-- Seed aus URL in `main.js`: `?seed=1234`. Ohne Parameter: `(Date.now() ^ (performance.now() * 1000)) >>> 0`. Seed in der Konsole ausgeben, damit sich ein schöner Lauf wiederholen lässt.
+- Copy `mulberry32` from `../../ha5/noise.js` (source in the file header).
+- API: `const rng = createRng(seed)` with `rng()` → `[0, 1)`, `rng.range(a, b)`, `rng.int(n)` → `0..n-1`, `rng.gauss()` → standard normal distribution, `rng.pick(array)`.
+- Seed from URL in `main.js`: `?seed=1234`. Without parameter: `(Date.now() ^ (performance.now() * 1000)) >>> 0`. Print the seed to the console so that a good run can be repeated.
 
-## Formeln
+## Formulas
 
-Box-Muller: `u1 = 1 - rng()`, `u2 = rng()`, `z = sqrt(-2·ln(u1)) · cos(2π·u2)`. `1 - rng()` verhindert `ln(0)`.
+Box-Muller: `u1 = 1 - rng()`, `u2 = rng()`, `z = sqrt(-2·ln(u1)) · cos(2π·u2)`. `1 - rng()` prevents `ln(0)`.
 
-## Dateien
+## Files
 
-Neu: `src/sim/rng.js`, `src/sim/rng.test.js`. Geändert: `src/main.js` (Seed lesen).
+New: `src/sim/rng.js`, `src/sim/rng.test.js`. Changed: `src/main.js` (read seed).
 
-## Fertig, wenn
+## Done when
 
-- [x] Test: zwei RNGs mit gleichem Seed liefern 1000 identische Werte, unterschiedliche Seeds nicht
-- [x] Test: Mittelwert von 10.000 `gauss()` liegt in ±0.05, Standardabweichung in 1 ± 0.05
-- [x] `node --test src/sim/` grün
+- [x] Test: two RNGs with the same seed return 1000 identical values, different seeds do not
+- [x] Test: mean of 10,000 `gauss()` lies within ±0.05, standard deviation within 1 ± 0.05
+- [x] `node --test src/sim/` green
 
-## Quellen
+## Sources
 
 - Mulberry32: https://gist.github.com/tommyettinger/46a874533244883189143505d203312c
 - Box-Muller: https://en.wikipedia.org/wiki/Box%E2%80%93Muller_transform
 
-## Ergebnis
+## Result
 
-Dateien:
+Files:
 
-- neu `src/sim/rng.js`: `createRng(seed)` mit `rng()`, `range`, `int`, `gauss` (Box-Muller wie oben), `pick`. `mulberry32` aus `ha5/noise.js` kopiert, Quelle im Dateikopf.
-- neu `src/sim/rng.test.js`: Determinismus (1000 Werte, gleicher vs. anderer Seed) und `gauss`-Statistik (10.000 Werte, Seed 42).
-- geändert `src/main.js`: liest `?seed=`, sonst `(Date.now() ^ (performance.now() * 1000)) >>> 0`, gibt `seed … (wiederholen mit ?seed=…)` in der Konsole aus.
+- new `src/sim/rng.js`: `createRng(seed)` with `rng()`, `range`, `int`, `gauss` (Box-Muller as above), `pick`. `mulberry32` copied from `ha5/noise.js`, source in the file header.
+- new `src/sim/rng.test.js`: determinism (1000 values, same vs. other seed) and `gauss` statistics (10,000 values, seed 42).
+- changed `src/main.js`: reads `?seed=`, otherwise `(Date.now() ^ (performance.now() * 1000)) >>> 0`, prints `seed … (wiederholen mit ?seed=…)` to the console.
 
-Geprüft:
+Checked:
 
 - `npm test` → `tests 2, pass 2, fail 0`.
-- Gegenprobe `gauss` mit Seeds 1, 2, 3, 99, 123456: Mittelwert max. |0.020|, Std. 0.989–1.013.
-- `curl http://localhost:5173/src/main.js` → 200 (Vite transformiert ohne Fehler). Konsolenausgabe im Browser nicht angesehen.
+- Cross-check `gauss` with seeds 1, 2, 3, 99, 123456: mean max. |0.020|, std. 0.989–1.013.
+- `curl http://localhost:5173/src/main.js` → 200 (Vite transforms without error). Console output in the browser not checked.
 
-Offen: `seed` in `main.js` wird erst genutzt, wenn eine Sim angebunden ist (`createSim(PARAMS.sX, seed)`, späteres Ticket).
+Open: `seed` in `main.js` is only used once a sim is connected (`createSim(PARAMS.sX, seed)`, later ticket).

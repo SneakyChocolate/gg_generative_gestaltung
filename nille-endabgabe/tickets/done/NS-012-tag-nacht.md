@@ -1,66 +1,65 @@
-# NS-012 Tag-Nacht-Zyklus
+# NS-012 Day-night cycle
 
-Meilenstein: M2 · Kategorie: sim · Priorität: P0 · Größe: S · Bearbeiter: agent · Abhängig von: NS-011
+Milestone: M2 · Category: sim · Priority: P0 · Size: S · Assignee: agent · Depends on: NS-011
 
-## Ziel
+## Goal
 
-Die Sim hat Tage. Nachts gehen Ameisen heim, bei Tagesanbruch passieren Fütterung, Geburten und der Statistik-Eintrag.
+The sim has days. At night ants go home; at dawn feeding, births and the statistics entry happen.
 
-## Kontext
+## Context
 
-Im Original geplant, nie gebaut: „Tageszyklus, Hunger, Fortpflanzung und Mutation in der Nacht“ (README und TODOs im Repo). Diese Endabgabe macht das zum ersten Mal fertig.
-Ein Tag ist der Takt der Diagramme in Station 1 (ein Datenpunkt pro Tag). Die Kamera hält ~8 s pro Station, darum sind Tage kurz.
+Planned in the original, never built: "Day cycle, hunger, reproduction and mutation at night" (README and TODOs in the repo). This final submission completes that for the first time.
+One day is the rhythm of the charts in station 1 (one data point per day). The camera stays ~8 s per station, which is why days are short.
 
-## Umsetzung
+## Implementation
 
 - `sim.clock = { tick, day, dayProgress, isNight }`, `DAY_SECONDS = 6`, `NIGHT_FRACTION = 0.35`. `isNight = dayProgress > 1 − NIGHT_FRACTION`.
-- Nachts: Alle Agenten haben das Nest als Ziel (Seek wie beim Tragen), legen kein Pheromon.
-- Übergang Nacht → Tag ruft `onDawn(sim)` in genau dieser Reihenfolge auf:
-  1. Fütterung aus `nest.stock` (NS-013)
-  2. Fortpflanzung (NS-013)
-  3. Statistik-Eintrag (NS-015)
+- At night: all agents target the nest (seek as when carrying), leave no pheromone.
+- The transition night → day calls `onDawn(sim)` in exactly this order:
+  1. Feeding from `nest.stock` (NS-013)
+  2. Reproduction (NS-013)
+  3. Statistics entry (NS-015)
   4. `day++`
-- Zuständig für die Reihenfolge ist `sim.js`. Die einzelnen Schritte bleiben in ihren Dateien.
+- `sim.js` is responsible for the order. The individual steps stay in their files.
 
-## Dateien
+## Files
 
-Geändert: `src/sim/sim.js`, `src/sim/movement.js` oder `src/sim/food.js` (Nacht-Ziel), `src/sim/params.js`.
+Changed: `src/sim/sim.js`, `src/sim/movement.js` or `src/sim/food.js` (night target), `src/sim/params.js`.
 
-## Fertig, wenn
+## Done when
 
-- [x] Test: Nach `3·DAY_SECONDS·SIM_HZ` Ticks ist `day === 3`, `onDawn` lief genau 3×
-- [x] Debug-Viewer: Bei Nacht laufen sichtbar alle heim, Hintergrund wird dunkler (Viewer-Anpassung erlaubt)
+- [x] Test: after `3·DAY_SECONDS·SIM_HZ` ticks `day === 3`, `onDawn` ran exactly 3 times
+- [x] Debug viewer: at night everyone visibly goes home, background gets darker (viewer adjustment allowed)
 
-## Ergebnis
+## Result
 
-Dateien:
+Files:
 
-- geändert `src/sim/sim.js`: `clock = { tick, day, dayProgress, isNight }`. `advanceClock` zählt den Tick hoch, ruft beim Übergang Nacht → Tag (`tick % (DAY_SECONDS·SIM_HZ) === 0`) `onDawn(sim)` auf und setzt danach `dayProgress` und `isNight = dayProgress > 1 − NIGHT_FRACTION`. `onDawn` macht vorerst nur `day++`, die Schritte aus NS-013/NS-015 kommen davor.
-- geändert `src/sim/food.js`: Nachts kein Pheromon, keine Pallet-Suche, Nest als Ziel (siehe Abweichung). Wer nachts mit Futter das Nest erreicht, liefert trotzdem ab.
-- geändert `src/sim/life.js`: Kosten ×2 für Agenten außerhalb des Nests bei Nacht (NS-011).
-- geändert `src/sim/params.js`: `NIGHT_FRACTION 0.35` (`DAY_SECONDS 6` schon seit NS-011).
-- geändert `src/sim/sim.test.js`: zwei neue Tests (Tag 3 nach `3·180` Ticks mit genau 3 Tageswechseln; nachts suchen alle mit Nest in Sicht das Nest, das Feld wächst nicht).
-- geändert `src/sim/food.test.js`, `src/sim/movement.test.js`: Der Straßen-Test (NS-006) und „no agent leaves the world“ (NS-005) laufen jetzt mit `WITHOUT_LIFE_CYCLE` (keine Nacht, Kosten 0, kein Altern). Sie prüfen Straßen und Bewegung. Mit Nacht und Tod scheitern sie am Aussterben (Verhältnis 0.008, max. Abstand 1036 statt 2000), nicht an dem, was sie testen sollen.
+- changed `src/sim/sim.js`: `clock = { tick, day, dayProgress, isNight }`. `advanceClock` counts the tick up, calls `onDawn(sim)` at the transition night → day (`tick % (DAY_SECONDS·SIM_HZ) === 0`) and then sets `dayProgress` and `isNight = dayProgress > 1 − NIGHT_FRACTION`. For now `onDawn` only does `day++`; the steps from NS-013/NS-015 come before it.
+- changed `src/sim/food.js`: at night no pheromone, no pallet search, nest as target (see deviation). Anyone who reaches the nest at night with food still delivers it.
+- changed `src/sim/life.js`: costs ×2 for agents outside the nest at night (NS-011).
+- changed `src/sim/params.js`: `NIGHT_FRACTION 0.35` (`DAY_SECONDS 6` already since NS-011).
+- changed `src/sim/sim.test.js`: two new tests (day 3 after `3·180` ticks with exactly 3 day changes; at night everyone with the nest in sight seeks the nest, the field does not grow).
+- changed `src/sim/food.test.js`, `src/sim/movement.test.js`: the road test (NS-006) and "no agent leaves the world" (NS-005) now run with `WITHOUT_LIFE_CYCLE` (no night, costs 0, no aging). They check roads and movement. With night and death they fail on extinction (ratio 0.008, max. distance 1036 instead of 2000), not on what they are supposed to test.
 
-**Abweichung: Nest als Ziel nur in Sichtweite.** Gebaut ist „Seek wie beim Tragen“: Ein Träger steuert das Nest an, wenn es in Sichtweite ist. Die wörtliche Lesart (jeder steuert nachts das Nest an, egal wie weit weg) habe ich gemessen und verworfen. Bei 3.9 s Tag und 60–120 Einheiten/s zieht jede Nacht alle zurück, kein Agent kommt je weiter als 900 vom Nest weg, und nur das nahe Pallet (20 Einheiten) wird je geleert. Messung mit unsterblichen Agenten über 120 s, alle 20 s, Vorrat/Agenten > 900 vom Nest, Seed 1:
+**Deviation: nest as target only within sight.** Built is "seek as when carrying": a carrier steers to the nest when it is in sight. I measured and discarded the literal reading (everyone at night steers to the nest, no matter how far away). With 3.9 s days and 60–120 units/s, every night pulls everyone back, no agent ever gets more than 900 from the nest, and only the nearby pallet (20 units) is ever emptied. Measurement with immortal agents over 120 s, every 20 s, stock / agents > 900 from the nest, seed 1:
 
 ```
-keine Nacht       25/219  78/291 117/320 157/346 197/349 227/378
-Nacht wörtlich    20/0    20/0    20/0    20/0    20/0    20/0
-Nacht in Sicht    22/109  49/139  64/151  83/174 103/170 120/178
+no night          25/219  78/291 117/320 157/346 197/349 227/378
+night literal     20/0    20/0    20/0    20/0    20/0    20/0
+night in sight    22/109  49/139  64/151  83/174 103/170 120/178
 ```
 
-Ein zusätzlicher Wechsel auf die Spur-Gewichte der Träger (Blau folgen) brachte nichts (Vorrat 75 statt 120) und ist nicht drin.
+An additional switch to the trail weights of the carriers (follow blue) brought nothing (stock 75 instead of 120) and is not included.
 
-Geprüft:
+Verified:
 
 - `npm test` → `tests 22, pass 22, fail 0`.
-- Heimkehr headless (s2, Seed 1, Skript im Scratchpad): Anteil im Nest bei Einbruch der Nacht → bei Tagesanbruch 33 % → 57 %, 44 % → 60 %, 52 % → 70 %. Mittlerer Abstand zum Nest sinkt in jeder Nacht (z. B. 492 → 433).
+- Homecoming headless (s2, seed 1, script in scratchpad): share at the nest when night falls → at dawn 33 % → 57 %, 44 % → 60 %, 52 % → 70 %. Mean distance to the nest decreases every night (e.g. 492 → 433).
 
-Offen:
+Open:
 
-- Punkt 2 (Debug-Viewer) nicht gemacht. `src/debug.js` und `debug.html` durfte ich in diesem Durchgang nicht anfassen, weil parallel daran gearbeitet wird. Für den dunkleren Hintergrund reicht im Viewer z. B. `BACKGROUND` mit `sim.clock.isNight` zu skalieren. Die Infozeile zeigt `Tag` jetzt ohnehin, weil `clock.day` existiert.
-- Tage sind sehr kurz im Verhältnis zur Welt (eine Nacht = 2.1 s ≈ 190 Einheiten Weg). Weit entfernte Ameisen kommen nachts nicht heim und zahlen doppelt. Das ist Selektionsdruck auf Tempo, aber Balancing-Thema (NS-016).
+- Point 2 (debug viewer) not done. I was not allowed to touch `src/debug.js` and `debug.html` in this pass, because work was happening on them in parallel. For the darker background, scaling `BACKGROUND` with `sim.clock.isNight` in the viewer would be enough. The info line already shows `Tag`, because `clock.day` exists now.
+- Days are very short compared to the world (one night = 2.1 s ≈ 190 units of travel). Ants far away do not get home at night and pay double. This is selection pressure on speed, but a balancing topic (NS-016).
 
-
-Nachtrag (Review): `src/debug.js` legt nachts `rgba(0,0,20,0.55)` über das Feld. Geprüft mit Playwright, Seed 1: bei t = 5 s dunkel, Ameisen sammeln sich am Nest.
+Addendum (review): `src/debug.js` lays `rgba(0,0,20,0.55)` over the field at night. Checked with Playwright, seed 1: at t = 5 s dark, ants gather at the nest.

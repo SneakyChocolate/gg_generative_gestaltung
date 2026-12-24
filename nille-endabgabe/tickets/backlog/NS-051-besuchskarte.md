@@ -1,31 +1,31 @@
-# NS-051 Spur-Gedächtnis: Besuchskarte
+# NS-051 Trail memory: visit map
 
-Meilenstein: M6 · Kategorie: sim · Priorität: P1 · Größe: S · Bearbeiter: agent · Abhängig von: NS-016
+Milestone: M6 · Category: sim · Priority: P1 · Size: S · Assignee: agent · Depends on: NS-016
 
-## Ziel
+## Goal
 
-Jede Sim merkt sich, wo ihre Agenten jemals gelaufen sind. Das ist das Material für das Endbild: „was jede Version hinterlassen hat“.
+Every sim remembers where its agents have ever walked. This is the material for the final image: "what each version left behind".
 
-## Kontext
+## Context
 
-Das Pheromonfeld verdunstet in Sekunden und zeigt nur die Gegenwart. Für den Vorher-nachher-Vergleich (Konzept, Abschluss) braucht es eine Karte ohne Verdunstung über den ganzen Durchlauf.
+The pheromone field evaporates within seconds and only shows the present. For the before-and-after comparison (concept, conclusion) a map without evaporation over the whole run is needed.
 
-## Umsetzung
+## Implementation
 
-- `sim.visits = Float32Array(n·n)`, gleiche Auflösung wie das Feld.
-- Pro Tick und Agent: `visits[cell] += 1`. Kostet so viel wie ein Deposit.
-- `reset` leert die Karte.
-- Hilfsfunktion `visitsToBytes(sim, out)`: logarithmisch normiert (Formel) in ein `Uint8Array` für eine Textur.
+- `sim.visits = Float32Array(n·n)`, same resolution as the field.
+- Per tick and agent: `visits[cell] += 1`. Costs as much as one deposit.
+- `reset` clears the map.
+- Helper `visitsToBytes(sim, out)`: logarithmically normalized (formula) into a `Uint8Array` for a texture.
 
-## Formeln
+## Formulas
 
-`v = log(1 + V) / log(1 + V_max)`. Log, weil die Straßen tausendfach häufiger begangen werden als der Rest. Linear wäre nur die Straße sichtbar.
+`v = log(1 + V) / log(1 + V_max)`. Log, because the roads are walked thousands of times more often than the rest. Linear would only show the road.
 
-## Dateien
+## Files
 
-Geändert: `src/sim/sim.js`, `src/sim/field.js` oder neu `src/sim/visits.js`, Test.
+Changed: `src/sim/sim.js`, `src/sim/field.js` or new `src/sim/visits.js`, test.
 
-## Fertig, wenn
+## Done when
 
-- [ ] Test: Summe der Karte = Anzahl Agenten-Ticks
-- [ ] Debug-Viewer zeigt die Karte auf Tastendruck `V` (Screenshot)
+- [ ] Test: sum of the map = number of agent ticks
+- [ ] Debug viewer shows the map on key press `V` (screenshot)

@@ -1,49 +1,49 @@
-# NS-024 Abgabe-Build früh testen
+# NS-024 Submission build, test early
 
-Meilenstein: M3 · Kategorie: infra · Priorität: P0 · Größe: S · Bearbeiter: agent · Abhängig von: NS-022
+Milestone: M3 · Category: infra · Priority: P0 · Size: S · Assignee: agent · Depends on: NS-022
 
-## Ziel
+## Goal
 
-Sicherheit, dass der aktuelle Stand als einzelne HTML-Datei per Doppelklick läuft, bevor Station 3 Texturen, Modelle und eventuell Worker/WASM bringt.
+Make sure the current state runs as a single HTML file by double-click before station 3 brings textures, models and possibly workers/WASM.
 
-## Kontext
+## Context
 
-Die Abgabe ist eine ZIP (max. 100 MB). Der Dozent öffnet sie vermutlich per Doppelklick. Unter `file://` scheitern ES-Module mit getrennten Dateien, `fetch()` lokaler Dateien und normale Worker. Darum `vite-plugin-singlefile` (NS-001). Was später kommt, muss inline gehen:
+The submission is a ZIP (max. 100 MB). The lecturer probably opens it by double-click. Under `file://` ES modules with separate files fail, as do `fetch()` of local files and normal workers. Therefore `vite-plugin-singlefile` (NS-001). What comes later must work inline:
 
 - Worker: `import SimWorker from './sim.worker.js?worker&inline'`
-- WASM: als Base64 einbetten, `WebAssembly.instantiate(bytes)` statt `instantiateStreaming(fetch(...))`
-- Bilder/Texturen: als Data-URL (`assetsInlineLimit`) oder prozedural
+- WASM: embed as Base64, `WebAssembly.instantiate(bytes)` instead of `instantiateStreaming(fetch(...))`
+- Images/textures: as data URL (`assetsInlineLimit`) or procedural
 
-## Umsetzung
+## Implementation
 
-1. `npm run build`, `dist/index.html` per `file://` in Chrome, Firefox und Safari öffnen.
-2. Konsole auf Fehler prüfen, 60 s laufen lassen.
-3. Dateigröße notieren.
-4. Findings und die Regeln oben als Abschnitt „Abgabe-Regeln“ in `CONTEXT.md` ergänzen, falls etwas Neues auftaucht.
+1. `npm run build`, open `dist/index.html` via `file://` in Chrome, Firefox and Safari.
+2. Check the console for errors, let it run for 60 s.
+3. Note the file size.
+4. Add the findings and the rules above as a section "Submission rules" in `CONTEXT.md`, if anything new comes up.
 
-## Fertig, wenn
+## Done when
 
-- [x] Läuft in allen drei Browsern per `file://` ohne Konsolenfehler
-- [x] Größe von `dist/index.html` im Ergebnis
+- [x] Runs in all three browsers via `file://` without console errors
+- [x] Size of `dist/index.html` in the result
 
-## Ergebnis
+## Result
 
-Stand: Commit 72d0460 (Station 1 und 2 echt, Station 3 Platzhalter). Am Code war nichts zu ändern.
+Status: commit 72d0460 (station 1 and 2 real, station 3 placeholder). No code change was needed.
 
-**Build:** `npm run build` → `dist/index.html` 495,8 kB (gzip 127,1 kB), 20 Module, ein inline `<script type="module">`, keine externen Verweise außer `href="data:,"` fürs Favicon.
+**Build:** `npm run build` → `dist/index.html` 495.8 kB (gzip 127.1 kB), 20 modules, one inline `<script type="module">`, no external references except `href="data:,"` for the favicon.
 
-**Geprüft:** je 60 s per `file://`, Konsole auf `error`/`warn`, Seitenfehler und fehlgeschlagene Requests überwacht.
+**Checked:** 60 s each via `file://`, console on `error`/`warn`, page errors and failed requests monitored.
 
-| Browser | Weg | Fehler/Warnungen | Canvas | Frames |
+| Browser | Method | Errors/warnings | Canvas | Frames |
 |---|---|---|---|---|
-| Chrome 159 | Playwright, System-Chrome mit GPU, `dist/index.html` direkt | 0 | ja, 1200×800 | 131 rAF/s |
-| Firefox 162 | normales Firefox, eigenes Temp-Profil | 0 | ja | ~80/s |
-| Safari 27.2 | normales Safari über `open -a Safari` | 0 | ja | ~59/s |
+| Chrome 159 | Playwright, system Chrome with GPU, `dist/index.html` directly | 0 | yes, 1200×800 | 131 rAF/s |
+| Firefox 162 | normal Firefox, own temp profile | 0 | yes | ~80/s |
+| Safari 27.2 | normal Safari via `open -a Safari` | 0 | yes | ~59/s |
 
-Firefox und Safari ließen sich nicht direkt automatisieren (kein geckodriver, in Safari ist „Entfernte Automatisierung erlauben“ aus). Deshalb lief dort eine Kopie des Builds, in die vorne ein Probe-Script eingesetzt war: Es fängt `error`, `unhandledrejection`, `console.error`/`console.warn` ab, zählt Frames und schickt das alle 5 s an einen lokalen Node-Server. Der Bundle-Inhalt ist identisch. Skripte: `/private/tmp/claude-502/s/602680381027/scratchpad/ns024.mjs` und `/private/tmp/claude-502/s/602680381027/scratchpad/ns024-probe.mjs`, Screenshot: `/private/tmp/claude-502/s/602680381027/scratchpad/ns024-chrome.png`.
+Firefox and Safari could not be automated directly (no geckodriver; in Safari the German-labelled setting „Entfernte Automatisierung erlauben“ (Allow remote automation) is off). Therefore a copy of the build ran there, with a probe script inserted at the front: it catches `error`, `unhandledrejection`, `console.error`/`console.warn`, counts frames and sends this every 5 s to a local Node server. The bundle content is identical. Scripts: `/private/tmp/claude-502/s/602680381027/scratchpad/ns024.mjs` and `/private/tmp/claude-502/s/602680381027/scratchpad/ns024-probe.mjs`, screenshot: `/private/tmp/claude-502/s/602680381027/scratchpad/ns024-chrome.png`.
 
-Safari liefert rAF standardmäßig mit 60 Hz, nicht mit 120 Hz. Das ist kein `file://`-Problem. Für die Präsentation trotzdem Chrome nehmen.
+By default Safari delivers rAF at 60 Hz, not 120 Hz. This is not a `file://` problem. For the presentation use Chrome anyway.
 
-**CONTEXT.md:** neuer Abschnitt „Abgabe-Regeln“ mit den Inline-Regeln für Worker, WASM und Texturen.
+**CONTEXT.md:** new section "Submission rules" („Abgabe-Regeln“) with the inline rules for workers, WASM and textures.
 
-**Offen:** Erneut prüfen, sobald Station 3 Texturen/Modelle bringt und falls Worker (NS-025) oder WASM (NS-026) kommen.
+**Open:** Check again once station 3 brings textures/models, and if workers (NS-025) or WASM (NS-026) come.

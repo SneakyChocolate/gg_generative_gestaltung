@@ -1,57 +1,57 @@
-# NS-003 Sim-Gerüst: Agenten-Speicher, Params, createSim
+# NS-003 Sim scaffold: agent storage, params, createSim
 
-Meilenstein: M1 · Kategorie: sim · Priorität: P0 · Größe: M · Bearbeiter: agent · Abhängig von: NS-002
+Milestone: M1 · Category: sim · Priority: P0 · Size: M · Assignee: agent · Depends on: NS-002
 
-## Ziel
+## Goal
 
-`createSim(params, seed)` existiert mit der API aus CONTEXT.md. Agenten liegen als Struktur-of-Arrays vor, `step()` erhöht nur die Uhr.
+`createSim(params, seed)` exists with the API from CONTEXT.md. Agents are stored as a structure-of-arrays, `step()` only advances the clock.
 
-## Kontext
+## Context
 
-Bis zu 5000 Agenten pro Sim, drei Sims gleichzeitig. Typed Arrays statt Objekten: weniger Garbage, später direkt an WebGL oder WASM übergebbar.
+Up to 5000 agents per sim, three sims at once. Typed arrays instead of objects: less garbage, and later directly passable to WebGL or WASM.
 
-## Umsetzung
+## Implementation
 
-1. `agents.js`: `createAgents(capacity)` mit
+1. `agents.js`: `createAgents(capacity)` with
    - `Float32Array`: `x, y, heading, energy, age, odometer, tSinceSource, gSpeed, gSight, gDrunk, gSize`
    - `Uint8Array`: `job, carrying`
    - `Uint32Array`: `id`
    - `count`, `nextId`
-   - `spawn(fields)` → Index, setzt `id = nextId++`
-   - `remove(i)`: kopiert alle Felder von `count-1` nach `i`, `count--`
-2. `params.js`: `PARAMS = { s1, s2, s3 }` mit `capacity`, `startCount` (50 / 500 / 500), `worldSize: 4000`, `fieldN: 256`, Gen-Grenzen. Gen-Grenzen aus dem Original: `drunk 1.0–3.5`, `sight 300–500`. Vorschläge: `speed 60–120` Einheiten/s, `size 0.8–1.2`. Alle anderen Konstanten kommen mit ihren Tickets dazu.
-3. `sim.js`: `createSim(params, seed)` erzeugt `rng`, `agents`, `clock = { tick: 0 }`, spawnt `startCount` Agenten im Nest (Position gleichverteilt im Nest-Radius, Heading zufällig, Gene gleichverteilt in ihren Grenzen, Job gleichverteilt). `step()` erhöht `clock.tick`, `stepMany(n)`, `reset(seed)`.
+   - `spawn(fields)` → index, sets `id = nextId++`
+   - `remove(i)`: copies all fields from `count-1` to `i`, `count--`
+2. `params.js`: `PARAMS = { s1, s2, s3 }` with `capacity`, `startCount` (50 / 500 / 500), `worldSize: 4000`, `fieldN: 256`, gene limits. Gene limits from the original: `drunk 1.0–3.5`, `sight 300–500`. Proposals: `speed 60–120` units/s, `size 0.8–1.2`. All other constants are added with their tickets.
+3. `sim.js`: `createSim(params, seed)` creates `rng`, `agents`, `clock = { tick: 0 }`, spawns `startCount` agents in the nest (position uniformly distributed within the nest radius, heading random, genes uniform within their limits, job uniform). `step()` increments `clock.tick`, `stepMany(n)`, `reset(seed)`.
 4. `sim.nest = { x: 0, y: 0, radius: 300, stock: 0, capacity: params.capacity }`.
 
-## Dateien
+## Files
 
-Neu: `src/sim/agents.js`, `src/sim/params.js`, `src/sim/sim.js`, `src/sim/agents.test.js`.
+New: `src/sim/agents.js`, `src/sim/params.js`, `src/sim/sim.js`, `src/sim/agents.test.js`.
 
-## Fertig, wenn
+## Done when
 
-- [x] Test: `spawn` 3×, `remove(0)` → `count === 2`, Index 0 enthält jetzt die Werte des alten Index 2 inklusive `id`
-- [x] Test: `createSim(PARAMS.s2, 1)` und `createSim(PARAMS.s2, 1)` haben identische `x`-Arrays
-- [x] Keine Abhängigkeit zu `three` in `src/sim/` (`grep -r "three" src/sim` leer)
+- [x] Test: `spawn` 3×, `remove(0)` → `count === 2`, index 0 now holds the values of the old index 2, including `id`
+- [x] Test: `createSim(PARAMS.s2, 1)` and `createSim(PARAMS.s2, 1)` have identical `x` arrays
+- [x] No dependency on `three` in `src/sim/` (`grep -r "three" src/sim` empty)
 
-## Ergebnis
+## Result
 
-Dateien:
+Files:
 
-- neu `src/sim/agents.js`: `createAgents(capacity)` mit den Typed Arrays aus dem Ticket, `count`, `nextId`, `capacity`, `spawn(fields)` (nicht übergebene Felder werden auf 0 gesetzt, weil der Slot alte Werte eines entfernten Agenten enthalten kann), `remove(i)` per Swap mit dem letzten Index.
-- neu `src/sim/params.js`: `PARAMS.s1/s2/s3` mit `capacity: 5000`, `startCount` 50/500/500, `worldSize: 4000`, `fieldN: 256`, `genes: { speed: [60, 120], sight: [300, 500], drunk: [1.0, 3.5], size: [0.8, 1.2] }`.
-- neu `src/sim/sim.js`: `createSim(params, seed)` mit `rng`, `agents`, `nest`, `clock = { tick }`, `step()`, `stepMany(n)`, `reset(seed)`. Spawn im Nest: Abstand `radius·sqrt(u)` (gleichverteilt in der Fläche), Winkel und Heading in `[0, 2π)`, Gene gleichverteilt in ihren Grenzen, Job `rng.int(3)`.
-- neu `src/sim/agents.test.js`: die zwei Pflichttests, dazu `step` ändert nur die Uhr und `reset(seed)` stellt den Startzustand wieder her.
+- new `src/sim/agents.js`: `createAgents(capacity)` with the typed arrays from the ticket, `count`, `nextId`, `capacity`, `spawn(fields)` (fields not passed are set to 0, because the slot may still contain old values of a removed agent), `remove(i)` swaps with the last index.
+- new `src/sim/params.js`: `PARAMS.s1/s2/s3` with `capacity: 5000`, `startCount` 50/500/500, `worldSize: 4000`, `fieldN: 256`, `genes: { speed: [60, 120], sight: [300, 500], drunk: [1.0, 3.5], size: [0.8, 1.2] }`.
+- new `src/sim/sim.js`: `createSim(params, seed)` with `rng`, `agents`, `nest`, `clock = { tick }`, `step()`, `stepMany(n)`, `reset(seed)`. Spawn in the nest: distance `radius·sqrt(u)` (uniform over the area), angle and heading in `[0, 2π)`, genes uniform within their limits, job `rng.int(3)`.
+- new `src/sim/agents.test.js`: the two required tests, plus `step` only changes the clock and `reset(seed)` restores the start state.
 
-Geprüft:
+Checked:
 
-- `npm test` → `tests 6, pass 6, fail 0` (inkl. NS-002).
-- `grep -r "three" src/sim` → keine Treffer (Exit 1). `grep -rn "Math.random" src/sim` → keine Treffer.
-- Gegenprobe `createSim(PARAMS.s2, 1)`: `count 500`, max. Abstand zum Nest 299.9, Jobs 147/174/179, `gSpeed` 60.0–119.8, `id` 0…499, Seed 2 liefert andere Positionen.
+- `npm test` → `tests 6, pass 6, fail 0` (incl. NS-002).
+- `grep -r "three" src/sim` → no hits (exit 1). `grep -rn "Math.random" src/sim` → no hits.
+- Cross-check `createSim(PARAMS.s2, 1)`: `count 500`, max. distance to nest 299.9, jobs 147/174/179, `gSpeed` 60.0–119.8, `id` 0…499, seed 2 gives different positions.
 
-Abweichungen / offen:
+Deviations / open:
 
-- `capacity` ist für alle Stationen 5000 (Obergrenze aus dem Kontext), das Ticket nennt keinen Wert pro Station.
-- `sim.field`, `sim.food`, `sim.stats` und `clock.day/dayProgress/isNight` aus der CONTEXT-API fehlen noch, sie kommen mit ihren Tickets.
-- `energy`, `age`, `odometer`, `tSinceSource`, `carrying` starten bei 0. Startenergie gehört ins Lebens-Ticket.
-- `spawn` prüft `capacity` nicht. Ist das Array voll, läuft `count` über die Länge hinaus. Sollte das Wachstums-Ticket abfangen.
-- `reset` erzeugt neue Arrays und Objekte. Renderer sollten `sim.agents` deshalb jeden Frame neu lesen und keine Referenz darauf behalten.
+- `capacity` is 5000 for all stations (upper limit from the context); the ticket names no value per station.
+- `sim.field`, `sim.food`, `sim.stats` and `clock.day/dayProgress/isNight` from the CONTEXT API are still missing; they come with their tickets.
+- `energy`, `age`, `odometer`, `tSinceSource`, `carrying` start at 0. Starting energy belongs in the life ticket.
+- `spawn` does not check `capacity`. If the array is full, `count` runs past its length. The growth ticket should catch this.
+- `reset` creates new arrays and objects. Renderers should therefore read `sim.agents` anew every frame and not keep a reference to it.

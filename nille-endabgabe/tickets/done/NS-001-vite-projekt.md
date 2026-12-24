@@ -1,45 +1,45 @@
-# NS-001 Vite-Projekt und Ordnerstruktur
+# NS-001 Vite project and folder structure
 
-Meilenstein: M1 · Kategorie: infra · Priorität: P0 · Größe: S · Bearbeiter: agent · Abhängig von: –
+Milestone: M1 · Category: infra · Priority: P0 · Size: S · Assignee: agent · Depends on: –
 
-## Ziel
+## Goal
 
-`npm run dev` zeigt eine leere Three.js-Szene, `npm run build` erzeugt eine einzelne `dist/index.html`.
+`npm run dev` shows an empty Three.js scene, `npm run build` produces a single `dist/index.html`.
 
-## Kontext
+## Context
 
-`nille-endabgabe/index.html` existiert, ist aber leer (0 Byte). `demo.html`, `mockups/` und `ant-studio/` bleiben unangetastet und laufen weiter über ihre CDN-Importmaps.
+`nille-endabgabe/index.html` exists but is empty (0 bytes). `demo.html`, `mockups/` and `ant-studio/` stay untouched and keep running via their CDN import maps.
 
-## Umsetzung
+## Implementation
 
-1. `package.json` in `nille-endabgabe/` mit `"type": "module"` und den Scripts `dev`, `build`, `preview`, `test` (`node --test src/sim/`).
-2. Abhängigkeiten: `three@0.160.0` (exakt pinnen), dev: `vite`, `vite-plugin-singlefile`.
-3. `vite.config.js`: `plugins: [viteSingleFile()]`, `build.assetsInlineLimit` hoch genug, dass alles inline landet.
-4. `index.html` mit `<canvas>`-freiem Body und `<script type="module" src="/src/main.js">`.
-5. `src/main.js`: Renderer, Szene, Kamera, ein grauer Boden, Resize-Handler. `renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5))`.
-6. Leere Ordner laut CONTEXT.md anlegen (nur die, die `main.js` braucht. Der Rest entsteht mit den Tickets).
+1. `package.json` in `nille-endabgabe/` with `"type": "module"` and the scripts `dev`, `build`, `preview`, `test` (`node --test src/sim/`).
+2. Dependencies: `three@0.160.0` (pin exactly), dev: `vite`, `vite-plugin-singlefile`.
+3. `vite.config.js`: `plugins: [viteSingleFile()]`, `build.assetsInlineLimit` high enough that everything ends up inline.
+4. `index.html` with a `<canvas>`-free body and `<script type="module" src="/src/main.js">`.
+5. `src/main.js`: renderer, scene, camera, a grey ground plane, resize handler. `renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5))`.
+6. Create empty folders per CONTEXT.md (only those `main.js` needs. The rest is created with the tickets).
 7. `.gitignore`: `node_modules/`, `dist/`.
 
-Imports im Code: `import * as THREE from 'three'` und `three/addons/...` (die npm-Exports von three 0.160 bilden `three/addons/*` auf `examples/jsm/*` ab).
+Imports in code: `import * as THREE from 'three'` and `three/addons/...` (the npm exports of three 0.160 map `three/addons/*` to `examples/jsm/*`).
 
-## Dateien
+## Files
 
-Neu: `package.json`, `vite.config.js`, `.gitignore`, `src/main.js`. Geändert: `index.html`.
+New: `package.json`, `vite.config.js`, `.gitignore`, `src/main.js`. Changed: `index.html`.
 
-## Fertig, wenn
+## Done when
 
-- [x] `npm run dev` zeigt die Szene ohne Konsolenfehler
-- [x] `npm run build` erzeugt genau eine Datei `dist/index.html`
-- [x] `dist/index.html` per Doppelklick (`file://`) geöffnet zeigt dieselbe Szene
-- [x] `demo.html` läuft weiter
+- [x] `npm run dev` shows the scene without console errors
+- [x] `npm run build` produces exactly one file `dist/index.html`
+- [x] `dist/index.html` opened by double-click (`file://`) shows the same scene
+- [x] `demo.html` keeps running
 
-## Quellen
+## Sources
 
 - https://vitejs.dev/guide/
 - https://github.com/richardtallent/vite-plugin-singlefile
 
-## Ergebnis
+## Result
 
-- `package.json` (three 0.160.0 exakt, vite ^8, vite-plugin-singlefile ^2), `vite.config.js`, `.gitignore`, `index.html`, `src/main.js`.
-- `npm run build` → nur `dist/index.html` (457 kB, 114 kB gzip).
-- Geprüft mit Playwright + System-Chrome: `file://…/dist/index.html`, `localhost:5173/` und `localhost:5173/demo.html` rendern, keine Seitenfehler (einziger 404 = fehlendes favicon).
+- `package.json` (three 0.160.0 exact, vite ^8, vite-plugin-singlefile ^2), `vite.config.js`, `.gitignore`, `index.html`, `src/main.js`.
+- `npm run build` → only `dist/index.html` (457 kB, 114 kB gzip).
+- Checked with Playwright + system Chrome: `file://…/dist/index.html`, `localhost:5173/` and `localhost:5173/demo.html` render, no page errors (only 404 = missing favicon).

@@ -1,32 +1,32 @@
-# NS-042 Untertitel und Blenden
+# NS-042 Subtitles and fades
 
-Meilenstein: M5 · Kategorie: director · Priorität: P1 · Größe: S · Bearbeiter: agent · Abhängig von: NS-041
+Milestone: M5 · Category: director · Priority: P1 · Size: S · Assignee: agent · Depends on: NS-041
 
-## Ziel
+## Goal
 
-Pro Station ein dezenter Untertitel. Am Ende der Fahrt eine Blende nach Schwarz, die den Neustart (NS-053) verdeckt.
+One unobtrusive subtitle per station. At the end of the ride, a fade to black that hides the restart (NS-053).
 
-## Kontext
+## Context
 
-Untertitel laut Konzept:
+Subtitles per concept:
 
 - Station 1: „2022 · JavaScript · 50 Entities“
 - Station 2: „2024 · Java · multithreaded · 500 Entities“
-- Station 3: „Heute · Three.js · 3D“ (Text mit Philipp final abstimmen)
-Die Zahl der Entities darf live sein (aktuelle Population), wenn es ruhig bleibt.
+- Station 3: „Heute · Three.js · 3D“ (finalize the text with Philipp)
+The number of entities may be live (current population) if it stays calm.
 
-## Umsetzung
+## Implementation
 
-- `src/director/overlay.js`: ein `<div>` unten mittig, Text aus dem aktuellen Keyframe (`subtitle`). Wechsel: Fade-out 0.4 s, Text tauschen, Fade-in 0.6 s (CSS `transition`).
-- Schrift: eine einzige, zurückhaltend, Kapitälchen oder Mono mit Laufweite `0.08em`. Mit Philipp wählen, Default `ui-monospace`.
-- Blende: Vollbild-`<div>` schwarz, `opacity` 0 → 1 über 1.5 s, Callback `onBlack()`, dann 1 → 0.
-- Die Notizzettel aus der Skizze kommen **nicht** in die Abgabe.
+- `src/director/overlay.js`: one `<div>` bottom center, text from the current keyframe (`subtitle`). Change: fade-out 0.4 s, swap text, fade-in 0.6 s (CSS `transition`).
+- Font: a single, restrained one, small caps or mono with letter-spacing `0.08em`. Choose with Philipp, default `ui-monospace`.
+- Fade: full-screen black `<div>`, `opacity` 0 → 1 over 1.5 s, callback `onBlack()`, then 1 → 0.
+- The notes from the sketch do **not** go into the submission.
 
-## Dateien
+## Files
 
-Neu: `src/director/overlay.js`. Geändert: `src/director/camera.js`, `index.html` (CSS).
+New: `src/director/overlay.js`. Changed: `src/director/camera.js`, `index.html` (CSS).
 
-## Fertig, wenn
+## Done when
 
-- [ ] Untertitel wechseln synchron zu den Stationen
-- [ ] Blende am Ende ohne Flackern
+- [ ] Subtitles change in sync with the stations
+- [ ] Fade at the end without flicker

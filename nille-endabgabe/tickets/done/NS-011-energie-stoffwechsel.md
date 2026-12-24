@@ -1,72 +1,72 @@
-# NS-011 Energie, Stoffwechsel und Tod
+# NS-011 Energy, metabolism and death
 
-Meilenstein: M2 · Kategorie: sim · Priorität: P0 · Größe: M · Bearbeiter: agent · Abhängig von: NS-006 · ⚠ NS-105
+Milestone: M2 · Category: sim · Priority: P0 · Size: M · Assignee: agent · Depends on: NS-006 · ⚠ NS-105
 
-## Ziel
+## Goal
 
-Jede Ameise verbraucht Energie abhängig von ihren Genen und stirbt bei 0 Energie oder an Altersschwäche. Damit entsteht Selektionsdruck.
+Every ant consumes energy depending on its genes and dies at 0 energy or of old age. This creates selection pressure.
 
-## Kontext
+## Context
 
-Ohne Kosten würden alle Gene zum Maximum wandern (schneller und weitsichtiger ist immer besser). Die Kosten erzeugen den Zielkonflikt, der Selektion sichtbar macht: Schnelle finden mehr Futter, verhungern aber schneller. Größe skaliert wie bei echten Tieren unterproportional (Kleiber: Grundumsatz ∝ Masse^0.75).
-Altersgrenze: Ohne sie füllt sich das Nest bis zur Kapazität, und es gibt keine Geburten mehr, also keine Selektion.
+Without costs, all genes would drift to the maximum (faster and more far-sighted is always better). The costs create the trade-off that makes selection visible: fast ants find more food but starve faster. Size scales sub-proportionally as in real animals (Kleiber: basal metabolic rate ∝ mass^0.75).
+Age limit: without it the nest fills up to capacity and there are no more births, so no selection.
 
-## Umsetzung
+## Implementation
 
 `life.js`: `metabolize(sim, dt)`:
 
-- `energy -= cost·dt` (Formel unten), `age += dt`.
-- Draußen bei Nacht (ab NS-012): Kosten ×2.
-- Tod, wenn `energy ≤ 0` oder `age > maxAge` → `agents.remove(i)`, `stats.deathsToday++`. Rückwärts iterieren wegen Swap-Remove.
-- `maxAge` pro Agent beim Spawn: `MAX_AGE_DAYS · DAY_SECONDS · rng.range(0.8, 1.2)` (neues Float32-Feld `maxAge` in `agents.js`).
-- Fressen am Pallet (NS-006): `energy = min(E_MAX, energy + FOOD_ENERGY)`.
+- `energy -= cost·dt` (formula below), `age += dt`.
+- Outside at night (from NS-012): costs ×2.
+- Death when `energy ≤ 0` or `age > maxAge` → `agents.remove(i)`, `stats.deathsToday++`. Iterate backwards because of swap-remove.
+- `maxAge` per agent at spawn: `MAX_AGE_DAYS · DAY_SECONDS · rng.range(0.8, 1.2)` (new Float32 field `maxAge` in `agents.js`).
+- Eating at the pallet (NS-006): `energy = min(E_MAX, energy + FOOD_ENERGY)`.
 
-Params (Startwerte, Balancing in NS-016): `E_MAX = 100`, `E_START = 70`, `FOOD_ENERGY = 35`, `C0 = 1.2`, `C1 = 1.5`, `C2 = 0.8`, `MAX_AGE_DAYS = 10`.
+Params (starting values, balancing in NS-016): `E_MAX = 100`, `E_START = 70`, `FOOD_ENERGY = 35`, `C0 = 1.2`, `C1 = 1.5`, `C2 = 0.8`, `MAX_AGE_DAYS = 10`.
 
-## Formeln
+## Formulas
 
-`cost = C0·gSize^0.75 + C1·gSize·(v / 100)² + C2·(gSight / 400)`, mit `v` = tatsächliches Tempo inklusive Job-Bonus.
-Bewegung kostet quadratisch mit dem Tempo, wie Luftwiderstand. Ein schnelles Gen lohnt sich also nur, wenn es mehr Futter bringt.
+`cost = C0·gSize^0.75 + C1·gSize·(v / 100)² + C2·(gSight / 400)`, with `v` = actual speed including the job bonus.
+Movement costs quadratically with speed, like air resistance. A fast gene therefore only pays off if it brings more food.
 
-## Offene Entscheidung (NS-105)
+## Open decision (NS-105)
 
-Ist das Kostenmodell so gewollt? Gibt es ein Gen „Größe“ (Original: nein, Konzept: ja)?
+Is the cost model intended this way? Is there a gene "size" (original: no, concept: yes)?
 
-Stand 2026-12-20: NS-105 noch offen, mit den Defaults gestartet (Kostenmodell wie oben, Gen `size` bleibt). Als Params umsetzen, damit ein Wechsel nur einen Wert braucht.
+Status 2026-12-20: NS-105 still open, started with the defaults (cost model as above, gene `size` stays). Implement as params so that a change needs only one value.
 
-## Dateien
+## Files
 
-Neu: `src/sim/life.js`, `src/sim/life.test.js`. Geändert: `src/sim/agents.js`, `src/sim/sim.js`, `src/sim/params.js`.
+New: `src/sim/life.js`, `src/sim/life.test.js`. Changed: `src/sim/agents.js`, `src/sim/sim.js`, `src/sim/params.js`.
 
-## Fertig, wenn
+## Done when
 
-- [x] Test: Agent ohne Futter stirbt nach `E_START / cost` Sekunden (±1 Tick)
-- [x] Test: Bei gleichen anderen Genen stirbt der schnellere Agent früher
-- [x] `node tools/run.mjs --station s2 --seconds 600`: Population schwankt, stirbt aber nicht in 60 s aus (Ausgabe ins Ergebnis)
+- [x] Test: agent without food dies after `E_START / cost` seconds (±1 tick)
+- [x] Test: with otherwise equal genes, the faster agent dies earlier
+- [x] `node tools/run.mjs --station s2 --seconds 600`: population fluctuates, but does not die out within 60 s (output into the result)
 
-## Quellen
+## Sources
 
 - Kleiber's law: https://en.wikipedia.org/wiki/Kleiber%27s_law
 
-## Ergebnis
+## Result
 
-Dateien:
+Files:
 
-- neu `src/sim/life.js`: `metabolicCost(agents, i, params)` (Formel aus dem Ticket, `v` inkl. Job-Bonus) und `metabolize(sim, dt)` (Energie runter, Alter hoch, rückwärts iteriert, Tod bei `energy ≤ 0` oder `age > maxAge`, `stats.deathsToday++`).
-- neu `src/sim/life.test.js`: die zwei Pflichttests plus Tod an Altersschwäche.
-- geändert `src/sim/agents.js`: neues Float32-Feld `maxAge`.
-- geändert `src/sim/sim.js`: Spawn setzt `energy = E_START` und `maxAge = MAX_AGE_DAYS · DAY_SECONDS · rng.range(0.8, 1.2)`. `step` = forage → moveAgents → **metabolize** → updateField → Uhr. `sim.stats = { birthsToday, deathsToday }` als Platzhalter bis NS-015.
-- geändert `src/sim/params.js`: `E_MAX 100`, `E_START 70`, `FOOD_ENERGY 35`, `C0 1.2`, `C1 1.5`, `C2 0.8`, `MAX_AGE_DAYS 10`, `DAY_SECONDS 6` (schon hier nötig für `maxAge`, NS-012 nutzt denselben Wert). `scoutRest` entfernt (siehe unten).
-- zusätzlich geändert `src/sim/movement.js`: exportiert `speedOf(agents, i, params)`, damit Bewegung und Kosten dasselbe Tempo inkl. `speedScoutBoost` verwenden statt die Formel zu kopieren.
-- zusätzlich geändert `src/sim/food.js`: Fressen am Pallet.
+- new `src/sim/life.js`: `metabolicCost(agents, i, params)` (formula from the ticket, `v` incl. job bonus) and `metabolize(sim, dt)` (energy down, age up, iterated backwards, death at `energy ≤ 0` or `age > maxAge`, `stats.deathsToday++`).
+- new `src/sim/life.test.js`: the two required tests plus death from old age.
+- changed `src/sim/agents.js`: new Float32 field `maxAge`.
+- changed `src/sim/sim.js`: spawn sets `energy = E_START` and `maxAge = MAX_AGE_DAYS · DAY_SECONDS · rng.range(0.8, 1.2)`. `step` = forage → moveAgents → **metabolize** → updateField → clock. `sim.stats = { birthsToday, deathsToday }` as placeholder until NS-015.
+- changed `src/sim/params.js`: `E_MAX 100`, `E_START 70`, `FOOD_ENERGY 35`, `C0 1.2`, `C1 1.5`, `C2 0.8`, `MAX_AGE_DAYS 10`, `DAY_SECONDS 6` (already needed here for `maxAge`, NS-012 uses the same value). `scoutRest` removed (see below).
+- additionally changed `src/sim/movement.js`: exports `speedOf(agents, i, params)`, so that movement and costs use the same speed including `speedScoutBoost`, instead of copying the formula.
+- additionally changed `src/sim/food.js`: eating at the pallet.
 
-Fressen am Pallet und Ersatz für `scoutRest`: Eine Ameise ist hungrig, wenn eine volle Mahlzeit hineinpasst (`energy ≤ E_MAX − FOOD_ENERGY`). Hungrige fressen bei Kontakt eine Einheit (`energy = min(E_MAX, energy + FOOD_ENERGY)`). Porter nehmen danach eine Einheit mit (falls noch etwas da ist), Scouts markieren grün. Satte Scouts ignorieren Futter. Das ersetzt die 30-s-Ruhezeit: Ein Scout kann erst wieder fressen, wenn er ~35 Energie verbraucht hat (~11 s). NS-105-Default (nur Porter tragen, beides fressen) bleibt.
+Eating at the pallet and replacement for `scoutRest`: an ant is hungry if a full meal fits in (`energy ≤ E_MAX − FOOD_ENERGY`). Hungry ants eat one unit on contact (`energy = min(E_MAX, energy + FOOD_ENERGY)`). Porters then take one unit along (if anything is left), scouts mark green. Full scouts ignore food. This replaces the 30 s rest period: a scout can only eat again after it has used up ~35 energy (~11 s). The NS-105 default (only porters carry, both eat) remains.
 
-Geprüft:
+Verified:
 
-- `npm test` → `tests 20, pass 20, fail 0`. Hungertod nach `E_START / cost` ±1 Tick, schnellerer Agent (`gSpeed 120` vs. `60`) stirbt zuerst.
-- `grep -rn "Math.random\|three" src/sim` → keine Treffer.
-- `node tools/run.mjs --station s2 --seconds 600` (Auszug, danach bleibt alles 0):
+- `npm test` → `tests 20, pass 20, fail 0`. Starvation after `E_START / cost` ±1 tick, faster agent (`gSpeed 120` vs. `60`) dies first.
+- `grep -rn "Math.random\|three" src/sim` → no matches.
+- `node tools/run.mjs --station s2 --seconds 600` (excerpt, afterwards everything stays 0):
 
 ```
     t  pop  stock   blue    white    green  ms/tick
@@ -80,14 +80,14 @@ Geprüft:
    80    0     14      7.6      0.0      3.2    0.857
 ```
 
-Offen / Abweichungen:
+Open / deviations:
 
-- Punkt 3 nur halb: Nach 60 s leben noch 20, aber die Population schwankt nicht, sie fällt nur. Ohne Fütterung aus dem Vorrat und Geburten (NS-013) geht es nicht anders; mit `cost ≈ 3/s` verhungern die meisten nach ~22 s, spätestens nach `1.2 · 60 s` stirbt jeder an Alter. Nachprüfung nach NS-013, siehe Nachtrag.
-- Nachts ×2 kommt mit NS-012.
+- Point 3 only half met: after 60 s 20 are still alive, but the population does not fluctuate, it only falls. Without feeding from the stock and births (NS-013) this cannot be avoided; with `cost ≈ 3/s` most starve after ~22 s, and at the latest after `1.2 · 60 s` everyone dies of old age. Re-check after NS-013, see addendum.
+- Night ×2 comes with NS-012.
 
-### Nachtrag nach NS-016 (finale Presets)
+### Addendum after NS-016 (final presets)
 
-`node tools/run.mjs --station s2 --seconds 600` (Seed 1, jede 5. Zeile):
+`node tools/run.mjs --station s2 --seconds 600` (seed 1, every 5th line):
 
 ```
 day     t  pop birth death starv  stock    blue    white    green  speed  sight drunk  size  ms/tick
@@ -105,5 +105,4 @@ day     t  pop birth death starv  stock    blue    white    green  speed  sight 
 100   600  271    19    40     8      0    622.5     46.0     36.9  109.2    423  1.56 0.919    0.644
 ```
 
-Die Population schwankt zwischen 206 und 1350 und stirbt nicht aus. Über 600 s gab es 5273 Geburten und 5502 Tode, davon 1216 verhungert und 4286 an Altersschwäche. Punkt 3 ist damit erfüllt. Die Kostenwerte aus dem Ticket (`C0 1.2`, `C1 1.5`, `C2 0.8`) gelten jetzt nur noch für s1. s2/s3 laufen mit `0.05 / 0.3 / 0.05`, Begründung in NS-016. Der Hungertod-Test rechnet weiter mit den Ticket-Kosten.
-
+The population fluctuates between 206 and 1350 and does not die out. Over 600 s there were 5273 births and 5502 deaths, of which 1216 starved and 4286 died of old age. Point 3 is therefore met. The cost values from the ticket (`C0 1.2`, `C1 1.5`, `C2 0.8`) now apply only to s1. s2/s3 run with `0.05 / 0.3 / 0.05`, reasoning in NS-016. The starvation test still computes with the ticket costs.

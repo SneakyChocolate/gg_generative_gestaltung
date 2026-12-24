@@ -1,21 +1,21 @@
-# NS-046 Bildhierarchie: Masse zurücknehmen
+# NS-046 Image hierarchy: dial back the crowd
 
-Meilenstein: M5 · Kategorie: look · Priorität: P2 · Größe: S · Bearbeiter: agent · Abhängig von: NS-044
+Milestone: M5 · Category: look · Priority: P2 · Size: S · Assignee: agent · Depends on: NS-044
 
-## Ziel
+## Goal
 
-In Station 3 ist auf einen Blick klar, wohin man schauen soll: Hero, dann 3–5 Nebenfiguren, dann die Masse.
+In station 3 it is clear at a glance where to look: hero, then 3–5 secondary figures, then the crowd.
 
-## Kontext
+## Context
 
-Konzept, Lesbarkeit: „Hierarchie: 1 Hauptfigur, dann 3–5 Nebenfiguren, dann Masse. Die Masse ist unscharf, klein oder entsättigt.“ Die Unschärfe macht NS-044. Hier geht es nur um Farbe, und nur falls die Unschärfe nicht reicht. **Erst nach NS-044 bewerten, ob das Ticket überhaupt nötig ist.**
+Concept, legibility: "Hierarchy: 1 main figure, then 3–5 secondary figures, then the crowd. The crowd is blurred, small or desaturated." The blur is done by NS-044. Here it is only about color, and only if the blur is not enough. **Evaluate after NS-044 whether this ticket is needed at all.**
 
-## Umsetzung
+## Implementation
 
-- Uniform `uHeroPos` im Ameisen-Shader. Sättigung und Helligkeit fallen mit der Distanz zum Hero: `k = smoothstep(R0, R1, distance(worldPos, uHeroPos))`, `color = mix(color, vec3(luma(color)), 0.5·k)`, `color *= 1.0 − 0.2·k`.
-- `R0 = 1.0`, `R1 = 6.0`. Nur aktiv, solange der Director `focus: 'hero'` hat, sonst weich auf 0.
+- Uniform `uHeroPos` in the ant shader. Saturation and brightness fall with distance to the hero: `k = smoothstep(R0, R1, distance(worldPos, uHeroPos))`, `color = mix(color, vec3(luma(color)), 0.5·k)`, `color *= 1.0 − 0.2·k`.
+- `R0 = 1.0`, `R1 = 6.0`. Only active while the director has `focus: 'hero'`, otherwise softly back to 0.
 
-## Fertig, wenn
+## Done when
 
-- [ ] A/B-Screenshot
-- [ ] Philipp entscheidet, ob es bleibt
+- [ ] A/B screenshot
+- [ ] Philipp decides whether it stays

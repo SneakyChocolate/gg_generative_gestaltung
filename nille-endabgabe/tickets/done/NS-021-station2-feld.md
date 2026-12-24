@@ -1,60 +1,60 @@
-# NS-021 Station 2 (2024): Pheromonfeld und Raster
+# NS-021 Station 2 (2024): pheromone field and grid
 
-Meilenstein: M3 · Kategorie: render-s2 · Priorität: P0 · Größe: M · Bearbeiter: agent · Abhängig von: NS-009, NS-016
+Milestone: M3 · Category: render-s2 · Priority: P0 · Size: M · Assignee: agent · Depends on: NS-009, NS-016
 
-## Ziel
+## Goal
 
-Der Boden von Station 2 zeigt das Pheromonfeld der s2-Sim live: blaue Suchspuren, weiße Heimwege, grüne Futtermarken, darüber das Chunk-Raster. Die Straßen sind die Hauptsache in diesem Bild.
+The ground of station 2 shows the pheromone field of the s2 sim live: blue search trails, white homeward trails, green food markers, above it the chunk grid. The roads are the main point of this picture.
 
-## Kontext
+## Context
 
-Original: JS-Canvas-Client, der den Zustand vom Java-Server zeichnet. Pheromon-Farben: Blau (suchen), Weiß (heimkehren), Grün (Futter). Chunks 1000×1000 als räumliches Raster, Hinweis auf „Optimierung und Multithreading“.
-**Hintergrundfarbe:** im Original-Repo `index.html` nachsehen (https://github.com/SilentNille/natural-selection) und übernehmen. Falls nicht eindeutig: `#1b1f26` aus der Skizze.
+Original: JS canvas client that draws the state from the Java server. Pheromone colors: blue (search), white (returning home), green (food). Chunks 1000×1000 as spatial grid, note on „Optimierung und Multithreading“ (optimization and multithreading).
+**Background color:** check `index.html` in the original repo (https://github.com/SilentNille/natural-selection) and adopt it. If unclear: `#1b1f26` from the sketch.
 
-## Umsetzung
+## Implementation
 
-- `DataTexture(n, n, RGBAFormat, UnsignedByteType)` mit `n = sim.field.n` (256), `magFilter = LinearFilter` für weiche Straßen, `colorSpace = SRGBColorSpace`.
-- Jeden Frame (oder jeden Sim-Tick, je nachdem was seltener ist) die Float-Kanäle in RGBA-Bytes umrechnen (Formel), `needsUpdate = true`. 256² = 65k Pixel, in JS < 1 ms.
-- Plane 30×30, `MeshBasicMaterial({ map, toneMapped: false })`. Achtung: Sim-y → Textur-v. Ausrichtung mit einem Testpunkt prüfen (Deposit bei `(1500, 1500)` muss vorne rechts liegen, wenn +z Richtung Kamera zeigt).
-- Raster: `LineSegments` bei jedem 1000er-Chunk-Rand (5×5 Linien), weiß, `opacity 0.07`, leicht über dem Boden (`y = 0.01`).
+- `DataTexture(n, n, RGBAFormat, UnsignedByteType)` with `n = sim.field.n` (256), `magFilter = LinearFilter` for soft roads, `colorSpace = SRGBColorSpace`.
+- Every frame (or every sim tick, whichever is less frequent) convert the float channels to RGBA bytes (formula), `needsUpdate = true`. 256² = 65k pixels, in JS < 1 ms.
+- Plane 30×30, `MeshBasicMaterial({ map, toneMapped: false })`. Note: sim y → texture v. Check orientation with a test point (deposit at `(1500, 1500)` must be front right, if +z points towards the camera).
+- Grid: `LineSegments` at every 1000 chunk edge (5×5 lines), white, `opacity 0.07`, slightly above the ground (`y = 0.01`).
 
-## Formeln
+## Formulas
 
-Pro Pixel, mit `K = 3`: `s_c = 1 − exp(−K·F_c)`, dann
-`rgb = bg + s_blau·(0.27, 0.47, 1.0) + s_weiß·(0.9, 0.9, 0.9) + s_grün·(0.25, 0.75, 0.37)`, auf 1 begrenzen.
-`1 − exp(−K·F)` ist eine weiche Sättigung: schwache Spuren bleiben sichtbar, starke brennen nicht aus.
+Per pixel, with `K = 3`: `s_c = 1 − exp(−K·F_c)`, then
+`rgb = bg + s_blau·(0.27, 0.47, 1.0) + s_weiß·(0.9, 0.9, 0.9) + s_grün·(0.25, 0.75, 0.37)`, clamp to 1.
+`1 − exp(−K·F)` is a soft saturation: weak trails stay visible, strong ones do not burn out.
 
-## Dateien
+## Files
 
-Neu: `src/render/station2.js`. Geändert: `src/main.js`.
+New: `src/render/station2.js`. Changed: `src/main.js`.
 
-## Fertig, wenn
+## Done when
 
-- [x] Straßen nach ~1 min deutlich sichtbar
-- [x] Ausrichtung stimmt mit der Sim überein (Testpunkt, siehe oben)
-- [x] Update-Kosten gemessen und ins Ergebnis
+- [x] Roads clearly visible after ~1 min
+- [x] Orientation matches the sim (test point, see above)
+- [x] Update costs measured and entered in the result
 
-## Ergebnis
+## Result
 
-**Dateien:** neu `src/render/station2.js`, geändert `src/main.js`. Station 2 nutzt jetzt `station2.create`, die graue Fläche entfällt dort. Stationen 1 und 3 behalten den Platzhalter.
+**Files:** new `src/render/station2.js`, changed `src/main.js`. Station 2 now uses `station2.create`, the grey surface is dropped there. Stations 1 and 3 keep the placeholder.
 
-**Umsetzung:**
-- `DataTexture` 256², `LinearFilter`, sRGB. Plane 30×30, `MeshBasicMaterial({ map, toneMapped: false })`. Die Zeilen werden beim Umrechnen gespiegelt (`n − 1 − gy`), damit Sim-y zu +z passt.
-- Hintergrund `rgb(72, 156, 70)`, wörtlich aus dem Original-Client (`natural selection server/src/index.html`, `clear("rgb(72, 156, 70)")`). Das Original war grasgrün, nicht dunkel.
-- Formel wie im Ticket, `1 − exp(−3F)` steckt in einer Tabelle mit 1024 Einträgen. Das geht, weil F durch `deposit` in [0, 1] bleibt.
-- Die Textur wird nur hochgeladen, wenn sich `sim.clock.tick` geändert hat, also mit 30 Hz statt mit Display-Rate.
-- Chunk-Raster: `LineSegments` bei −2000…2000 im 1000er-Schritt, weiß, opacity 0.07, `y = 0.01`.
+**Implementation:**
+- `DataTexture` 256², `LinearFilter`, sRGB. Plane 30×30, `MeshBasicMaterial({ map, toneMapped: false })`. The rows are mirrored during conversion (`n − 1 − gy`) so that sim y matches +z.
+- Background `rgb(72, 156, 70)`, verbatim from the original client (`natural selection server/src/index.html`, `clear("rgb(72, 156, 70)")`). The original was grass green, not dark.
+- Formula as in the ticket, `1 − exp(−3F)` is stored in a table with 1024 entries. This works because F stays in [0, 1] through `deposit`.
+- Texture is only uploaded when `sim.clock.tick` changed, i.e. at 30 Hz instead of display rate.
+- Chunk grid: `LineSegments` at −2000…2000 in 1000 steps, white, opacity 0.07, `y = 0.01`.
 
-**Geprüft** (Scratch-Playwright-Skript, das die Module vom Vite-Server lädt, eigener Renderer):
-- Ausrichtung: ein Deposit bei (1500, 1500) mit Kamera auf (0, 50, 75) liegt vorne rechts. Stimmt.
-- Straßen: Nach 1800 Ticks (60 s) und Draufsicht sind klare weiße und türkise Straßen vom Nest zu den Pallets zu sehen. Dafür waren im Skript Energie, Alter und Nacht abgeschaltet (`C0..C2 = 0`, `DAY_SECONDS = 1e6`).
-- Mit der aktuellen Sim läuft es noch nicht: Die NS-011-Arbeit ist im Gange, die Population stirbt in ~70 s aus, und nachts beenden alle die Suche. Im echten App-Video (`tools/record.mjs 65`) sind deshalb nach ~10 s nur Anfänge von Straßen um das Nest zu sehen, danach nichts mehr.
-- Kosten: Update pro Tick (Boden + Pallets + 500 Agenten) im Browser im Mittel 0,75 ms, Median 0,70 ms, p95 0,80 ms über 300 Ticks. Allein die Bodenumrechnung kostet in Node 0,55 ms, mit `Math.exp` waren es 2,0 ms. Das fällt 30-mal pro Sekunde an, nicht in jedem Frame.
-- `vite build` läuft durch.
+**Checked** (scratch Playwright script loading the modules from the Vite server, own renderer):
+- Orientation: a deposit at (1500, 1500) with camera at (0, 50, 75) lies front right. Correct.
+- Roads: after 1800 ticks (60 s) and top view, clear white and turquoise roads from the nest to the pallets are visible. For this, energy, age and night were switched off in the script (`C0..C2 = 0`, `DAY_SECONDS = 1e6`).
+- With the current sim it does not yet work: the NS-011 work is in progress, the population dies out in ~70 s, and at night everyone stops searching. In the real app video (`tools/record.mjs 65`) only the beginnings of roads around the nest are therefore visible after ~10 s, then nothing.
+- Cost: update per tick (ground + pallets + 500 ants) in the browser mean 0.75 ms, median 0.70 ms, p95 0.80 ms over 300 ticks. The ground conversion alone costs 0.55 ms in Node; with `Math.exp` it was 2.0 ms. This happens 30 times per second, not in every frame.
+- `vite build` passes.
 
-**Offen:**
-- Straßen in der echten App erst wieder prüfen, wenn die Sim-Balance (NS-011) steht.
-- `src/sim/food.js:88` greift auf `process.env.NIGHT` zu. Im Browser wirft das bei Nacht `process is not defined` und hält die Schleife an. Das ist nicht mein Code (paralleler Agent).
-- Raster bei opacity 0.07 auf Grün kaum sichtbar, das ist gewollt.
+**Open:**
+- Check roads in the real app only again once the sim balance (NS-011) is in place.
+- `src/sim/food.js:88` accesses `process.env.NIGHT`. In the browser this throws `process is not defined` at night and stops the loop. This is not my code (parallel agent).
+- Grid at opacity 0.07 on green is barely visible; that is intended.
 
-Nachtrag (Review, 2026-12-21): Mit den finalen NS-016-Presets im echten App-Lauf (`?seed=1`, 60 s) geprüft: Straßen bilden sich sternförmig vom Nest, keine Seitenfehler. Offen für NS-046: Bei `foodFar = 90` dominieren die hellgrünen Pallets das Bild.
+Addendum (review, 2026-12-21): Checked with the final NS-016 presets in a real app run (`?seed=1`, 60 s): roads form star-shaped from the nest, no page errors. Open for NS-046: with `foodFar = 90` the light-green pallets dominate the picture.

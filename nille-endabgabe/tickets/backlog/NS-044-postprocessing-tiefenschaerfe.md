@@ -1,40 +1,40 @@
-# NS-044 Postprocessing und Tiefenunschärfe
+# NS-044 Postprocessing and depth of field
 
-Meilenstein: M5 · Kategorie: look · Priorität: P1 · Größe: M · Bearbeiter: agent · Abhängig von: NS-041, NS-039
+Milestone: M5 · Category: look · Priority: P1 · Size: M · Assignee: agent · Depends on: NS-041, NS-039
 
-## Ziel
+## Goal
 
-In Station 3 trennt eine Tiefenunschärfe die Hauptfigur von der Masse, wie bei echter Makrofotografie. An Station 1 und 2 ist sie aus.
+In station 3, a depth of field separates the main figure from the crowd, as in real macro photography. At stations 1 and 2 it is off.
 
-## Kontext
+## Context
 
-Konzept: „Hierarchie: 1 Hauptfigur, 3–5 Nebenfiguren, dann Masse. Die Masse ist unscharf, klein oder entsättigt.“ Dozenten-Feedback: wenige Effekte, gut gemacht: Tiefenunschärfe, leichtes Bloom, Licht/Schatten.
-Makro-Look entsteht durch sehr geringe Schärfentiefe: Nur ein paar Millimeter sind scharf, also hier ein Bruchteil einer Ameisenlänge.
-Fertige Kette in `../ant-studio/index.html` ab Zeile 138: `EffectComposer` mit `HalfFloatType`-RenderTarget (`samples: 4`), `RenderPass` → `BokehPass({ focus: 4, aperture: 0.004, maxblur: 0.008 })` → `UnrealBloomPass` → `OutputPass`. Werte dort gelten für eine andere Szenengröße und müssen neu eingestellt werden.
+Concept: "Hierarchy: 1 main figure, 3–5 secondary figures, then the crowd. The crowd is blurred, small or desaturated." Lecturer feedback: few effects, done well: depth of field, slight bloom, light/shadow.
+The macro look comes from a very shallow depth of field: only a few millimeters are sharp, so here a fraction of an ant length.
+Finished chain in `../ant-studio/index.html` from line 138: `EffectComposer` with a `HalfFloatType` render target (`samples: 4`), `RenderPass` → `BokehPass({ focus: 4, aperture: 0.004, maxblur: 0.008 })` → `UnrealBloomPass` → `OutputPass`. The values there apply to a different scene size and must be re-tuned.
 
-## Umsetzung
+## Implementation
 
-- `src/look/post.js`: Composer wie in ant-studio, ohne GTAO und ohne Film-Pass (bewusst wenige Effekte). `composer.setPixelRatio(Math.min(devicePixelRatio, 1.5))`.
-- `OutputPass` am Ende ist Pflicht, sonst stimmen Tone Mapping und sRGB nicht.
-- Fokus pro Frame: `bokeh.uniforms.focus.value = camera.position.distanceTo(focusTarget)`, mit `focusTarget` aus dem Keyframe (NS-041: `'hero'` → `hero.target`).
-- Blende: `aperture = dof · APERTURE_MAX`, mit `dof` aus dem Director weich interpoliert. Bei `dof = 0` den Pass deaktivieren (`enabled = false`), spart Leistung an Station 1/2.
+- `src/look/post.js`: composer as in ant-studio, without GTAO and without the film pass (deliberately few effects). `composer.setPixelRatio(Math.min(devicePixelRatio, 1.5))`.
+- The `OutputPass` at the end is mandatory, otherwise tone mapping and sRGB are wrong.
+- Focus per frame: `bokeh.uniforms.focus.value = camera.position.distanceTo(focusTarget)`, with `focusTarget` from the keyframe (NS-041: `'hero'` → `hero.target`).
+- Aperture: `aperture = dof · APERTURE_MAX`, with `dof` smoothly interpolated by the director. At `dof = 0` deactivate the pass (`enabled = false`), which saves performance at stations 1/2.
 
-## Formeln
+## Formulas
 
-- BokehPass rechnet vereinfacht: `blur = clamp((depth − focus) · aperture, −maxblur, maxblur)`.
-- Zum Verstehen (Dünne Linse): Zerstreuungskreis `c = A · f · |S₂ − S₁| / (S₂ · (S₁ − f))`. Kleiner Fokusabstand `S₁` (Makro) → großes `c` → stark unscharfer Hintergrund. Deshalb wirkt dieselbe Blende im Porträt stärker als in der Übersicht. Das ist gewollt.
+- BokehPass simplified: `blur = clamp((depth − focus) · aperture, −maxblur, maxblur)`.
+- For understanding (thin lens): circle of confusion `c = A · f · |S₂ − S₁| / (S₂ · (S₁ − f))`. Small focus distance `S₁` (macro) → large `c` → strongly blurred background. That is why the same aperture looks stronger in the portrait than in the overview. This is intended.
 
-## Dateien
+## Files
 
-Neu: `src/look/post.js`. Geändert: `src/main.js`.
+New: `src/look/post.js`. Changed: `src/main.js`.
 
-## Fertig, wenn
+## Done when
 
-- [ ] Porträt: Kopf der Hero-Ameise scharf, Masse dahinter weich (Screenshot)
-- [ ] Station 1/2: keine Unschärfe, Pass deaktiviert
-- [ ] Kosten gemessen, fps ≥ 60 bei pixelRatio 1.5
+- [ ] Portrait: head of the hero ant sharp, crowd behind it soft (screenshot)
+- [ ] Stations 1/2: no blur, pass deactivated
+- [ ] Cost measured, fps ≥ 60 at pixelRatio 1.5
 
-## Quellen
+## Sources
 
-- three.js Beispiel `webgl_postprocessing_dof`
+- three.js example `webgl_postprocessing_dof`
 - Circle of confusion: https://en.wikipedia.org/wiki/Circle_of_confusion

@@ -1,86 +1,85 @@
-# NS-013 Fütterung, Fortpflanzung, Vererbung, Mutation
+# NS-013 Feeding, reproduction, inheritance, mutation
 
-Meilenstein: M2 · Kategorie: sim · Priorität: P0 · Größe: M · Bearbeiter: agent · Abhängig von: NS-012 · ⚠ NS-105
+Milestone: M2 · Category: sim · Priority: P0 · Size: M · Assignee: agent · Depends on: NS-012 · ⚠ NS-105
 
-## Ziel
+## Goal
 
-Bei Tagesanbruch werden die Ameisen im Nest aus dem Vorrat gefüttert, satte Ameisen bekommen Nachwuchs mit mutierten Genen. Über Tage verschieben sich die Gen-Mittelwerte: natürliche Selektion.
+At dawn the ants in the nest are fed from the stock, sated ants get offspring with mutated genes. Over days the gene means shift: natural selection.
 
-## Kontext
+## Context
 
-Das ist der Kern der Arbeit und der Teil, den das Original nie fertig hatte. Die Regel muss sich im Vortrag in einem Satz erklären lassen: *„Wer satt ist, bekommt ein Kind, das ihm fast gleicht. Wer hungert, stirbt.“*
+This is the core of the work and the part the original never finished. The rule must be explainable in one sentence in the presentation: *"Whoever is sated gets a child that nearly resembles them. Whoever hungers, dies."*
 
-## Umsetzung
+## Implementation
 
 `life.js`:
 
-- `feedFromStock(sim)`: Agenten im Nest in zufälliger Reihenfolge (Fisher-Yates mit `sim.rng`), jeder isst `min(E_MAX − energy, stock·FOOD_ENERGY)`, `stock` sinkt entsprechend. Wer nicht im Nest ist, bekommt nichts.
-- `reproduce(sim)`: Kandidaten = im Nest und `energy ≥ E_REPRO`, in zufälliger Reihenfolge, solange `count < nest.capacity`:
-  - Eltern: `energy -= E_CHILD`
-  - Kind: Position im Nest, `energy = E_CHILD · 0.8`, `age = 0`, Gene mutiert (Formel), Job mit Wahrscheinlichkeit `P_JOB` neu gewürfelt, sonst geerbt
+- `feedFromStock(sim)`: agents in the nest in random order (Fisher-Yates with `sim.rng`), each eats `min(E_MAX − energy, stock·FOOD_ENERGY)`, `stock` decreases accordingly. Whoever is not in the nest gets nothing.
+- `reproduce(sim)`: candidates = in the nest and `energy ≥ E_REPRO`, in random order, as long as `count < nest.capacity`:
+  - Parents: `energy -= E_CHILD`
+  - Child: position in the nest, `energy = E_CHILD · 0.8`, `age = 0`, genes mutated (formula), job re-rolled with probability `P_JOB`, otherwise inherited
   - `stats.birthsToday++`
-- Ungeschlechtlich (ein Elternteil). Crossover ist bewusst nicht drin: einfacher zu erklären, Selektion trotzdem sichtbar.
+- Asexual (one parent). Crossover is deliberately not included: simpler to explain, selection still visible.
 
 Params: `E_REPRO = 75`, `E_CHILD = 35`, `MUT_SIGMA = 0.06`, `P_JOB = 0.05`.
 
-## Formeln
+## Formulas
 
-Mutation pro Gen mit Grenzen `[lo, hi]`: `g' = clamp(g + rng.gauss()·MUT_SIGMA·(hi − lo), lo, hi)`.
+Mutation per gene with bounds `[lo, hi]`: `g' = clamp(g + rng.gauss()·MUT_SIGMA·(hi − lo), lo, hi)`.
 
-## Offene Entscheidung (NS-105)
+## Open decision (NS-105)
 
-Ungeschlechtlich (Default) oder zwei Eltern mit Crossover? Futter nur aus dem Vorrat oder auch direkt am Pallet (Default: beides)?
+Asexual (default) or two parents with crossover? Food only from the stock, or also directly at the pallet (default: both)?
 
-Stand 2026-12-20: NS-105 noch offen, mit den Defaults gestartet (ungeschlechtlich, Fressen am Pallet und aus dem Vorrat). Nur ungeschlechtlich bauen, kein Crossover auf Vorrat.
+Status 2026-12-20: NS-105 still open, started with the defaults (asexual, eating at the pallet and from the stock). Build only asexual, no crossover on stock.
 
-## Dateien
+## Files
 
-Geändert: `src/sim/life.js`, `src/sim/life.test.js`, `src/sim/sim.js`, `src/sim/params.js`.
+Changed: `src/sim/life.js`, `src/sim/life.test.js`, `src/sim/sim.js`, `src/sim/params.js`.
 
-## Fertig, wenn
+## Done when
 
-- [x] Test: Mutation hält alle Gene in ihren Grenzen (10.000 Mutationen)
-- [x] Test: Kapazität wird nie überschritten
-- [x] Selektionstest: s2-Lauf über 60 Tage mit absichtlich hohem `C1` → Mittelwert von `gSpeed` sinkt gegenüber Tag 0 (Zahlen ins Ergebnis)
-- [x] Ohne Selektionsdruck (alle `C = 0`, reichlich Futter) bleiben die Mittelwerte im Rauschen (Gegenprobe)
+- [x] Test: mutation keeps all genes within their bounds (10,000 mutations)
+- [x] Test: capacity is never exceeded
+- [x] Selection test: s2 run over 60 days with deliberately high `C1` → mean of `gSpeed` decreases compared to day 0 (numbers into the result)
+- [x] Without selection pressure (all `C = 0`, plenty of food) the means stay within noise (control)
 
-## Quellen
+## Sources
 
-- Karl Sims 1994, *Evolving Virtual Creatures*, SIGGRAPH. Mutation von Parametern mit Grenzen
+- Karl Sims 1994, *Evolving Virtual Creatures*, SIGGRAPH. Mutation of parameters with bounds
 - Fisher-Yates: https://en.wikipedia.org/wiki/Fisher%E2%80%93Yates_shuffle
 
-## Ergebnis
+## Result
 
-Dateien:
+Files:
 
-- geändert `src/sim/life.js`: `feedFromStock(sim)`, `reproduce(sim)` und `mutate(rng, value, [lo, hi], sigma)` wie im Ticket. Die Reihenfolge der Ameisen im Nest kommt aus Fisher-Yates mit `sim.rng`. Das Kind entsteht an der Position des Elternteils (das ist im Nest), mit zufälligem Heading und eigenem `maxAge` (`lifespan(sim)`, das jetzt auch `spawnInNest` nutzt). Ungeschlechtlich, kein Crossover.
-- geändert `src/sim/agents.js`: `GENE_FIELDS = { speed: 'gSpeed', sight: 'gSight', drunk: 'gDrunk', size: 'gSize' }`, damit Mutation, Tests und Statistik dieselbe Zuordnung nutzen.
-- geändert `src/sim/sim.js`: `onDawn` = `feedFromStock` → `reproduce` → `day++`.
-- geändert `src/sim/params.js`: `E_REPRO 75`, `E_CHILD 35`, `MUT_SIGMA 0.06`, `P_JOB 0.05`.
-- zusätzlich geändert `src/sim/food.js` (Heimweg, siehe unten) sowie `food.test.js` und `movement.test.js` (`WITHOUT_LIFE_CYCLE` nutzt jetzt `DAY_SECONDS: Infinity`, sonst frisst die Fütterung bei Tagesanbruch den Vorrat aus dem NS-006-Test).
-- `src/sim/life.test.js`: vier neue Tests.
+- changed `src/sim/life.js`: `feedFromStock(sim)`, `reproduce(sim)` and `mutate(rng, value, [lo, hi], sigma)` as in the ticket. The order of the ants in the nest comes from Fisher-Yates with `sim.rng`. The child is created at the parent's position (which is in the nest), with random heading and its own `maxAge` (`lifespan(sim)`, which `spawnInNest` now also uses). Asexual, no crossover.
+- changed `src/sim/agents.js`: `GENE_FIELDS = { speed: 'gSpeed', sight: 'gSight', drunk: 'gDrunk', size: 'gSize' }`, so that mutation, tests and statistics use the same mapping.
+- changed `src/sim/sim.js`: `onDawn` = `feedFromStock` → `reproduce` → `day++`.
+- changed `src/sim/params.js`: `E_REPRO 75`, `E_CHILD 35`, `MUT_SIGMA 0.06`, `P_JOB 0.05`.
+- additionally changed `src/sim/food.js` (way home, see below) as well as `food.test.js` and `movement.test.js` (`WITHOUT_LIFE_CYCLE` now uses `DAY_SECONDS: Infinity`, otherwise dawn feeding would empty the stock from the NS-006 test).
+- `src/sim/life.test.js`: four new tests.
 
-**Neue Regel: Wer Futter trägt oder satt ist, kennt den Heimweg** (Pfadintegration wie bei Wüstenameisen, Müller & Wehner 1988, im Dateikopf von `food.js`). Träger steuern das Nest jetzt aus jeder Entfernung an (vorher nur in Sichtweite), satte Ameisen (`energy ≥ E_REPRO`) ebenso. Grund: Fortpflanzung gibt es nur im Nest bei Tagesanbruch. Gemessen kurz vor Tagesanbruch: rund 250 Ameisen hatten `energy ≥ E_REPRO`, aber nur 15–40 davon waren im Nest. Satte fressen weit draußen am Pallet und finden bei 6-s-Tagen nicht zurück. Mit der Regel liefern Porter 3.9 statt 1.35 Einheiten/s ab (s2, 3 Seeds, 120 s, Pallets à 100), und die Zahl der Geburten verdreifacht sich ungefähr.
+**New rule: whoever carries food or is sated knows the way home** (path integration as in desert ants, Müller & Wehner 1988, in the file header of `food.js`). Carriers now steer to the nest from any distance (previously only within sight), and sated ants (`energy ≥ E_REPRO`) do likewise. Reason: reproduction only happens in the nest at dawn. Measured shortly before dawn: about 250 ants had `energy ≥ E_REPRO`, but only 15–40 of them were in the nest. Sated ants eat far out at the pallet and do not find their way back in 6 s days. With the rule, porters deliver 3.9 instead of 1.35 units/s (s2, 3 seeds, 120 s, pallets of 100), and the number of births roughly triples.
 
-Geprüft:
+Verified:
 
-- `npm test` → `tests 26, pass 26, fail 0` (~31 s, die drei 60-Tage-Läufe dauern je 4–15 s).
-- Mutation: 10.000 Mutationen pro Gen ab der unteren Grenze, alle in `[lo, hi]`.
-- Kapazität: s2 mit `capacity 600`, Kosten 0, viel Futter, 15 Tage → Höchststand genau 600.
-- Selektionstest (Seed 1, 60 Tage, eigenes Regime im Test, siehe unten, `C1 = 0.7`): `gSpeed` 89.5 → 81.8, Population am Ende 57.
-- Gegenprobe (Kosten 0, `E_REPRO 0`, `E_CHILD 1`, `capacity = startCount`): Verschiebung nach 60 Tagen in % des Bereichs: speed −1.2, sight +1.0, drunk −0.1, size +0.5.
+- `npm test` → `tests 26, pass 26, fail 0` (~31 s, the three 60-day runs take 4–15 s each).
+- Mutation: 10,000 mutations per gene starting from the lower bound, all within `[lo, hi]`.
+- Capacity: s2 with `capacity 600`, costs 0, lots of food, 15 days → peak exactly 600.
+- Selection test (seed 1, 60 days, own regime in the test, see below, `C1 = 0.7`): `gSpeed` 89.5 → 81.8, population at the end 57.
+- Control (costs 0, `E_REPRO 0`, `E_CHILD 1`, `capacity = startCount`): shift after 60 days in % of range: speed −1.2, sight +1.0, drunk −0.1, size +0.5.
 
-Abweichungen / offen:
+Deviations / open:
 
-- **Mit den Ticket-Zahlen stirbt s2 aus** (`node tools/run.mjs --seconds 120`: 500 → 23 nach 30 s → 0 nach 80 s). Die Kosten (~3/s) sind etwa zehnmal höher als das, was eine Ameise bei 6-s-Tagen an Futter findet. Deshalb rechnen die beiden 60-Tage-Tests mit einem eigenen Regime: `C0 0.05`, `C2 0.05`, `FOOD_ENERGY 35`, `E_REPRO 65`, `E_CHILD 15`, `P_JOB 0.5`, `capacity 800`, `foodFar 300`, Pallets à 300. Die eigentlichen Presets kommen in NS-016.
-- Gegenprobe nach Ticket-Wortlaut (nur `C = 0`, viel Futter) zeigt **keine** Ruhe: `gSpeed` steigt über 60 Tage im Mittel um 33 % des Bereichs (5 Seeds, auch mit `capacity = 500`). Tempo hilft auch ohne Kosten beim Finden von Futter und beim Heimkommen. Das ist Selektion, kein Fehler. Darum schaltet die Gegenprobe im Test auch den Nutzen ab (`E_REPRO 0`: jede Ameise ist sofort fortpflanzungsfähig und bleibt im Nest), damit nur Mutation und Zufall übrig bleiben.
-- Bei mittlerem `C1` sinkt eher `gSize` als `gSpeed` (z. B. `C1 0.5`: size −38 %, speed +22 %), weil `C1·size·v²` auch über kleinere Körper billiger wird. Für den Vortrag interessant, für das Balancing wichtig.
-- Porter sterben aus, wenn der Job fast immer vererbt wird (`P_JOB 0.05`): Sie geben Futter ab, Scouts fressen es selbst. Im Testregime deshalb `P_JOB 0.5`. Gehört zu NS-016.
-- `nest.stock` ist jetzt eine Gleitkommazahl, weil `feedFromStock` in Energie rechnet (Ticket-Formel). Wer ihn anzeigt, sollte runden.
+- **With the ticket numbers s2 dies out** (`node tools/run.mjs --seconds 120`: 500 → 23 after 30 s → 0 after 80 s). The costs (~3/s) are about ten times higher than what an ant finds in food during 6 s days. That is why the two 60-day tests compute with their own regime: `C0 0.05`, `C2 0.05`, `FOOD_ENERGY 35`, `E_REPRO 65`, `E_CHILD 15`, `P_JOB 0.5`, `capacity 800`, `foodFar 300`, pallets of 300. The actual presets come in NS-016.
+- The control in the ticket wording (only `C = 0`, lots of food) shows **no** calm: `gSpeed` rises on average by 33 % of the range over 60 days (5 seeds, also with `capacity = 500`). Speed helps even without costs when finding food and getting home. That is selection, not a bug. Therefore the control in the test also switches off the benefit (`E_REPRO 0`: every ant is immediately able to reproduce and stays in the nest), so that only mutation and chance remain.
+- At medium `C1`, `gSize` tends to fall more than `gSpeed` (e.g. `C1 0.5`: size −38 %, speed +22 %), because `C1·size·v²` also becomes cheaper through smaller bodies. Interesting for the presentation, important for balancing.
+- Porters die out if the job is almost always inherited (`P_JOB 0.05`): they hand food over, scouts eat it themselves. In the test regime therefore `P_JOB 0.5`. Belongs to NS-016.
+- `nest.stock` is now a floating-point number, because `feedFromStock` calculates in energy (ticket formula). Whoever displays it should round it.
 
-### Nachtrag nach NS-016
+### Addendum after NS-016
 
-- `npm test` mit den finalen Presets → `tests 30, pass 30, fail 0`. Die beiden 60-Tage-Tests nehmen `PARAMS.s2` als Basis und überschreiben die Energie-Werte. Mit dem neuen `E_START 60` ergibt sich: Selektion `gSpeed` 89.5 → 87.8 (Population 186, weniger Abstand als vorher). Gegenprobe Verschiebung speed +1.7 %, sight +3.5 %, drunk +0.8 %, size +3.0 % des Bereichs (Grenze im Test 5 %).
-- In den finalen Presets **steigt** `gSpeed` (s2, 20 Seeds, 60 Tage: +27.8 % des Bereichs, `gDrunk` −25.3 %, `gSize` −20.7 %), weil `C1` dort klein ist. Dass hohes `C1` das Tempo senkt, zeigt der Ticket-Sweep in NS-016: `C1 = 1.5` → speed −32 bis −39 %.
-- `WITHOUT_LIFE_CYCLE` in `food.test.js`/`movement.test.js` enthält jetzt auch `E_REPRO: Infinity` (bei `E_START ≥ E_REPRO` und Kosten 0 bliebe sonst jede Ameise als „satt“ im Nest).
-
+- `npm test` with the final presets → `tests 30, pass 30, fail 0`. The two 60-day tests take `PARAMS.s2` as base and override the energy values. With the new `E_START 60` the result is: selection `gSpeed` 89.5 → 87.8 (population 186, less spread than before). Control shift speed +1.7 %, sight +3.5 %, drunk +0.8 %, size +3.0 % of range (limit in the test 5 %).
+- In the final presets `gSpeed` **rises** (s2, 20 seeds, 60 days: +27.8 % of range, `gDrunk` −25.3 %, `gSize` −20.7 %), because `C1` is small there. That high `C1` lowers speed is shown by the ticket sweep in NS-016: `C1 = 1.5` → speed −32 to −39 %.
+- `WITHOUT_LIFE_CYCLE` in `food.test.js`/`movement.test.js` now also includes `E_REPRO: Infinity` (with `E_START ≥ E_REPRO` and costs 0 every ant would otherwise count as "sated" in the nest).

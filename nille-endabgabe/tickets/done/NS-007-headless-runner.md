@@ -1,40 +1,40 @@
-# NS-007 Headless-Runner und Determinismus-Test
+# NS-007 Headless runner and determinism test
 
-Meilenstein: M1 · Kategorie: infra · Priorität: P0 · Größe: S · Bearbeiter: agent · Abhängig von: NS-006
+Milestone: M1 · Category: infra · Priority: P0 · Size: S · Assignee: agent · Depends on: NS-006
 
-## Ziel
+## Goal
 
-Eine Sim läuft ohne Browser im Terminal, gibt eine Kurzzusammenfassung aus, und ein Test beweist Determinismus.
+A sim runs in the terminal without a browser, prints a short summary, and a test proves determinism.
 
-## Umsetzung
+## Implementation
 
-1. `tools/run.mjs`: `node tools/run.mjs --station s2 --seed 1 --seconds 300` → alle 10 Sim-Sekunden eine Zeile: Zeit, Population, Nest-Vorrat, Summe der Feld-Kanäle, ms pro Tick (Mittel).
-2. `src/sim/sim.test.js`: Zwei Sims, gleicher Seed, je 3000 Ticks → Hash über alle Agenten-Arrays und das Feld identisch. Anderer Seed → anderer Hash. Hash: FNV-1a über die Bytes der Typed Arrays (`new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength)`).
+1. `tools/run.mjs`: `node tools/run.mjs --station s2 --seed 1 --seconds 300` → one line every 10 sim seconds: time, population, nest stock, sum of field channels, ms per tick (average).
+2. `src/sim/sim.test.js`: two sims, same seed, 3000 ticks each → hash over all agent arrays and the field identical. Different seed → different hash. Hash: FNV-1a over the bytes of the typed arrays (`new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength)`).
 
-## Formeln
+## Formulas
 
-FNV-1a 32 bit: `h = 2166136261`, pro Byte `h ^= b; h = Math.imul(h, 16777619) >>> 0`.
+FNV-1a 32 bit: `h = 2166136261`, per byte `h ^= b; h = Math.imul(h, 16777619) >>> 0`.
 
-## Dateien
+## Files
 
-Neu: `tools/run.mjs`, `src/sim/sim.test.js`.
+New: `tools/run.mjs`, `src/sim/sim.test.js`.
 
-## Fertig, wenn
+## Done when
 
-- [x] `node tools/run.mjs --station s2 --seed 1 --seconds 300` läuft durch, Ausgabe ins Ergebnis kopieren
-- [x] Determinismus-Test grün
-- [x] ms pro Tick für s2 notiert (Basis für das Performance-Gate NS-023)
+- [x] `node tools/run.mjs --station s2 --seed 1 --seconds 300` runs through, copy output into the result
+- [x] Determinism test green
+- [x] ms per tick for s2 noted (basis for the performance gate NS-023)
 
-## Ergebnis
+## Result
 
-Dateien:
+Files:
 
-- neu `tools/run.mjs`: `node tools/run.mjs --station s2 --seed 1 --seconds 300` (Argumente über `node:util` `parseArgs`, Defaults s2 / 1 / 300). Alle 10 Sim-Sekunden eine Zeile: Zeit, Population, Nest-Vorrat, Summe je Feld-Kanal (blau, weiß, grün), ms pro Tick gemittelt über die letzten 10 s.
-- neu `src/sim/sim.test.js`: s2, je 3000 Ticks, FNV-1a über alle Typed Arrays in `sim.agents` (inkl. `id`, `job`, `carrying`) und `sim.field.data`. Seed 1 zweimal → gleicher Hash, Seed 2 → anderer Hash.
+- new `tools/run.mjs`: `node tools/run.mjs --station s2 --seed 1 --seconds 300` (arguments via `node:util` `parseArgs`, defaults s2 / 1 / 300). One line every 10 sim seconds: time, population, nest stock, sum per field channel (blue, white, green), ms per tick averaged over the last 10 s.
+- new `src/sim/sim.test.js`: s2, 3000 ticks each, FNV-1a over all typed arrays in `sim.agents` (incl. `id`, `job`, `carrying`) and `sim.field.data`. Seed 1 twice → same hash, seed 2 → different hash.
 
-Geprüft:
+Checked:
 
-- `npm test` → `tests 17, pass 17, fail 0` (Determinismus-Test ~8.7 s, ganze Suite ~9 s). Hash Seed 1 nach 3000 Ticks: `43e6c439`.
+- `npm test` → `tests 17, pass 17, fail 0` (determinism test ~8.7 s, whole suite ~9 s). Hash seed 1 after 3000 ticks: `43e6c439`.
 - `node tools/run.mjs --station s2 --seed 1 --seconds 300` (Node 26, MacBook):
 
 ```
@@ -72,10 +72,9 @@ station s2 seed 1
   300  500    166     78.1      0.0      0.0    1.023
 ```
 
-- **ms pro Tick s2: ~1.02–1.11 ms** (500 Agenten, Feld 256²), also gut 900 Ticks/s oder rund 30× Echtzeit. Davon entfallen ~0.87 ms auf `updateField` (Messung NS-004). Basis für NS-023.
+- **ms per tick s2: ~1.02–1.11 ms** (500 agents, field 256²), so roughly 900 ticks/s or about 30× real time. Of this, ~0.87 ms is `updateField` (measurement NS-004). Basis for NS-023.
 
-Abweichungen / offen:
+Deviations / open:
 
-- Population bleibt 500, Tod und Geburt kommen mit NS-011 / NS-013.
-- Ab ~140 s ist alles Futter weg (siehe NS-006), Weiß und Grün gehen gegen 0. Der Vorrat steigt danach noch langsam, weil verirrte Porter zufällig ins Nest finden.
-
+- Population stays at 500; death and birth come with NS-011 / NS-013.
+- From ~140 s all food is gone (see NS-006), white and green go towards 0. The stock still rises slowly afterwards, because lost porters randomly find their way into the nest.

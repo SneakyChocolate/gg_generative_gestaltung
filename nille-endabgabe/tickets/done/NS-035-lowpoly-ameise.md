@@ -1,55 +1,55 @@
-# NS-035 Low-Poly-Ameise für die Masse
+# NS-035 Low-poly ant for the crowd
 
-Meilenstein: M4 · Kategorie: render-s3 · Priorität: P0 · Größe: M · Bearbeiter: agent · Abhängig von: NS-009
+Milestone: M4 · Category: render-s3 · Priority: P0 · Size: M · Assignee: agent · Depends on: NS-009
 
-## Ziel
+## Goal
 
-Eine einzige `BufferGeometry` einer Ameise mit ≤ 800 Dreiecken, die in einem `InstancedMesh` hunderte Male gezeichnet wird. Sie hat die Attribute, die die Laufanimation (NS-036) und die Gen-Färbung (NS-037) brauchen.
+A single `BufferGeometry` of an ant with ≤ 800 triangles, drawn hundreds of times in an `InstancedMesh`. It has the attributes that the walk animation (NS-036) and the gene coloring (NS-037) need.
 
-## Kontext
+## Context
 
-Das detaillierte Modell (`../ant-studio/ant-v2.js`, `createAnt`) ist für die Hero-Ameise da (NS-039) und zu schwer für die Masse. Proportionen und Farben vom Preset `'Rote Waldameise'` aus `../ant-studio/ant.js` (`PRESETS`) übernehmen, damit Masse und Hero dieselbe Art sind.
-Konvention: Vorwärtsachse +x, oben +y, Länge ~1 in Modell-Einheiten (skaliert wird in NS-037).
+The detailed model (`../ant-studio/ant-v2.js`, `createAnt`) is for the hero ant (NS-039) and too heavy for the crowd. Take proportions and colors from the preset `'Rote Waldameise'` in `../ant-studio/ant.js` (`PRESETS`), so that crowd and hero are the same species.
+Convention: forward axis +x, up +y, length ~1 in model units (scaled in NS-037).
 
-## Umsetzung
+## Implementation
 
-- Körper: Kopf, Mesosoma, Petiolus, Gaster als Ellipsoide (`SphereGeometry` mit wenigen Segmenten, skaliert). Mandibeln weglassen.
-- 6 Beine: je zwei Zylinder (Femur schräg nach außen oben, Tibia nach unten bis `y = 0`). Wurzel (Coxa) am Mesosoma.
-- 2 Antennen: Schaft + Geißel, je zwei Zylinder.
-- Alle Teile mit `mergeGeometries` zu einer Geometrie. Pro Vertex:
-  - `aPart` (float): 0 Kopf, 1 Mesosoma, 2 Gaster, 3 Bein, 4 Antenne
-  - `aLimb` (float): −1 Körper, 0–5 Beine in der Reihenfolge L1, L2, L3, R1, R2, R3, 6–7 Antennen
-  - `aPivot` (vec3): Gelenkpunkt der Gliedmaße (Coxa bzw. Antennenansatz), für den Körper `(0, 0, 0)`
-  - `color` (vec3): Preset-Farbe des Teils
-- Links = −z, rechts = +z (bei Vorwärts +x und oben +y).
+- Body: head, mesosoma, petiole, gaster as ellipsoids (`SphereGeometry` with few segments, scaled). Leave out the mandibles.
+- 6 legs: two cylinders each (femur angled outward and up, tibia down to `y = 0`). Root (coxa) at the mesosoma.
+- 2 antennae: scape + flagellum, two cylinders each.
+- All parts merged into one geometry with `mergeGeometries`. Per vertex:
+  - `aPart` (float): 0 head, 1 mesosoma, 2 gaster, 3 leg, 4 antenna
+  - `aLimb` (float): −1 body, 0–5 legs in the order L1, L2, L3, R1, R2, R3, 6–7 antennae
+  - `aPivot` (vec3): joint point of the limb (coxa or antenna base), `(0, 0, 0)` for the body
+  - `color` (vec3): preset color of the part
+- Left = −z, right = +z (with forward +x and up +y).
 
-## Dateien
+## Files
 
-Neu: `src/render/station3/antGeometry.js`.
+New: `src/render/station3/antGeometry.js`.
 
-## Fertig, wenn
+## Done when
 
-- [x] Dreiecke ≤ 800 (Zahl ins Ergebnis)
-- [x] Testansicht: eine Ameise groß, Attribute per Debug-Farbe sichtbar (`aLimb` als Farbe) → Screenshot
-- [x] Beine berühren `y = 0`, Körper schwebt nicht und steckt nicht im Boden
+- [x] Triangles ≤ 800 (number in the result)
+- [x] Test view: one ant large, attributes visible via debug color (`aLimb` as color) → screenshot
+- [x] Legs touch `y = 0`, body does not float and does not sink into the ground
 
-## Ergebnis
+## Result
 
-**Datei:** `src/render/station3/antGeometry.js`, exportiert `createAntGeometry()` und `LEG_LENGTH` (längster Abstand Coxa–Fuß, 0.43, für das Anheben in NS-036). Vorder- und Hinterfüße stehen bei x = ±0.38. In NS-036 habe ich sie weiter nach außen gesetzt, damit sich Mittel- und Hinterbein beim Schwenken nicht kreuzen.
+**File:** `src/render/station3/antGeometry.js`, exports `createAntGeometry()` and `LEG_LENGTH` (longest distance coxa–foot, 0.43, for the lifting in NS-036). Front and rear feet sit at x = ±0.38. In NS-036 I moved them further outward so that the middle and rear legs do not cross when swinging.
 
-- Kopf, Mesosoma, Petiolus und Gaster sind Ellipsoide mit den Polen auf der x-Achse. Dazu 6 Beine aus Femur und Tibia (Tibia und Tarsus in einem Zylinder bis `y = 0`) und 2 Antennen aus Schaft und Geißel. Mandibeln fehlen, wie im Ticket verlangt. Alles ist mit `mergeGeometries` zu einer indizierten Geometrie zusammengeführt.
-- Proportionen sind aus `createAnt` übernommen, auf Länge 1 skaliert (Faktor ~1/3) und auf Vorwärts +x gedreht. Die Farben kommen aus `'Rote Waldameise'` (head, meso, gaster, leg). Die Antennen haben die Beinfarbe, der Petiolus die Mesosoma-Farbe und `aPart = 1`, weil `aPart` keinen eigenen Wert für ihn hat.
-- Attribute: `position`, `normal`, `aPart`, `aLimb`, `aPivot`, `color`. Die UVs habe ich entfernt.
+- Head, mesosoma, petiole and gaster are ellipsoids with the poles on the x-axis. In addition, 6 legs made of femur and tibia (tibia and tarsus in one cylinder down to `y = 0`) and 2 antennae made of scape and flagellum. Mandibles are missing, as the ticket requires. Everything is merged into one indexed geometry with `mergeGeometries`.
+- Proportions are taken from `createAnt`, scaled to length 1 (factor ~1/3) and rotated to forward +x. Colors come from `'Rote Waldameise'` (head, meso, gaster, leg). The antennae have the leg color, the petiole has the mesosoma color and `aPart = 1`, because `aPart` has no value of its own for it.
+- Attributes: `position`, `normal`, `aPart`, `aLimb`, `aPivot`, `color`. I removed the UVs.
 
-**Prüfung** mit einem Playwright-Skript im Scratchpad, das die Geometrie über den Vite-Server lädt.
+**Checked** with a Playwright script in scratchpad that loads the geometry via the Vite server.
 
-- **620 Dreiecke**, 769 Vertices.
-- Körper von x = −0.60 bis 0.38 (Länge 0.98), Antennenspitzen bis 0.64.
-- Tiefster Punkt der Beine liegt bei y = −0.002 bis −0.003. Das ist der Rand der Zylinderkappe am schrägen Tibia-Ende, also Kontakt mit dem Boden.
-- Der Körper ist unten bei y = 0.083, die Antennen bei y ≥ 0.25.
+- **620 triangles**, 769 vertices.
+- Body from x = −0.60 to 0.38 (length 0.98), antenna tips up to 0.64.
+- Lowest point of the legs at y = −0.002 to −0.003. That is the edge of the cylinder cap at the slanted tibia end, i.e. contact with the ground.
+- The body's underside is at y = 0.083, the antennae at y ≥ 0.25.
 - Screenshot `tickets/img/NS-035-lowpoly-ameise.png`:
-  - oben links Draufsicht in `aLimb`-Farben, +x zeigt nach oben. L1 rot, L2 gelb, L3 hellgrün liegen links (−z), R1–R3 grün, cyan, blau rechts, Antennen violett und magenta.
-  - oben Mitte und rechts: Schrägansicht in `aLimb`-Farben und in Preset-Farben.
-  - unten: Seitenansicht und Ansicht von vorn mit der Linie y = 0. Alle Füße stehen auf der Linie.
+  - top left: top view in `aLimb` colors, +x points up. L1 red, L2 yellow, L3 light green on the left (−z), R1–R3 green, cyan, blue on the right, antennae violet and magenta.
+  - top middle and right: oblique view in `aLimb` colors and in preset colors.
+  - bottom: side view and front view with the line y = 0. All feet stand on the line.
 
-**Offen:** keine Punkte. Die Skalierung auf ~0.2 Einheiten kommt in NS-037.
+**Open:** no points. Scaling to ~0.2 units comes in NS-037.

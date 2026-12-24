@@ -1,52 +1,52 @@
-# NS-034 Hindernisse in der Sim
+# NS-034 Obstacles in the sim
 
-Meilenstein: M4 · Kategorie: sim · Priorität: P1 · Größe: S · Bearbeiter: agent · Abhängig von: NS-033
+Milestone: M4 · Category: sim · Priority: P1 · Size: S · Assignee: agent · Depends on: NS-033
 
-## Ziel
+## Goal
 
-Ameisen in Station 3 laufen um Steine herum statt durch sie hindurch.
+Ants in station 3 walk around stones instead of through them.
 
-## Kontext
+## Context
 
-Nur s3 hat Hindernisse (`params.obstacles`, Default `[]`). Die Sim bleibt 2D. Steine sind Kreise in Sim-Koordinaten, geliefert von NS-033 beim Aufbau.
+Only s3 has obstacles (`params.obstacles`, default `[]`). The sim stays 2D. Stones are circles in sim coordinates, supplied by NS-033 when the station is built.
 
-## Umsetzung
+## Implementation
 
-In `moveAgents` nach dem Vorwärtsschritt: für jedes Hindernis mit `d < r + MARGIN`:
+In `moveAgents`, after the forward step: for each obstacle with `d < r + MARGIN`:
 
-- Position auf den Kreisrand `r + MARGIN` zurückschieben.
-- Heading auf die Tangente setzen, und zwar die Richtung, die näher am alten Heading liegt (Formel).
-Brute Force über alle Hindernisse (≤ 20) reicht. Kein Spatial Hash.
+- Push the position back onto the circle edge at `r + MARGIN`.
+- Set the heading to the tangent, namely the direction closer to the old heading (formula).
+Brute force over all obstacles (≤ 20) is enough. No spatial hash.
 `MARGIN = 10`.
 
-## Formeln
+## Formulas
 
-Normale `nθ = atan2(y − oy, x − ox)`. Tangenten `nθ ± π/2`. Wähle die mit kleinerem `|atan2(sin(t − h), cos(t − h))|`.
+Normal `nθ = atan2(y − oy, x − ox)`. Tangents `nθ ± π/2`. Choose the one with the smaller `|atan2(sin(t − h), cos(t − h))|`.
 
-## Dateien
+## Files
 
-Geändert: `src/sim/movement.js`, `src/sim/movement.test.js`, `src/sim/params.js`.
+Changed: `src/sim/movement.js`, `src/sim/movement.test.js`, `src/sim/params.js`.
 
-## Fertig, wenn
+## Done when
 
-- [x] Test: 10.000 Ticks, kein Agent jemals innerhalb eines Hindernisses
-- [x] Test: Agent, der frontal auf ein Hindernis läuft, kommt dahinter wieder heraus (nicht festgeklebt)
-- [x] Determinismus-Test (NS-007) bleibt grün
+- [x] Test: 10,000 ticks, no agent ever inside an obstacle
+- [x] Test: an agent running head-on into an obstacle gets out behind it again (not stuck)
+- [x] Determinism test (NS-007) stays green
 
-## Ergebnis
+## Result
 
-**Dateien:** `src/sim/movement.js` (Abstoßen + Tangente, `OBSTACLE_MARGIN = 10`), `src/sim/params.js` (`obstacles: []` in `shared`), `src/sim/movement.test.js` (zwei Tests). Zusätzlich, wie in NS-033 offen gelassen: `src/sim/food.js` (`farPosition` legt Pallets nur mit Abstand `r + 30` zu jedem Stein, 30 = Kontaktabstand = Pallet-Radius im Renderer) und `src/main.js` (3 Zeilen: `sim.params.obstacles = station3Renderer.obstacles` nach `station3.create`).
+**Files:** `src/sim/movement.js` (repulsion + tangent, `OBSTACLE_MARGIN = 10`), `src/sim/params.js` (`obstacles: []` in `shared`), `src/sim/movement.test.js` (two tests). In addition, as left open in NS-033: `src/sim/food.js` (`farPosition` only places pallets at distance `r + 30` from each stone, where 30 = contact distance = pallet radius in the renderer) and `src/main.js` (3 lines: `sim.params.obstacles = station3Renderer.obstacles` after `station3.create`).
 
-**Warum so verdrahtet:** `reset()` baut Agenten, Feld und Futter neu, `params` aber nicht. Hängen die Steine an `sim.params`, überleben sie jeden Reset ohne weiteren Code. Dabei wird das Objekt `PARAMS.s3` selbst verändert. Das ist unschädlich, weil es nur eine s3-Sim gibt.
+**Why it is wired this way:** `reset()` rebuilds agents, field and food, but not `params`. If the stones hang on `sim.params`, they survive every reset without extra code. This modifies the `PARAMS.s3` object itself. That is harmless, because there is only one s3 sim.
 
-**Geprüft:**
-- `npm test`: 32/32 grün, darunter die beiden neuen Tests (10.000 Ticks mit 8 Steinen im Ring um das Nest: 0 Agenten im Stein, > 1000 Kontakte am Rand; Agent frontal auf Stein mit Ziel dahinter: nie innerhalb, kommt mit `x > 400` hinten heraus) und der Determinismus-Test.
-- Zustands-Hash (Agenten + Feld + Futter, 3000 Ticks) für s1/s2/s3, Seeds 1 und 2, vor und nach der Änderung: identisch. Ohne Steine ändert sich nichts, auch die rng-Folge nicht.
-- Echte Steine aus `createScatter` (Node), 9000 Ticks: Agenten-Ticks innerhalb eines Steins Seed 1: 59.042 ohne → **0** mit Steinen, Seed 2: 23.881 → **0**. Nachgewachsene Pallets im Stein: ohne Prüfung 1 (Seed 2), mit Prüfung 0.
-- Kosten: `moveAgents` bei 1137 Agenten und 8 Steinen 0,375 → 0,407 ms, also **+0,03 ms pro Tick** (ein ganzer s3-Tick ≈ 1,1 ms).
-- App (`?seed=1`): `PARAMS.s3.obstacles` hat 8 Einträge, keine Fehler.
-- Bild: `img/NS-034-vorher-nachher.png`. Draufsicht auf den meistgekreuzten Stein (Seed 1), rote Linien = Wege der letzten 400 Ticks nach 60 s, gelb = Kollisionskreis. Links ohne Hindernisse laufen die Wege quer durch den Stein, rechts gehen sie außen herum.
+**Checked:**
+- `npm test`: 32/32 green, including the two new tests (10,000 ticks with 8 stones in a ring around the nest: 0 agents in a stone, > 1000 contacts at the edge; agent head-on into a stone with the target behind it: never inside, exits with `x > 400` at the back) and the determinism test.
+- State hash (agents + field + food, 3000 ticks) for s1/s2/s3, seeds 1 and 2, before and after the change: identical. Without stones nothing changes, including the rng sequence.
+- Real stones from `createScatter` (Node), 9000 ticks: agent ticks inside a stone, seed 1: 59,042 without → **0** with stones; seed 2: 23,881 → **0**. Regrown pallets inside a stone: 1 without the check (seed 2), 0 with it.
+- Cost: `moveAgents` with 1137 agents and 8 stones 0.375 → 0.407 ms, so **+0.03 ms per tick** (a full s3 tick ≈ 1.1 ms).
+- App (`?seed=1`): `PARAMS.s3.obstacles` has 8 entries, no errors.
+- Image: `img/NS-034-vorher-nachher.png`. Top view of the most-crossed stone (seed 1), red lines = paths of the last 400 ticks after 60 s, yellow = collision circle. Left without obstacles the paths cross the stone; right they go around the outside.
 
-**Offen:**
-- Der sichtbare Stein ist kleiner als der Kollisionskreis (er sitzt `0.3·r` tief im Boden). Die Ameisen laufen deshalb mit sichtbarer Lücke um den Fels. Falls das stört: in `scatter.js` den Radius auf die Grundfläche skalieren (NS-033-Seite).
-- `tools/run.mjs --station s3` läuft ohne Steine, weil die Steine erst im Renderer entstehen.
+**Open:**
+- The visible stone is smaller than the collision circle (it sits `0.3·r` deep in the ground). The ants therefore walk around the rock with a visible gap. If this bothers you: scale the radius to the base area in `scatter.js` (NS-033 side).
+- `tools/run.mjs --station s3` runs without stones, because the stones only come into existence in the renderer.

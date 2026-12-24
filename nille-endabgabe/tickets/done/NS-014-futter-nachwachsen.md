@@ -1,57 +1,56 @@
-# NS-014 Futter wächst nach
+# NS-014 Food regrows
 
-Meilenstein: M2 · Kategorie: sim · Priorität: P1 · Größe: S · Bearbeiter: agent · Abhängig von: NS-006
+Milestone: M2 · Category: sim · Priority: P1 · Size: S · Assignee: agent · Depends on: NS-006
 
-## Ziel
+## Goal
 
-Leere Futterquellen erscheinen nach einer Weile an einem neuen Ort. Straßen sterben ab und entstehen neu, die Welt bleibt in Bewegung.
+Empty food sources reappear after a while at a new location. Roads die out and form anew, the world stays in motion.
 
-## Kontext
+## Context
 
-Ohne Nachwachsen ist nach einigen Minuten alles leer gefressen, und jeder Lauf endet gleich (alle tot). Mit Nachwachsen an **neuen** Orten sieht man über die Zeit, wie Straßen verschwinden (Verdunstung) und sich neue bilden. Gut für das Endbild (NS-051).
+Without regrowth, after a few minutes everything is eaten and every run ends the same way (all dead). With regrowth at **new** locations one sees over time how roads disappear (evaporation) and new ones form. Good for the final image (NS-051).
 
-## Umsetzung
+## Implementation
 
-- In `food.js`: Pallet mit `amount = 0` bekommt `respawnAt = time + rng.range(RESPAWN_MIN, RESPAWN_MAX)`.
-- Ist die Zeit erreicht: neue Position (gleiche Regel wie in `createFood`, Abstand > 900 zum Nest), `amount = 20`.
-- Das nahe Pallet (Distanz 600) wächst am selben Ort nach.
-- Params: `RESPAWN_MIN = 20`, `RESPAWN_MAX = 60` Sekunden.
+- In `food.js`: pallet with `amount = 0` gets `respawnAt = time + rng.range(RESPAWN_MIN, RESPAWN_MAX)`.
+- When the time is reached: new position (same rule as in `createFood`, distance > 900 to the nest), `amount = 20`.
+- The near pallet (distance 600) regrows at the same location.
+- Params: `RESPAWN_MIN = 20`, `RESPAWN_MAX = 60` seconds.
 
-## Dateien
+## Files
 
-Geändert: `src/sim/food.js`, `src/sim/food.test.js`, `src/sim/params.js`.
+Changed: `src/sim/food.js`, `src/sim/food.test.js`, `src/sim/params.js`.
 
-## Fertig, wenn
+## Done when
 
-- [x] Test: Leeres Pallet ist nach `RESPAWN_MAX` Sekunden wieder voll, an anderer Position
-- [x] Debug-Viewer: Nach ~3 min sind andere Straßen sichtbar als nach 1 min (zwei Screenshots ins Ergebnis)
+- [x] Test: empty pallet is full again after `RESPAWN_MAX` seconds, at a different position
+- [x] Debug viewer: after ~3 min different roads are visible than after 1 min (two screenshots into the result)
 
-## Ergebnis
+## Result
 
-Dateien:
+Files:
 
-- geändert `src/sim/food.js`: `farPosition` (die Regel aus `createFood`: gleichverteilt in der Welt, Abstand > 900 zum Nest), `regrowFood(sim, time)`. Leeres Pallet bekommt `respawnAt = time + rng.range(RESPAWN_MIN, RESPAWN_MAX)`, danach `amount = palletAmount`, ferne Pallets an neuer Position, das nahe Pallet (Index 0) am selben Ort. Aufgerufen am Anfang von `forage`, deshalb ändert sich die Schrittfolge in `sim.js` nicht. Jedes Pallet hat jetzt das Feld `respawnAt` (`null`, solange es Futter hat).
-- geändert `src/sim/params.js`: `palletAmount 20` (vorher Konstante `PALLET_AMOUNT` in `food.js`, jetzt Param, damit NS-016 sie einstellen kann), `RESPAWN_MIN 20`, `RESPAWN_MAX 60`.
-- geändert `src/sim/food.test.js`: neuer Test; der Scout-Test erwartet `palletAmount − 1` statt fest 19.
-- geändert `src/sim/life.test.js`: Die Testläufe setzen die Pallet-Größe jetzt über `palletAmount` statt per Hand.
+- changed `src/sim/food.js`: `farPosition` (the rule from `createFood`: uniformly distributed in the world, distance > 900 to the nest), `regrowFood(sim, time)`. An empty pallet gets `respawnAt = time + rng.range(RESPAWN_MIN, RESPAWN_MAX)`, then `amount = palletAmount`, far pallets at a new position, the near pallet (index 0) at the same location. Called at the start of `forage`, so the step order in `sim.js` does not change. Every pallet now has the field `respawnAt` (`null` while it has food).
+- changed `src/sim/params.js`: `palletAmount 20` (previously constant `PALLET_AMOUNT` in `food.js`, now a param so that NS-016 can set it), `RESPAWN_MIN 20`, `RESPAWN_MAX 60`.
+- changed `src/sim/food.test.js`: new test; the scout test expects `palletAmount − 1` instead of a fixed 19.
+- changed `src/sim/life.test.js`: the test runs now set the pallet size via `palletAmount` instead of by hand.
 
-Geprüft:
+Verified:
 
-- `npm test` → `tests 27, pass 27, fail 0`. Neuer Test: nahes und ein fernes Pallet bei t = 0 geleert, nach `RESPAWN_MIN` s noch leer, nach `RESPAWN_MAX` s beide voll, das ferne an neuer Stelle (> 900 vom Nest), das nahe am alten Ort.
+- `npm test` → `tests 27, pass 27, fail 0`. New test: near and far pallet emptied at t = 0, still empty after `RESPAWN_MIN` s, both full after `RESPAWN_MAX` s, the far one at a new spot (> 900 from the nest), the near one at the old spot.
 
-Offen:
+Open:
 
-- Punkt 2 (zwei Screenshots aus dem Debug-Viewer nach 1 und 3 min): Mit den aktuellen Ticket-Zahlen ist s2 nach ~80 s ausgestorben (siehe NS-013), auf den Bildern wäre nichts zu sehen. Nachgeholt nach NS-016, siehe Nachtrag.
+- Point 2 (two screenshots from the debug viewer after 1 and 3 min): with the current ticket numbers s2 died out after ~80 s (see NS-013), so nothing would be visible in the images. Done after NS-016, see addendum.
 
-### Nachtrag nach NS-016 (Screenshots)
+### Addendum after NS-016 (screenshots)
 
-Den Debug-Viewer durfte ich nicht anfassen. Statt Browser-Screenshots habe ich das Feld headless als PNG gerendert, mit denselben Farben wie `src/debug.js` (blau/weiß/grün additiv, Verstärkung 4, Pallets grün bzw. grau, Nest-Kreis, Agenten in Job-Farbe). Lauf: s2, Seed 1, finale Presets, Skript im Scratchpad (nicht im Repo).
+I was not allowed to touch the debug viewer. Instead of browser screenshots I rendered the field headless as PNG, with the same colours as `src/debug.js` (blue/white/green additive, gain 4, pallets green or grey, nest circle, agents in job colour). Run: s2, seed 1, final presets, script in scratchpad (not in repo).
 
-- nach 60 s (Tag 10, 1329 Ameisen): `tickets/img/NS-014-s2-60s.png`
-- nach 180 s (Tag 30, 682 Ameisen): `tickets/img/NS-014-s2-180s.png`
+- after 60 s (day 10, 1329 ants): `tickets/img/NS-014-s2-60s.png`
+- after 180 s (day 30, 682 ants): `tickets/img/NS-014-s2-180s.png`
 
-![s2 nach 60 s](../img/NS-014-s2-60s.png)
-![s2 nach 180 s](../img/NS-014-s2-180s.png)
+![s2 after 60 s](../img/NS-014-s2-60s.png)
+![s2 after 180 s](../img/NS-014-s2-180s.png)
 
-Nach 3 min führen die meisten Straßen zu anderen Pallets als nach 1 min, z. B. neu ganz nach rechts und nach unten rechts. Mehrere Straßen von 1 min (oben links, unten links) sind verschwunden. Graue Punkte sind leere Pallets, die auf ihr Nachwachsen warten. Straßen laufen gerade, weil Träger per Pfadintegration heimgehen (NS-013).
-
+After 3 min most roads lead to different pallets than after 1 min, e.g. new far right and far bottom right. Several roads from 1 min (top left, bottom left) have disappeared. Grey dots are empty pallets waiting for their regrowth. Roads are straight because carriers go home via path integration (NS-013).

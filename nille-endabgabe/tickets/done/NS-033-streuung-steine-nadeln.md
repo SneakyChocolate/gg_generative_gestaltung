@@ -1,67 +1,67 @@
-# NS-033 Streuung: Steine, Nadeln, Pflanzen
+# NS-033 Scatter: stones, needles, plants
 
-Meilenstein: M4 · Kategorie: render-s3 · Priorität: P1 · Größe: M · Bearbeiter: agent · Abhängig von: NS-031
+Milestone: M4 · Category: render-s3 · Priority: P1 · Size: M · Assignee: agent · Depends on: NS-031
 
-## Ziel
+## Goal
 
-Der Boden bekommt Maßstab und Leben: Steine, Fichtennadeln, wenige Keimlinge, natürlich verteilt und pro Seed anders.
+The ground gets scale and life: stones, pine needles and a few seedlings, distributed naturally and different for each seed.
 
-## Kontext
+## Context
 
-Aus Ameisensicht ist ein Kiesel ein Felsen und eine Nadel ein Baumstamm. Gerade die Nadeln machen sofort klar, dass das Waldboden ist, und sind billig (Instancing).
-`poissonDisk(width, height, minDist, random, tries)` und Felsen-Erzeugung gibt es in `../../ha5/noise.js` und `../../ha5/rocks.js`.
+From an ant's point of view a pebble is a rock and a needle is a tree trunk. The needles in particular make it immediately clear that this is forest floor, and they are cheap (instancing).
+`poissonDisk(width, height, minDist, random, tries)` and rock generation are in `../../ha5/noise.js` and `../../ha5/rocks.js`.
 
-## Umsetzung
+## Implementation
 
-- **Steine** (8–14): Positionen per Poisson-Disk (`minDist = 3`), Abstand ≥ 2 zum Nest und zu Pallets (die Sim-Positionen über `S` umrechnen). Geometrie wie `ha5/rocks.js`: `IcosahedronGeometry(r, 2)` → Vertices entlang der Normale mit `fbm3` verschieben → `y` × 0.6 → `mergeVertices` → `computeVertexNormals`. Grau-braun, `roughness 0.9`. Halb eingesunken: `y = heightAt − 0.3·r`.
-- **Nadeln** (~3000): ein `InstancedMesh` aus `CylinderGeometry(0.006, 0.006, 0.35, 4)`, flach liegend, Yaw zufällig, leichte Neigung nach `normalAt`. Farbe pro Instanz zwischen `#7a4a24` (alt) und `#a8743a` (frisch). Gleichverteilt mit Clustern (Dichte ∝ `0.5 + 0.5·noise2`).
-- **Keimlinge** (P2, 10–20): zwei kleine Blätter auf einem Stiel, Poisson `minDist = 2`.
-- Die Steine gehen als Hindernisse an die Sim (NS-034): `obstacles = [{ x, y, r }]` in Sim-Koordinaten exportieren.
+- **Stones** (8–14): positions via Poisson disk (`minDist = 3`), distance ≥ 2 from the nest and from pallets (convert sim positions via `S`). Geometry as in `ha5/rocks.js`: `IcosahedronGeometry(r, 2)` → move vertices along the normal with `fbm3` → `y` × 0.6 → `mergeVertices` → `computeVertexNormals`. Gray-brown, `roughness 0.9`. Half sunk: `y = heightAt − 0.3·r`.
+- **Needles** (~3000): one `InstancedMesh` of `CylinderGeometry(0.006, 0.006, 0.35, 4)`, lying flat, random yaw, slight tilt from `normalAt`. Color per instance between `#7a4a24` (old) and `#a8743a` (fresh). Evenly distributed with clusters (density ∝ `0.5 + 0.5·noise2`).
+- **Seedlings** (P2, 10–20): two small leaves on a stalk, Poisson `minDist = 2`.
+- The stones go to the sim as obstacles (NS-034): export `obstacles = [{ x, y, r }]` in sim coordinates.
 
-## Formeln
+## Formulas
 
-Bridson: Hintergrund-Grid mit Zellgröße `r/√2`, bis zu `k` Kandidaten im Ring `[r, 2r]` um aktive Punkte.
+Bridson: background grid with cell size `r/√2`, up to `k` candidates in the ring `[r, 2r]` around active points.
 
-## Dateien
+## Files
 
-Neu: `src/render/station3/scatter.js`. Geändert: `src/render/station3/index.js` (oder wo Station 3 zusammengebaut wird).
+New: `src/render/station3/scatter.js`. Changed: `src/render/station3/index.js` (or wherever station 3 is assembled).
 
-## Fertig, wenn
+## Done when
 
-- [x] Zwei Seeds → andere Verteilung
-- [x] Nadeln = 1 Draw-Call
-- [x] Nichts liegt auf Nest oder Pallets
-- [x] Screenshot Übersicht + Nahaufnahme
+- [x] Two seeds → different distribution
+- [x] Needles = 1 draw call
+- [x] Nothing lies on the nest or pallets
+- [x] Screenshot overview + close-up
 
-## Quellen
+## Sources
 
 - Bridson 2007, *Fast Poisson Disk Sampling in Arbitrary Dimensions*, SIGGRAPH Sketches
 
-## Ergebnis
+## Result
 
-**Dateien:** neu `src/render/station3/scatter.js`. Geändert: `src/render/station3/index.js` (Streuung einhängen, `obstacles` am Rückgabeobjekt).
+**Files:** new `src/render/station3/scatter.js`. Changed: `src/render/station3/index.js` (hook in the scatter, `obstacles` on the return object).
 
-**API für NS-034:** `station3.create(scene, sim, origin, seed).obstacles` ist ein Array `[{ x, y, r }]` in **Sim-Koordinaten** (Ursprung Stationsmitte, `r` = Radius des Steins in Sim-Einheiten, ca. 33–113). Es steht fest, sobald der Renderer gebaut ist, und hängt nur vom Seed und von den Start-Pallets ab. Beispiel Seed 1: `{ x: 385, y: 647, r: 92 }`. Intern: `createScatter(sim, field, seed)` → `{ group, rocks, obstacles }`.
+**API for NS-034:** `station3.create(scene, sim, origin, seed).obstacles` is an array `[{ x, y, r }]` in **sim coordinates** (origin at station center, `r` = radius of the stone in sim units, approx. 33–113). It is fixed once the renderer is built and depends only on the seed and the start pallets. Example seed 1: `{ x: 385, y: 647, r: 92 }`. Internally: `createScatter(sim, field, seed)` → `{ group, rocks, obstacles }`.
 
-**Umsetzung:**
-- Steine: Bridson-Poisson (`minDist = 3`) auf 27×27 (nicht auf dem Rand), 8–14 Stück, Radius 0.25–0.85. Geometrie wie ha5 (`fbm3` entlang der Normale, `y·0.6`, `mergeVertices`, `computeVertexNormals`), alle Steine zu **einem** Mesh zusammengeführt. Sitzen bei `heightAt − 0.3·r`.
-- Nadeln: 3000, ein `InstancedMesh`. Dichte ∝ `noise2²` (Frequenz 0.3), dadurch echte Cluster. Farbe pro Instanz zwischen `#7a4a24` und `#a8743a`, Länge ±20 %.
-- Keimlinge (P2): Stiel + zwei Blätter als ein `InstancedMesh`, Poisson `minDist = 2`, 10–20 Stück.
+**Implementation:**
+- Stones: Bridson Poisson (`minDist = 3`) on 27×27 (not on the edge), 8–14 pieces, radius 0.25–0.85. Geometry as in ha5 (`fbm3` along the normal, `y·0.6`, `mergeVertices`, `computeVertexNormals`), all stones merged into **one** mesh. Sit at `heightAt − 0.3·r`.
+- Needles: 3000, one `InstancedMesh`. Density ∝ `noise2²` (frequency 0.3), which gives real clusters. Color per instance between `#7a4a24` and `#a8743a`, length ±20%.
+- Seedlings (P2): stalk + two leaves as one `InstancedMesh`, Poisson `minDist = 2`, 10–20 pieces.
 
-**Abweichungen:**
-- Abstand zu Pallets: gemessen **Mitte Stein → Mitte Pallet ≥ 2**, zum Nest **Rand → Rand ≥ 2**. s3 hat 91 Pallets. Mit „Rand → Rand ≥ 2“ blieben je nach Seed nur 2–8 Plätze, also weniger als die geforderten 8. Gemessene Werte: Nest-Lücke ≥ 2.5, nächstes Pallet ≥ 2.04.
-- Nadeldicke `0.012` statt `0.006`: Bei 0.006 waren die Nadeln aus der Übersicht unsichtbar und wirkten nah dran wie Draht. Begründung über reale Proportionen: Fichtennadel ≈ 1 mm dick, Waldameise ≈ 8 mm = 0.2 Einheiten, also ≈ 0.025 Durchmesser. Die 4 Segmente passen sogar zur Biologie, Fichtennadeln sind vierkantig.
-- Die Neigung der Nadeln kommt nicht aus `normalAt`, sondern aus den Höhen an beiden Enden. Die Nadel liegt so auf zwei Punkten auf und steckt nicht in den Krümeln.
-- Steine `IcosahedronGeometry(r, 3)` statt Detail 2, weil sie mit Detail 2 wie glatte Kugeln wirkten (≤ 14 × 1280 Dreiecke).
+**Deviations:**
+- Distance to pallets: measured **stone center → pallet center ≥ 2**, and to the nest **edge → edge ≥ 2**. s3 has 91 pallets. With "edge → edge ≥ 2" only 2–8 spots remained depending on the seed, fewer than the required 8. Measured values: nest gap ≥ 2.5, nearest pallet ≥ 2.04.
+- Needle thickness `0.012` instead of `0.006`: at 0.006 the needles were invisible from the overview and, up close, looked like wire. Reasoning from real proportions: a pine needle is ≈ 1 mm thick, a forest ant ≈ 8 mm = 0.2 units, so ≈ 0.025 diameter. The 4 segments even match biology, since pine needles are four-sided.
+- The needle tilt does not come from `normalAt`, but from the heights at both ends. The needle thus rests on two points and does not sink into the crumbs.
+- Stones `IcosahedronGeometry(r, 3)` instead of detail 2, because with detail 2 they looked like smooth spheres (≤ 14 × 1280 triangles).
 
-**Geprüft** (Playwright-Skript, SwiftShader, Seeds 1 und 2, Pallets/Nest als Marker eingeblendet):
-- Seed 1: 8 Steine, 16 Keimlinge. Seed 2: 12 Steine, 11 Keimlinge. Verteilung von oben sichtbar verschieden.
-- Nadeln: `renderer.info` zeigt mit nur dem Nadel-Mesh sichtbar 1 Draw-Call.
-- 0 von 3000 Nadeln auf Nest oder Pallet (Prüfung über die Instanzmatrizen), kein Stein näher als oben angegeben, keine Keimlinge auf Nest oder Pallets (Draufsicht).
-- Aufbau Station 3 komplett (Terrain + Streuung): 53–63 ms.
-- Bild: `img/NS-033-uebersicht-nah.png` (oben Übersicht, unten Nahaufnahme mit Stein, Nadeln, Keimling).
+**Checked** (Playwright script, SwiftShader, seeds 1 and 2, pallets/nest shown as markers):
+- Seed 1: 8 stones, 16 seedlings. Seed 2: 12 stones, 11 seedlings. Distribution visibly different from above.
+- Needles: `renderer.info` shows 1 draw call with only the needle mesh visible.
+- 0 of 3000 needles on nest or pallet (checked via instance matrices), no stone closer than stated above, no seedlings on nest or pallets (top view).
+- Station 3 build complete (terrain + scatter): 53–63 ms.
+- Image: `img/NS-033-uebersicht-nah.png` (top: overview, bottom: close-up with stone, needles, seedling).
 
-**Offen:**
-- Nachwachsende Pallets (`food.js`, `farPosition`) können später auf einem Stein landen. NS-034 sollte `farPosition` gegen `obstacles` prüfen.
-- Die Sim wird in `main.js` vor dem Renderer gebaut. NS-034 muss `obstacles` nach dem Aufbau an `sim.params` hängen (oder die Reihenfolge ändern).
-- Steine wirken im vorläufigen Licht etwas bläulich (Hemisphere-Himmel). Das klärt NS-043.
+**Open:**
+- Regrowing pallets (`food.js`, `farPosition`) may later land on a stone. NS-034 should check `farPosition` against `obstacles`.
+- The sim is built in `main.js` before the renderer. NS-034 must attach `obstacles` to `sim.params` after the build (or change the order).
+- Stones look somewhat bluish under the temporary light (hemisphere sky). NS-043 will fix this.

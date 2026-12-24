@@ -1,20 +1,20 @@
-# NS-110 Quellen: Terrain-Noise und Poisson-Disk
+# NS-110 Sources: terrain noise and Poisson disk
 
-Meilenstein: M3 · Kategorie: recherche · Priorität: P2 · Größe: S · Bearbeiter: mensch · Abhängig von: – · Vor: NS-031, NS-033
+Milestone: M3 · Category: research · Priority: P2 · Size: S · Assignee: human · Depends on: – · Before: NS-031, NS-033
 
-## Quellen
+## Sources
 
 - Inigo Quilez, *Domain Warping*: https://iquilezles.org/articles/warp/
 - Inigo Quilez, *fBM*: https://iquilezles.org/articles/fbm/
-- Robert Bridson 2007, *Fast Poisson Disk Sampling in Arbitrary Dimensions*, SIGGRAPH Sketches (1 Seite)
+- Robert Bridson 2007, *Fast Poisson Disk Sampling in Arbitrary Dimensions*, SIGGRAPH Sketches (1 page)
 
-## Worauf achten
+## What to look for
 
-- Domain Warping: welche Offsets und Stärken ergeben „organisch“ statt „verschmiert“?
-- Bridson: Warum ist die Verteilung natürlicher als reiner Zufall? (Gut für den Vortrag: Zufall vs. Regel)
+- Domain warping: which offsets and strengths give "organic" instead of "smeared"?
+- Bridson: why is the distribution more natural than pure randomness? (Good for the talk: random vs. rule)
 
-Kurz, beides ist in ha5 schon einmal benutzt worden (`ha5/noise.js`).
+In short, both have already been used in ha5 (`ha5/noise.js`).
 
-## Ergebnis
+## Result
 
-Notiz nach `ressources/papers/terrain-poisson.md`.
+Note in `ressources/papers/terrain-poisson.md`.

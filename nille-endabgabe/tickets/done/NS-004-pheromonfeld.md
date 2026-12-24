@@ -1,67 +1,66 @@
-# NS-004 Pheromonfeld als Grid
+# NS-004 Pheromone field as grid
 
-Meilenstein: M1 · Kategorie: sim · Priorität: P0 · Größe: M · Bearbeiter: agent · Abhängig von: NS-003
+Milestone: M1 · Category: sim · Priority: P0 · Size: M · Assignee: agent · Depends on: NS-003
 
-## Ziel
+## Goal
 
-Ein Feld mit drei Kanälen, in das Agenten Pheromon legen, das verdunstet, leicht verläuft und an beliebigen Weltpositionen ausgelesen werden kann.
+A field with three channels into which agents deposit pheromone, which evaporates, slightly diffuses, and can be read at any world position.
 
-## Kontext
+## Context
 
-Im Original (Java) waren Pheromone einzelne Kreis-Objekte mit Lebenszeit ~10 s. Kam eine Ameise an ein gleichartiges vorbei, verstärkte sie es (+0.1 Intensität, +10 s), statt ein neues zu legen. So entstanden Straßen. Ein Grid bildet genau das nach (Ablegen auf vorhandenes Pheromon = Verstärkung) und kostet konstant, egal wie viele Agenten.
-Kanäle: `0 blau` = gelegt beim Suchen (zeigt zum Nest), `1 weiß` = gelegt beim Heimtragen (zeigt zum Futter), `2 grün` = Futtermarke.
-Das Feld bleibt auf der CPU, weil die Agenten es jeden Tick lesen. GPU-Readback wäre teurer. Für die Darstellung wird es später als Textur hochgeladen (NS-021).
+In the original (Java), pheromones were individual circle objects with a lifetime of ~10 s. If an ant passed a similar one, it reinforced it (+0.1 intensity, +10 s) instead of laying a new one. This is how roads formed. A grid reproduces exactly that (depositing on existing pheromone = reinforcement) and costs a constant amount, regardless of how many agents there are.
+Channels: `0 blau` = laid while searching (points to the nest), `1 weiß` = laid while carrying food home (points to the food), `2 grün` = food marker.
+The field stays on the CPU, because the agents read it every tick. GPU readback would be more expensive. For display it is later uploaded as a texture (NS-021).
 
-## Umsetzung
+## Implementation
 
-- `field.js`: `createField(n, worldSize)` → `{ n, data: Float32Array(n*n*3) }`, Index `(gy·n + gx)·3 + c`.
-- `deposit(field, x, y, c, amount)`: nächste Zelle, gesättigt addieren (siehe Formeln).
-- `sample(field, x, y, c)`: bilinear interpoliert, außerhalb = 0.
-- `sampleWeighted(field, x, y, w0, w1, w2)`: Summe der drei Kanäle mit Gewichten, in einem Durchgang.
-- `updateField(field, dt, params)`: erst Diffusion, dann Verdunstung, alle drei Kanäle. Diffusion als separierbarer 3er-Boxfilter (horizontal, dann vertikal) in einen wiederverwendeten Scratch-Buffer. Kein `new` pro Tick.
-- Params: `tau = [4, 4, 8]` Sekunden, `diffuse = 0.3`, `depositMax = 1`.
+- `field.js`: `createField(n, worldSize)` → `{ n, data: Float32Array(n*n*3) }`, index `(gy·n + gx)·3 + c`.
+- `deposit(field, x, y, c, amount)`: nearest cell, add saturating (see Formulas).
+- `sample(field, x, y, c)`: bilinearly interpolated, outside = 0.
+- `sampleWeighted(field, x, y, w0, w1, w2)`: sum of the three channels with weights, in one pass.
+- `updateField(field, dt, params)`: first diffusion, then evaporation, all three channels. Diffusion as a separable 3-wide box filter (horizontal, then vertical) into a reused scratch buffer. No `new` per tick.
+- Params: `tau = [4, 4, 8]` seconds, `diffuse = 0.3`, `depositMax = 1`.
 
-## Formeln
+## Formulas
 
-- Welt → Grid: `gx = (x / W + 0.5) · n - 0.5`, analog `gy`.
-- Gesättigte Verstärkung: `F ← F + a·(1 − F)`. Viele Ameisen auf derselben Spur nähern sich 1, ohne Clamp-Kante.
-- Verdunstung: `F ← F · exp(−dt / τ)`. Mit `τ = 4 s` sind nach 10 s noch 8 % übrig, das passt zum Original.
-- Diffusion: `F ← F + D·dt·(blur3x3(F) − F)` mit `D = diffuse`.
+- World → grid: `gx = (x / W + 0.5) · n - 0.5`, analogous for `gy`.
+- Saturating reinforcement: `F ← F + a·(1 − F)`. Many ants on the same trail approach 1, without a clamp edge.
+- Evaporation: `F ← F · exp(−dt / τ)`. With `τ = 4 s`, 8 % remain after 10 s, which matches the original.
+- Diffusion: `F ← F + D·dt·(blur3x3(F) − F)` with `D = diffuse`.
 
-## Dateien
+## Files
 
-Neu: `src/sim/field.js`, `src/sim/field.test.js`. Geändert: `src/sim/sim.js` (Feld anlegen, `updateField` in `step`), `src/sim/params.js`.
+New: `src/sim/field.js`, `src/sim/field.test.js`. Changed: `src/sim/sim.js` (create field, `updateField` in `step`), `src/sim/params.js`.
 
-## Fertig, wenn
+## Done when
 
-- [x] Test: Deposit in der Mitte, `sample` an derselben Stelle > 0, weit weg = 0
-- [x] Test: Nach `τ` Sekunden ohne Deposit ist der Wert auf ≈ 1/e gefallen (Toleranz 5 %, Diffusion dafür auf 0)
-- [x] Test: Diffusion erhält die Summe (ohne Verdunstung, Rand ausgenommen) auf 1 % genau
-- [x] `updateField` bei n = 256 unter 2 ms in Node (einmal messen, Zahl ins Ergebnis)
+- [x] Test: deposit in the middle, `sample` at the same spot > 0, far away = 0
+- [x] Test: after `τ` seconds without deposit the value has fallen to ≈ 1/e (tolerance 5 %, diffusion set to 0 for this)
+- [x] Test: diffusion preserves the sum (without evaporation, edge excluded) to within 1 %
+- [x] `updateField` at n = 256 under 2 ms in Node (measure once, put the number in the result)
 
-## Quellen
+## Sources
 
-- Jones 2010, *Characteristics of pattern formation and evolution in approximations of Physarum transport networks*, Artificial Life 16(2). Abschnitt zum Trail-Map-Update (Deposit, Diffuse, Decay)
-- Original-Regeln: `../ressources/konzept.md`, Abschnitt „Das Original“
+- Jones 2010, *Characteristics of pattern formation and evolution in approximations of Physarum transport networks*, Artificial Life 16(2). Section on the trail-map update (Deposit, Diffuse, Decay)
+- Original rules: `../ressources/konzept.md`, section "The original"
 
-## Ergebnis
+## Result
 
-Dateien:
+Files:
 
-- neu `src/sim/field.js`: `createField(n, worldSize)` → `{ n, worldSize, data, scratch }`, `deposit` (nächste Zelle, `F += a·(1 − F)`), `sample` (bilinear, außerhalb 0), `sampleWeighted` (drei Kanäle in einem Durchgang, `sample` nutzt es mit Einheitsgewichten), `updateField` (pro Kanal 3er-Box horizontal in `scratch`, dann vertikal, Diffusion und Verdunstung im selben vertikalen Durchgang). Kein `new` pro Tick.
-- neu `src/sim/field.test.js`: die drei Pflichttests.
-- geändert `src/sim/params.js`: `tau: [4, 4, 8]`, `diffuse: 0.3`.
-- geändert `src/sim/sim.js`: `SIM_HZ = 30` (exportiert), `sim.field` wird in `reset` angelegt, `step` ruft `updateField(sim.field, 1/30, params)`.
+- new `src/sim/field.js`: `createField(n, worldSize)` → `{ n, worldSize, data, scratch }`, `deposit` (nearest cell, `F += a·(1 − F)`), `sample` (bilinear, outside 0), `sampleWeighted` (three channels in one pass, `sample` uses it with unit weights), `updateField` (per channel a 3-wide box horizontally into `scratch`, then vertically; diffusion and evaporation in the same vertical pass). No `new` per tick.
+- new `src/sim/field.test.js`: the three required tests.
+- changed `src/sim/params.js`: `tau: [4, 4, 8]`, `diffuse: 0.3`.
+- changed `src/sim/sim.js`: `SIM_HZ = 30` (exported), `sim.field` is created in `reset`, `step` calls `updateField(sim.field, 1/30, params)`.
 
-Geprüft:
+Checked:
 
 - `npm test` → `tests 9, pass 9, fail 0`.
-- Messung (Skript im Scratchpad, 1000 Aufrufe nach 200 Aufwärm-Ticks, Node 26): `updateField n=256: 0.875 ms`.
-- `grep -rn "three\|Math.random" src/sim` → keine Treffer.
+- Measurement (script in scratchpad, 1000 calls after 200 warm-up ticks, Node 26): `updateField n=256: 0.875 ms`.
+- `grep -rn "three\|Math.random" src/sim` → no hits.
 
-Abweichungen / offen:
+Deviations / open:
 
-- `depositMax` ist kein Param geworden: Die Formel `F + a·(1 − F)` sättigt von selbst bei 1, ein zweiter Wert hätte nichts geregelt.
-- Rand: Zellen außerhalb des Grids zählen beim Blur als 0, Pheromon fließt am Rand also ab (der Test schließt den Rand aus, wie verlangt).
-- Das Feld-Objekt trägt zusätzlich `worldSize` und `scratch`. Für Renderer zählt nur `data`.
-
+- `depositMax` did not become a param: the formula `F + a·(1 − F)` saturates at 1 by itself, a second value would have controlled nothing.
+- Edge: cells outside the grid count as 0 in the blur, so pheromone drains off at the edge (the test excludes the edge, as required).
+- The field object additionally carries `worldSize` and `scratch`. For renderers only `data` matters.

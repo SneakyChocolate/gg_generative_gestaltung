@@ -1,20 +1,20 @@
-# NS-061 Abgabe-ZIP bauen und fremd testen
+# NS-061 Build submission ZIP and test on a foreign machine
 
-Meilenstein: M7 · Kategorie: infra · Priorität: P0 · Größe: S · Bearbeiter: agent + mensch · Abhängig von: NS-054
+Milestone: M7 · Category: infra · Priority: P0 · Size: S · Assignee: agent + human · Depends on: NS-054
 
-## Ziel
+## Goal
 
-Eine ZIP < 100 MB, die auf einem fremden Rechner per Doppelklick läuft. Fertig am 07.02.2027, Abgabe 08.02.2027, 10:00.
+A ZIP < 100 MB that runs on a foreign machine by double-click. Done by 07.02.2027, submission 08.02.2027, 10:00.
 
-## Umsetzung
+## Implementation
 
 1. `npm run build` → `dist/index.html`.
-2. `tools/pack.mjs`: ZIP mit `index.html` (Build), `README.md` (NS-062), optional `video.mp4` (Aufnahme, falls die Szene auf dem Prüf-Rechner nicht läuft), `quellcode/` (`src/`, `tools/`, `package.json`, ohne `node_modules`).
-3. Größe prüfen < 100 MB.
-4. **Mensch:** ZIP auf einem zweiten Rechner (am besten Windows) entpacken, `index.html` in Chrome, Firefox, Edge öffnen. Ergebnis notieren.
+2. `tools/pack.mjs`: ZIP with `index.html` (build), `README.md` (NS-062), optional `video.mp4` (recording, if the scene does not run on the test machine), `quellcode/` (`src/`, `tools/`, `package.json`, without `node_modules`).
+3. Check size < 100 MB.
+4. **Human:** unzip the ZIP on a second machine (ideally Windows), open `index.html` in Chrome, Firefox, Edge. Note the result.
 
-## Fertig, wenn
+## Done when
 
 - [ ] ZIP < 100 MB
-- [ ] Auf fremdem Rechner getestet (Rechner, Browser, Ergebnis im Ticket)
-- [ ] Abgegeben (Datum, Uhrzeit)
+- [ ] Tested on a foreign machine (machine, browser, result in the ticket)
+- [ ] Submitted (date, time)

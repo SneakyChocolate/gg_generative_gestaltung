@@ -1,44 +1,44 @@
-# NS-010 Aufnahme-Skript ins Projekt
+# NS-010 Recording script in the project
 
-Meilenstein: M1 · Kategorie: infra · Priorität: P1 · Größe: S · Bearbeiter: agent · Abhängig von: NS-001
+Milestone: M1 · Category: infra · Priority: P1 · Size: S · Assignee: agent · Depends on: NS-001
 
-## Ziel
+## Goal
 
-`node tools/record.mjs 70 videos/m1.mp4` nimmt die laufende Szene als MP4 auf. Jeder Meilenstein endet mit so einem Video.
+`node tools/record.mjs 70 videos/m1.mp4` records the running scene as MP4. Every milestone ends with such a video.
 
-## Kontext
+## Context
 
-`../demo.mp4` wurde schon so erzeugt: Playwright steuert das installierte Google Chrome (`/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`), `recordVideo` schreibt WebM, ffmpeg (`/opt/homebrew/bin/ffmpeg`) wandelt in H.264. Die von Playwright gecachten Browser passten nicht zur npm-Version. Darum `executablePath` auf das System-Chrome setzen.
-Bekannt: headless mit Software-GL ≈ 25 fps. Reicht für Fortschrittsvideos, nicht für Performance-Aussagen.
+`../demo.mp4` was already created this way: Playwright controls the installed Google Chrome (`/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`), `recordVideo` writes WebM, ffmpeg (`/opt/homebrew/bin/ffmpeg`) converts to H.264. The browsers cached by Playwright did not match the npm version. Therefore `executablePath` is set to the system Chrome.
+Known: headless with software GL ≈ 25 fps. Good enough for progress videos, not for performance statements.
 
-## Umsetzung
+## Implementation
 
-- `playwright` als devDependency.
-- `tools/record.mjs <sekunden> <ausgabe.mp4> [url]`: Default-URL `http://localhost:5173/?seed=1`, Viewport 1280×720, Konsolenfehler und `pageerror` ausgeben, nach Ende WebM → MP4 (`-c:v libx264 -pix_fmt yuv420p -crf 23`), WebM löschen.
-- Zusätzlich ein Kontaktbogen: 6 Standbilder gleichmäßig verteilt als `<ausgabe>.png` (ffmpeg `hstack`/`vstack`), zum schnellen Review ohne Video.
+- `playwright` as devDependency.
+- `tools/record.mjs <sekunden> <ausgabe.mp4> [url]`: default URL `http://localhost:5173/?seed=1`, viewport 1280×720, print console errors and `pageerror`, after the end convert WebM → MP4 (`-c:v libx264 -pix_fmt yuv420p -crf 23`), delete the WebM.
+- Additionally a contact sheet: 6 still images evenly spaced as `<ausgabe>.png` (ffmpeg `hstack`/`vstack`), for quick review without video.
 - `videos/` in `.gitignore`.
 
-## Dateien
+## Files
 
-Neu: `tools/record.mjs`. Geändert: `package.json`, `.gitignore`.
+New: `tools/record.mjs`. Changed: `package.json`, `.gitignore`.
 
-## Fertig, wenn
+## Done when
 
-- [x] Bei laufendem `npm run dev` entsteht ein abspielbares MP4 plus Kontaktbogen
-- [x] Seitenfehler werden im Terminal ausgegeben
+- [x] With `npm run dev` running, a playable MP4 plus contact sheet is created
+- [x] Page errors are printed in the terminal
 
-## Ergebnis
+## Result
 
-Dateien: `tools/record.mjs` (neu), `package.json` (`playwright` ^1.66.1 als devDependency, dazu `package-lock.json`), `.gitignore` (`videos/`).
+Files: `tools/record.mjs` (new), `package.json` (`playwright` ^1.66.1 as devDependency, plus `package-lock.json`), `.gitignore` (`videos/`).
 
-Geprüft:
+Verified:
 
-- `node tools/record.mjs 6 videos/test.mp4` bei laufendem Dev-Server, Dauer ca. 10 s. Ergebnis: `videos/test.mp4` und `videos/test.png`. Laut `ffprobe`: h264, yuv420p, 1280×720, 6,84 s, 170 Frames (also ca. 25 fps). Mit `ffmpeg -f null` ohne Fehler komplett dekodiert. Der Kontaktbogen zeigt 6 Kacheln im 3×2-Raster mit der grauen Bodenplatte.
-- Fehlerausgabe: Mit einer `data:`-URL, die `console.error('kaputt')` und `throw new Error('boom')` auslöst, erscheinen `console error: kaputt` und `pageerror: boom` im Terminal.
-- Testdateien danach gelöscht.
+- `node tools/record.mjs 6 videos/test.mp4` with the dev server running, duration about 10 s. Result: `videos/test.mp4` and `videos/test.png`. According to `ffprobe`: h264, yuv420p, 1280×720, 6.84 s, 170 frames (so about 25 fps). Fully decoded with `ffmpeg -f null` without errors. The contact sheet shows 6 tiles in a 3×2 grid with the grey ground plate.
+- Error output: with a `data:` URL that triggers `console.error('kaputt')` and `throw new Error('boom')`, `console error: kaputt` and `pageerror: boom` appear in the terminal.
+- Test files deleted afterwards.
 
-Offen / Hinweise:
+Open / notes:
 
-- Der Kontaktbogen nutzt den ffmpeg-Filter `tile=3x2` statt `hstack`/`vstack`. Ergebnis ist dasselbe, braucht aber nur einen Aufruf. Die Bilder werden über die echte MP4-Dauer verteilt (per `ffprobe`).
-- Ausgegeben werden nur Konsolenmeldungen vom Typ `error`. Derzeit kommt bei jedem Lauf ein 404 für `/favicon.ico`. Das ist harmlos und ließe sich mit einem Favicon oder `<link rel="icon" href="data:,">` in `index.html` abstellen.
-- Das Video läuft etwas länger als angegeben, weil das Laden der Seite mit aufgenommen wird.
+- The contact sheet uses the ffmpeg filter `tile=3x2` instead of `hstack`/`vstack`. The result is the same, but it needs only one call. The images are distributed over the real MP4 duration (via `ffprobe`).
+- Only console messages of type `error` are printed. Currently every run produces a 404 for `/favicon.ico`. This is harmless and could be silenced with a favicon or `<link rel="icon" href="data:,">` in `index.html`.
+- The video runs slightly longer than specified, because loading the page is included in the recording.

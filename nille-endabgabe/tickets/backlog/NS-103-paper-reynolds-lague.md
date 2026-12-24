@@ -1,17 +1,17 @@
-# NS-103 Reynolds 1999 + Lague Ant Simulation
+# NS-103 Reynolds 1999 + Lague ant simulation
 
-Meilenstein: M1 · Kategorie: recherche · Priorität: P1 · Größe: S · Bearbeiter: mensch · Abhängig von: – · Vor: NS-005
+Milestone: M1 · Category: research · Priority: P1 · Size: S · Assignee: human · Depends on: – · Before: NS-005
 
-## Quellen
+## Sources
 
 - Craig Reynolds 1999, *Steering Behaviors For Autonomous Characters*, GDC. https://www.red3d.com/cwr/steer/
 - Sebastian Lague 2021, *Coding Adventure: Ant and Slime Simulations* (YouTube)
 
-## Worauf achten
+## What to look for
 
-- Reynolds: Seek, Wander, Arrive, Pursuit/Evasion. Was braucht Ameisenbewegung davon, damit sie nicht zittert?
-- Lague: Sensoren, Ablagestärke abhängig von der Zeit seit der Quelle (Richtung der Spur!), wie verhindert er Kreisläufe?
+- Reynolds: Seek, Wander, Arrive, Pursuit/Evasion. What does ant movement need from these so it does not jitter?
+- Lague: sensors, deposit strength depending on the time since the source (direction of the trail!), how do they prevent loops?
 
-## Ergebnis
+## Result
 
-Notiz nach `ressources/papers/reynolds-1999.md` und `ressources/papers/lague-ants.md`. NS-005/NS-006 ggf. anpassen.
+Note in `ressources/papers/reynolds-1999.md` and `ressources/papers/lague-ants.md`. Adjust NS-005/NS-006 if needed.

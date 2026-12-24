@@ -1,22 +1,22 @@
-# NS-054 Dauertest 30 Minuten
+# NS-054 Endurance test, 30 minutes
 
-Meilenstein: M6 · Kategorie: infra · Priorität: P0 · Größe: S · Bearbeiter: agent · Abhängig von: NS-053
+Milestone: M6 · Category: infra · Priority: P0 · Size: S · Assignee: agent · Depends on: NS-053
 
-## Ziel
+## Goal
 
-Beleg, dass die Szene 30 Minuten ohne Absturz, Speicherleck oder fps-Einbruch läuft.
+Proof that the scene runs for 30 minutes without a crash, memory leak or fps drop.
 
-## Kontext
+## Context
 
-Bewertungspunkt „funktionsfähige Lösung“. Bei einer Präsentation oder Ausstellung läuft die Szene lange am Stück. Die Statistik-Arrays wachsen (NS-015). Geometrien beim Neustart müssen freigegeben werden (NS-053).
+Evaluation criterion "working solution". At a presentation or exhibition the scene runs for a long time in one go. The statistics arrays grow (NS-015). Geometries must be released on restart (NS-053).
 
-## Umsetzung
+## Implementation
 
-- `?soak` in `main.js`: hängt `window.__soak = { renderer, sims }` an.
-- `tools/soak.mjs <minuten>`: Playwright mit System-Chrome (wie NS-010, aber **mit GPU**, `headless: false`), alle 10 s loggen: fps (rAF-Zähler), `renderer.info.memory.geometries`, `.textures`, `performance.memory.usedJSHeapSize`, Population pro Sim. CSV nach `videos/soak.csv`.
-- Auswertung am Ende: Anstieg von Geometrien/Texturen = Fehler, Heap-Wachstum > 20 % zwischen Minute 5 und 30 = verdächtig.
+- `?soak` in `main.js`: attaches `window.__soak = { renderer, sims }`.
+- `tools/soak.mjs <minuten>`: Playwright with system Chrome (like NS-010, but **with GPU**, `headless: false`), log every 10 s: fps (rAF counter), `renderer.info.memory.geometries`, `.textures`, `performance.memory.usedJSHeapSize`, population per sim. CSV to `videos/soak.csv`.
+- Evaluation at the end: increase in geometries/textures = error, heap growth > 20 % between minute 5 and 30 = suspicious.
 
-## Fertig, wenn
+## Done when
 
-- [ ] 30-min-Lauf auf dem Präsentations-Laptop, CSV und Zusammenfassung im Ergebnis
-- [ ] Keine Lecks, fps-Minimum ≥ 50
+- [ ] 30-min run on the presentation laptop, CSV and summary in the result
+- [ ] No leaks, fps minimum ≥ 50

@@ -1,30 +1,30 @@
-# NS-XXX Titel
+# NS-XXX Title
 
-Meilenstein: M? · Kategorie: ? · Priorität: P? · Größe: ? · Bearbeiter: agent · Abhängig von: –
+Milestone: M? · Category: ? · Priority: P? · Size: ? · Assignee: agent · Depends on: –
 
-## Ziel
+## Goal
 
-Ein Satz: was ist danach anders?
+One sentence: what is different afterwards?
 
-## Kontext
+## Context
 
-Warum, und was der Agent wissen muss, das nicht in CONTEXT.md steht.
+Why, and what the agent needs to know that is not in CONTEXT.md.
 
-## Umsetzung
+## Implementation
 
-Konkrete Schritte, Technik mit Namen.
+Concrete steps, technology by name.
 
-## Formeln
+## Formulas
 
-Falls nötig.
+If needed.
 
-## Dateien
+## Files
 
-Neu / geändert.
+New / changed.
 
-## Fertig, wenn
+## Done when
 
-- [ ] überprüfbares Kriterium
-- [ ] Test, Screenshot oder Video
+- [ ] verifiable criterion
+- [ ] test, screenshot or video
 
-## Quellen
+## Sources

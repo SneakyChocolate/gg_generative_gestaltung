@@ -1,33 +1,34 @@
-# NS-039 Hero-Ameise
+# NS-039 Hero ant
 
-Meilenstein: M4 · Kategorie: render-s3 · Priorität: P0 · Größe: M · Bearbeiter: agent · Abhängig von: NS-037
+Milestone: M4 · Category: render-s3 · Priority: P0 · Size: M · Assignee: agent · Depends on: NS-037
 
-## Ziel
+## Goal
 
-Eine Ameise der Masse wird für das Porträt durch das detaillierte Modell aus ant-studio ersetzt: gleiche Position, gleiche Gene, gleiche Bewegung. Die Kamera kann ganz nah heran.
+One ant of the crowd is replaced for the portrait by the detailed model from ant-studio: same position, same genes, same movement. The camera can move in very close.
 
-## Kontext
+## Context
 
-Konzept, Station 3: „Kamera: zuerst ein Porträt einer Ameise (Textur zeigen), dann ein Zurückziehen auf die Gruppe.“ Die Hero-Ameise ist kein Statist, sondern ein echter Agent der Sim. Stirbt er, wird ein anderer gewählt.
-Detailmodell: `createAnt(form, presetName)` aus `../ant-studio/ant-v2.js` (Zeile ~209), Preset `'Rote Waldameise'`. Rückgabewert und Aufbau dort nachlesen: Sind die Beine eigene Meshes oder eingebacken?
-Verfolger-Kamera als Vorbild: `../../ha5/follow-cam.js`.
+Concept, station 3: "Camera: first a portrait of an ant (show the texture), then pulling back to the group."
+The hero ant is not an extra but a real agent of the sim. If it dies, another one is chosen.
+Detail model: `createAnt(form, presetName)` from `../ant-studio/ant-v2.js` (line ~209), preset `'Rote Waldameise'`. Check the return value and structure there: are the legs separate meshes or baked in?
+Follow camera as model: `../../ha5/follow-cam.js`.
 
-## Umsetzung
+## Implementation
 
-1. `ant-v2.js`, `ant-material-v2.js`, `ant-material.js`, `ant.js` nach `src/render/station3/hero/` kopieren (Quellenangabe).
-2. Größe auf `antLength · gSize` des gewählten Agenten skalieren, Vorwärtsachse prüfen (Konvention +x), Offset falls nötig.
-3. Hero-Auswahl: der lebende Agent mit `job = 0`, der dem Porträt-Kamerapunkt am nächsten ist, sobald die Kamera Station 3 anfährt. Seine Instanz in der Masse ausblenden (Matrix mit Skalierung 0).
-4. Pose jeden Frame wie in NS-037. Beine:
-   - eigene Meshes → in JS mit denselben Formeln wie NS-036 drehen
-   - eingebacken → `aLimb`/`aPivot` nachträglich per Nähe zu den Beinachsen zuordnen, oder Beine statisch lassen, wenn die Kamera nur den Kopf zeigt. Entscheidung im Ergebnis begründen.
-5. `hero.target` (Object3D) für Director und Tiefenunschärfe bereitstellen (NS-041, NS-044).
+1. Copy `ant-v2.js`, `ant-material-v2.js`, `ant-material.js`, `ant.js` to `src/render/station3/hero/` (cite source).
+2. Scale size to `antLength · gSize` of the chosen agent, check the forward axis (convention +x), add an offset if needed.
+3. Hero selection: the living agent with `job = 0` closest to the portrait camera point, as soon as the camera approaches station 3. Hide its instance in the crowd (matrix with scale 0).
+4. Pose every frame as in NS-037. Legs:
+   - separate meshes → rotate in JS with the same formulas as NS-036
+   - baked in → assign `aLimb`/`aPivot` afterwards by proximity to the leg axes, or leave the legs static if the camera only shows the head. Justify the decision in the result.
+5. Provide `hero.target` (Object3D) for the director and depth of field (NS-041, NS-044).
 
-## Dateien
+## Files
 
-Neu: `src/render/station3/hero/*`, `src/render/station3/hero.js`.
+New: `src/render/station3/hero/*`, `src/render/station3/hero.js`.
 
-## Fertig, wenn
+## Done when
 
-- [ ] Nahaufnahme-Screenshot: Textur und Haare sichtbar
-- [ ] Hero bewegt sich mit der Sim, kein Springen beim Umschalten Instanz ↔ Hero
-- [ ] Hero-Tod während des Porträts führt nicht zu Fehlern (Test: Hero-Agent manuell entfernen)
+- [ ] Close-up screenshot: texture and hairs visible
+- [ ] Hero moves with the sim, no jump when switching instance ↔ hero
+- [ ] Hero death during the portrait does not cause errors (test: remove the hero agent manually)

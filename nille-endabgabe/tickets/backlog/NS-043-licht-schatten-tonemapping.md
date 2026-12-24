@@ -1,37 +1,37 @@
-# NS-043 Licht, Schatten, Tone Mapping
+# NS-043 Light, shadow, tone mapping
 
-Meilenstein: M5 · Kategorie: look · Priorität: P0 · Größe: M · Bearbeiter: agent · Abhängig von: NS-037
+Milestone: M5 · Category: look · Priority: P0 · Size: M · Assignee: agent · Depends on: NS-037
 
-## Ziel
+## Goal
 
-Station 3 hat warmes, tief stehendes Licht mit weichen, langen Schatten. Stationen 1 und 2 bleiben unbeleuchtet und farbtreu.
+Station 3 has warm, low-standing light with soft, long shadows. Stations 1 and 2 stay unlit and color-true.
 
-## Kontext
+## Context
 
-Der Kontrast zwischen den Stationen soll über *mehr Technik pro Station* entstehen, nicht über Effekte überall (Konzept, Lesbarkeit). Licht ist das stärkste Mittel dafür: 2022 und 2024 flach, heute Licht und Schatten.
-Referenz: Makro-Naturfilm, goldene Stunde (Moodboard NS-107). `../ant-studio/index.html` nutzt `AgXToneMapping` und `RoomEnvironment` für die Kutikula-Reflexe.
+The contrast between the stations should come from *more technique per station*, not from effects everywhere (concept, legibility). Light is the strongest means for this: 2022 and 2024 flat, today light and shadow.
+Reference: macro nature film, golden hour (moodboard NS-107). `../ant-studio/index.html` uses `AgXToneMapping` and `RoomEnvironment` for the cuticle reflections.
 
-## Umsetzung
+## Implementation
 
 - `src/look/lights.js`:
-  - Sonne: `DirectionalLight('#ffd9a8', 3)`, Elevation ~20°, Azimut so, dass die Schatten schräg zur Kamera im Porträt fallen.
-  - Füll-Licht: `HemisphereLight('#bcd4ff', '#3b2a1e', 0.6)`.
-  - Umgebung: `PMREMGenerator` + `RoomEnvironment` → `scene.environment`, Stärke über `envMapIntensity ≈ 0.3` an den Station-3-Materialien (`scene.environmentIntensity` gibt es erst ab r163). Zweck: Glanzlichter auf den Ameisen.
-- Schatten: `renderer.shadowMap.enabled = true`, `type = PCFSoftShadowMap`. `sun.shadow.mapSize = 2048²`. Schattenkamera orthografisch eng um Station 3 (±16), `bias = −0.0005`, `normalBias = 0.02`. `castShadow` nur für Ameisen, Hero, Steine, Nadeln. `receiveShadow` für Boden, Steine.
-- `renderer.toneMapping = AgXToneMapping`, `toneMappingExposure = 1`. Alle Materialien von Station 1 und 2 (inkl. Diagramme) `toneMapped: false`, damit Royalblue royalblue bleibt.
-- Station 1/2 empfangen keine Schatten und sind nicht im Schattenfrustum.
+  - Sun: `DirectionalLight('#ffd9a8', 3)`, elevation ~20°, azimuth such that the shadows fall diagonally to the camera in the portrait.
+  - Fill light: `HemisphereLight('#bcd4ff', '#3b2a1e', 0.6)`.
+  - Environment: `PMREMGenerator` + `RoomEnvironment` → `scene.environment`, strength via `envMapIntensity ≈ 0.3` on the station 3 materials (`scene.environmentIntensity` exists only from r163 on). Purpose: highlights on the ants.
+- Shadows: `renderer.shadowMap.enabled = true`, `type = PCFSoftShadowMap`. `sun.shadow.mapSize = 2048²`. Shadow camera orthographic and tight around station 3 (±16), `bias = −0.0005`, `normalBias = 0.02`. `castShadow` only for ants, hero, stones, needles. `receiveShadow` for ground, stones.
+- `renderer.toneMapping = AgXToneMapping`, `toneMappingExposure = 1`. All materials of stations 1 and 2 (incl. diagrams) `toneMapped: false`, so that royalblue stays royalblue.
+- Stations 1/2 receive no shadows and are not in the shadow frustum.
 
-## Dateien
+## Files
 
-Neu: `src/look/lights.js`. Geändert: `src/main.js`, Station-3-Materialien.
+New: `src/look/lights.js`. Changed: `src/main.js`, station 3 materials.
 
-## Fertig, wenn
+## Done when
 
-- [ ] Porträt-Screenshot: Ameise wirft weichen Schatten aufs Relief, keine Schatten-Akne
-- [ ] Station 1/2: Farben pixelgleich zu vorher (Pipette auf Royalblue)
-- [ ] Kosten der Schatten gemessen (`perf.js`, an/aus)
+- [ ] Portrait screenshot: ant casts a soft shadow onto the relief, no shadow acne
+- [ ] Stations 1/2: colors pixel-identical to before (color picker on royalblue)
+- [ ] Cost of shadows measured (`perf.js`, on/off)
 
-## Quellen
+## Sources
 
 - three.js Shadows: https://threejs.org/manual/#en/shadows
 - AgX: https://github.com/sobotka/AgX

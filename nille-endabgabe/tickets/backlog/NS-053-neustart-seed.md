@@ -1,28 +1,28 @@
-# NS-053 Neustart mit neuem Seed und Vorlauf
+# NS-053 Restart with new seed and warm-up
 
-Meilenstein: M6 · Kategorie: director · Priorität: P0 · Größe: S · Bearbeiter: agent · Abhängig von: NS-042
+Milestone: M6 · Category: director · Priority: P0 · Size: S · Assignee: agent · Depends on: NS-042
 
-## Ziel
+## Goal
 
-Nach dem Endbild Blende, alles beginnt mit neuem Seed von vorn. Wenn die Kamera Station 2 erreicht, sind dort schon Straßen zu sehen.
+After the final image: fade, then everything starts again from the beginning with a new seed. When the camera reaches station 2, roads are already visible there.
 
-## Kontext
+## Context
 
-Aufgabe: „Ein immer wieder gleicher Ablauf ist nicht gewollt.“ Konzept: „Danach Überblendung, neuer Seed, alles beginnt von vorn und läuft jedes Mal anders.“
-Problem: Straßen brauchen ~1 min Sim-Zeit. Darum läuft im Schwarz ein Vorlauf (`stepMany`), verteilt über mehrere Frames, damit das Bild nicht einfriert.
+Task: "An identical sequence every time is not wanted." Concept: "Then crossfade, new seed, everything starts over and runs differently each time."
+Problem: roads need ~1 min of sim time. Therefore a warm-up runs during the black phase (`stepMany`), spread over several frames so the image does not freeze.
 
-## Umsetzung
+## Implementation
 
-- `onBlack()` (NS-042): neuer Seed (wie NS-002), alle Sims `reset(seed)`, Terrain/Streuung von Station 3 neu aufbauen (alte Geometrien und Texturen `dispose()`!), Diagramme leeren.
-- Vorlauf: `WARMUP_SECONDS = 45` pro Sim (s1: 0, damit Station 1 bei Tag 0 beginnt und man das Aussterben sieht). Pro Frame höchstens `200` Ticks, bis fertig. Erst dann Blende auf.
-- Seed klein in der Ecke einblenden? → Philipp fragen. Default: nein, nur Konsole.
+- `onBlack()` (NS-042): new seed (as in NS-002), all sims `reset(seed)`, rebuild terrain/scatter of station 3 (dispose old geometries and textures `dispose()`!), clear the diagrams.
+- Warm-up: `WARMUP_SECONDS = 45` per sim (s1: 0, so station 1 starts at day 0 and the die-off is visible). At most `200` ticks per frame, until done. Only then fade in.
+- Show the seed small in a corner? → ask Philipp. Default: no, console only.
 
-## Dateien
+## Files
 
-Geändert: `src/director/overlay.js`, `src/main.js`, Station-3-Aufbau (Neuaufbau-Funktion).
+Changed: `src/director/overlay.js`, `src/main.js`, station 3 build (rebuild function).
 
-## Fertig, wenn
+## Done when
 
-- [ ] 5 Durchläufe hintereinander: jedes Mal anderes Terrain, andere Straßen
-- [ ] `renderer.info.memory.geometries` und `.textures` nach 5 Durchläufen gleich wie nach einem (kein Leck)
-- [ ] Schwarzphase ≤ 4 s
+- [ ] 5 runs in a row: each time different terrain, different roads
+- [ ] `renderer.info.memory.geometries` and `.textures` after 5 runs the same as after one (no leak)
+- [ ] Black phase ≤ 4 s

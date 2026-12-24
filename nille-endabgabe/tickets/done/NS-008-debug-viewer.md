@@ -1,65 +1,65 @@
-# NS-008 Debug-Viewer mit Reglern
+# NS-008 Debug viewer with controls
 
-Meilenstein: M1 · Kategorie: infra · Priorität: P1 · Größe: S · Bearbeiter: agent · Abhängig von: NS-006
+Milestone: M1 · Category: infra · Priority: P1 · Size: S · Assignee: agent · Depends on: NS-006
 
-## Ziel
+## Goal
 
-Eine schlichte 2D-Ansicht einer Sim mit Reglern für alle Parameter, um Regeln und Balancing schnell zu sehen, ohne die ganze 3D-Szene.
+A plain 2D view of a sim with controls for all parameters, to see rules and balancing quickly without the whole 3D scene.
 
-## Kontext
+## Context
 
-Kein Teil der Abgabe. Werkzeug für die ganze Projektzeit: Jede Regeländerung wird hier zuerst angeschaut.
+Not part of the submission. A tool for the whole project time: every rule change is looked at here first.
 
-## Umsetzung
+## Implementation
 
-- `debug.html` (zweiter Vite-Einstieg) + `src/debug.js`.
-- Canvas 2D, 800×800. Feld als `ImageData`: blau, weiß, grün additiv auf dunklem Grund. Agenten als 2-px-Punkte in Job-Farbe. Nest und Pallets als Kreise.
-- `lil-gui` aus `three/addons/libs/lil-gui.module.min.js`: Station wählen (s1/s2/s3), Seed, Tempo (1×/4×/16× = `stepMany`), Pause, alle Zahlen aus `PARAMS[station]` als Regler. Reglerwerte live ins `params`-Objekt.
-- Zeile oben: Tag, Population, Vorrat, ms pro Tick.
-- Taste `R`: Reset mit neuem Seed. `?seed=` wie in NS-002.
-- Regler-Stand als JSON in die Zwischenablage (Button „Params kopieren“), damit gute Werte in `params.js` landen.
+- `debug.html` (second Vite entry point) + `src/debug.js`.
+- Canvas 2D, 800×800. Field as `ImageData`: blue, white, green additive on a dark background. Agents as 2-px dots in job colour. Nest and pallets as circles.
+- `lil-gui` from `three/addons/libs/lil-gui.module.min.js`: choose station (s1/s2/s3), seed, speed (1×/4×/16× = `stepMany`), pause, all numbers from `PARAMS[station]` as controls. Control values go live into the `params` object.
+- Top line: day, population, stock, ms per tick.
+- Key `R`: reset with new seed. `?seed=` as in NS-002.
+- Current control values as JSON to the clipboard (button "Params kopieren" (copy params)), so that good values can be moved into `params.js`.
 
-## Dateien
+## Files
 
-Neu: `debug.html`, `src/debug.js`. Geändert: `vite.config.js` (zweiter Einstieg nur im Dev, nicht im Build).
+New: `debug.html`, `src/debug.js`. Changed: `vite.config.js` (second entry point only in dev, not in build).
 
-## Fertig, wenn
+## Done when
 
-- [x] `http://localhost:5173/debug.html` zeigt s2, Straßen bilden sich
-- [x] Regler für `tau`, `SA`, `SO`, `DRUNK_K` wirken sofort
-- [x] Screenshot nach 60 s ins Ergebnis
+- [x] `http://localhost:5173/debug.html` shows s2, roads form
+- [x] Controls for `tau`, `SA`, `SO`, `DRUNK_K` take effect immediately
+- [x] Screenshot after 60 s in the result
 
-## Ergebnis
+## Result
 
-Dateien:
+Files:
 
-- neu `debug.html`: Infozeile und Canvas 800×800.
-- neu `src/debug.js`: Feld als `ImageData` (256×256, hochskaliert, blau/weiß/grün additiv, Verstärkung 4), Pallets als grüne Punkte (leer: grau), Nest als Kreis, Agenten als 2-px-Punkte in Job-Farbe. lil-gui mit Station, Seed, Tempo 1×/4×/16×, Pause, „Params kopieren“ und einem Ordner mit allen Zahlen (und dem Schalter `scoutsCarry`) aus den Station-Params, verschachtelte Werte (`tau`, `weights`, `genes`) als Unterordner. Der Viewer arbeitet auf `structuredClone(PARAMS[station])`, damit Regler nicht über die geteilten Arrays in andere Stationen durchschlagen. Stationswechsel baut Sim und Regler neu auf.
-- neu `tickets/img/NS-008-60s.png`: Screenshot nach 60 s.
+- new `debug.html`: info line and canvas 800×800.
+- new `src/debug.js`: field as `ImageData` (256×256, upscaled, blue/white/green additive, gain 4), pallets as green dots (empty: grey), nest as circle, agents as 2-px dots in job colour. lil-gui with station, seed, speed 1×/4×/16×, pause, "Params kopieren" (copy params) and a folder with all numbers (and the `scoutsCarry` switch) from the station params; nested values (`tau`, `weights`, `genes`) as subfolders. The viewer works on `structuredClone(PARAMS[station])`, so that controls do not leak through the arrays shared with other stations. Changing station rebuilds sim and controls.
+- new `tickets/img/NS-008-60s.png`: screenshot after 60 s.
 
-Öffnen: `npm run dev`, dann `http://localhost:5173/debug.html` (optional `?seed=1`). Taste `R` = Reset mit neuem Seed. Echtzeit-Takt wie in `main.js` (Akkumulator, max. 4 Schritte pro Frame), Tempo multipliziert die Schritte über `stepMany`.
+Open: `npm run dev`, then `http://localhost:5173/debug.html` (optional `?seed=1`). Key `R` = reset with new seed. Real-time clock as in `main.js` (accumulator, max. 4 steps per frame), speed multiplies the steps via `stepMany`.
 
-Geprüft (Playwright mit System-Chrome, `?seed=1`):
+Checked (Playwright with system Chrome, `?seed=1`):
 
-- Aufnahme 70 s mit `tools/record.mjs`, Kontaktbogen angesehen: nach ~17 s weiße Straßen vom Nest zu mehreren Pallets, ab ~30 s ein verzweigtes blau-weißes Netz. Keine Konsolenfehler.
-- Nach 60 s: `Population 500, Vorrat 102, ~1,2 ms/Tick`. Der Vorrat ist derselbe wie im Headless-Lauf aus NS-006.
+- Recording 70 s with `tools/record.mjs`, contact sheet viewed: after ~17 s white roads from the nest to several pallets, from ~30 s a branched blue-white network. No console errors.
+- After 60 s: `Population 500, Vorrat 102, ~1,2 ms/Tick`. The stock is the same as in the headless run from NS-006.
 
-![Debug-Viewer nach 60 s](../img/NS-008-60s.png)
+![Debug viewer after 60 s](../img/NS-008-60s.png)
 
-- Regler, jeweils per lil-gui-Eingabe gesetzt, Canvas vorher/nachher verglichen (Mittel und Streuung der Helligkeit):
-  - `tau` alle auf 0,2: nach 1 s ist das Feld weg (Mittel 29,3 → 17,7, Streuung 26,3 → 8,8).
-  - `SA` = 0: innerhalb von 5 s gerade, kurze Spuren statt Schleifen (Streuung 23,6 → 20,2).
-  - `SO` = 0: Spuren zerfallen in kurze Stücke (Streuung 18,3 → 15,9).
-  - `DRUNK_K` = 1,4: stark geknickte, kurze Spuren (sichtbar nach 5 s).
-- „Params kopieren“: JSON aus der Zwischenablage hat alle 20 Schlüssel (`SA 0.5`, `tau [4, 4, 8]`).
-- Stationswechsel s1: Population 50. Nach `SA = 1.234` in s2, Wechsel zu s1 und zurück steht `SA` wieder auf 0,5, die Params leaken also nicht.
-- `R` mit Fokus auf dem Canvas: Seed 1 → 2497780561, `t` springt auf 0.
-- `npx vite build`: `dist/` enthält nur `index.html`, ohne lil-gui und ohne Viewer.
+- Controls, each set via lil-gui input, canvas compared before/after (mean and spread of brightness):
+  - `tau` all set to 0.2: after 1 s the field is gone (mean 29.3 → 17.7, spread 26.3 → 8.8).
+  - `SA` = 0: within 5 s straight, short trails instead of loops (spread 23.6 → 20.2).
+  - `SO` = 0: trails break into short pieces (spread 18.3 → 15.9).
+  - `DRUNK_K` = 1.4: strongly kinked, short trails (visible after 5 s).
+- "Params kopieren" (copy params): JSON from the clipboard has all 20 keys (`SA 0.5`, `tau [4, 4, 8]`).
+- Station change to s1: population 50. After `SA = 1.234` in s2, switching to s1 and back, `SA` is back at 0.5, so the params do not leak.
+- `R` with focus on the canvas: seed 1 → 2497780561, `t` jumps to 0.
+- `npx vite build`: `dist/` contains only `index.html`, without lil-gui and without viewer.
 
-Abweichungen / offen:
+Deviations / open:
 
-- `vite.config.js` nicht geändert. Vite liefert `debug.html` im Dev-Server ohnehin aus, und der Build nimmt standardmäßig nur `index.html`. Ein zweiter Einstieg in der Config hätte den Viewer erst in den Build geholt.
-- „Tag“ zeigt `–`, bis NS-012 `sim.clock.day` liefert. Daneben steht die Sim-Zeit in Sekunden.
-- Regler-Bereich ist pauschal `0 … max(4 × Startwert, 1)`, ganze Zahlen ab 10 in Einerschritten. `capacity`, `worldSize`, `fieldN` und `startCount` wirken erst nach einem Reset (Seed ändern oder `R`).
-- `R` wirkt nicht, solange ein lil-gui-Eingabefeld (oder das Station-Dropdown) den Fokus hat.
-- Agenten sind als 2-px-Punkte in Royalblau auf blauen Straßen schwer zu sehen. Für Balancing reicht es, sonst später eine hellere Farbe für den Viewer.
+- `vite.config.js` not changed. Vite serves `debug.html` in the dev server anyway, and the build by default only takes `index.html`. A second entry in the config would first have pulled the viewer into the build.
+- "Tag" (day) shows `–` until NS-012 provides `sim.clock.day`. Next to it is the sim time in seconds.
+- The control range is generically `0 … max(4 × Startwert, 1)`, whole numbers from 10 in steps of one. `capacity`, `worldSize`, `fieldN` and `startCount` only take effect after a reset (change seed or `R`).
+- `R` has no effect while a lil-gui input field (or the station dropdown) has focus.
+- Agents as 2-px dots in royal blue on blue roads are hard to see. For balancing this is enough; otherwise a brighter colour for the viewer later.

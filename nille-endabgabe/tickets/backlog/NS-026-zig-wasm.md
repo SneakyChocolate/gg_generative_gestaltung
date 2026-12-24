@@ -1,27 +1,27 @@
-# NS-026 Heiße Schleifen nach Zig/WASM
+# NS-026 Hot loops moved to Zig/WASM
 
-Meilenstein: M3 · Kategorie: sim · Priorität: P2 (nur wenn NS-023 es verlangt) · Größe: L · Bearbeiter: agent · Abhängig von: NS-023
+Milestone: M3 · Category: sim · Priority: P2 (only if NS-023 requires it) · Size: L · Assignee: agent · Depends on: NS-023
 
-## Ziel
+## Goal
 
-`updateField` und `moveAgents` laufen als Zig→WASM auf denselben Speicherbereichen. JS ruft nur noch auf.
+`updateField` and `moveAgents` run as Zig→WASM on the same memory areas. JS only calls them.
 
-## Kontext
+## Context
 
-In `../../ha5/` gibt es eine fertige Zig/WASM-Sim (Fischschwarm, 2000 Agenten): `zig/build.zig`, `zig/src/sim.zig`, Loader `wasm.js`, Doku `zig-implementation.md`. Build-Setup, Speicher-Layout (Typed-Array-Views auf `memory.buffer`) und Loader von dort übernehmen.
-Nur portieren, was das Gate als langsam belegt. Der Rest bleibt JS.
+In `../../ha5/` there is a finished Zig/WASM sim (fish school, 2000 agents): `zig/build.zig`, `zig/src/sim.zig`, loader `wasm.js`, docs `zig-implementation.md`. Take over the build setup, memory layout (typed-array views on `memory.buffer`) and loader from there.
+Only port what the gate shows to be slow. The rest stays JS.
 
-## Umsetzung
+## Implementation
 
-1. `zig/` in `nille-endabgabe/` mit `build.zig` nach ha5-Vorbild (`wasm32-freestanding`, `ReleaseFast`).
-2. Exporte: `field_update(ptr, n, dt, tau0, tau1, tau2, diffuse)`, `agents_move(...)` auf SoA-Pointern.
-3. Die Typed Arrays aus `agents.js` und `field.js` liegen bei aktivem WASM als Views im WASM-Speicher (Fabrik-Funktion wählt den Speicher).
-4. Zufall: deterministisch bleiben. Entweder Zig-PRNG mit Seed aus `sim.rng` pro Tick, oder Zufallszahlen in JS vorab erzeugen und als Array übergeben.
-5. `.wasm` als Base64 einbetten (NS-024).
-6. JS-Version bleibt als Referenz. Test vergleicht beide.
+1. `zig/` in `nille-endabgabe/` with `build.zig` modeled on the ha5 version (`wasm32-freestanding`, `ReleaseFast`).
+2. Exports: `field_update(ptr, n, dt, tau0, tau1, tau2, diffuse)`, `agents_move(...)` on SoA pointers.
+3. When WASM is active, the typed arrays from `agents.js` and `field.js` live as views in WASM memory (a factory function chooses the memory).
+4. Randomness: stays deterministic. Either a Zig PRNG seeded from `sim.rng` per tick, or random numbers generated in JS beforehand and passed as an array.
+5. Embed `.wasm` as Base64 (NS-024).
+6. JS version stays as reference. The test compares both.
 
-## Fertig, wenn
+## Done when
 
-- [ ] Test: JS- und WASM-Pfad liefern nach 1000 Ticks dasselbe Feld (Toleranz 1e-5, Float-Reihenfolge)
-- [ ] Messung wie NS-023, Speed-up im Ergebnis
-- [ ] Build läuft per `file://`
+- [ ] Test: JS and WASM path produce the same field after 1000 ticks (tolerance 1e-5, float order)
+- [ ] Measurement as in NS-023, speed-up in the result
+- [ ] Build runs via `file://`
