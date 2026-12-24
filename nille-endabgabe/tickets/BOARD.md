@@ -48,8 +48,8 @@ If time runs short, drop in this order: 045, 087 (keep haze and horizon), 088. *
 | [NS-039](backlog/NS-039-hero-ameise.md) | Hero ant: the studio model in the living colony | render-s3 | P0 | M | 083, 084 |
 | [NS-083](backlog/NS-083-studio-ant-lod.md) | Every ant is the studio ant: three levels of detail | render-s3 | P0 | L | 036, 037 |
 | [NS-084](backlog/NS-084-genes-in-the-body.md) | Genes visible in the body | render-s3 | P1 | M | 083 |
-| [NS-085](backlog/NS-085-nest-mound.md) | Nest mound | render-s3 | P0 | M | 081 |
-| [NS-086](backlog/NS-086-berries-and-seeds.md) | Food: berries and seeds | render-s3 | P0 | M | 081 |
+| [NS-085](doing/NS-085-nest-mound.md) | Nest mound | render-s3 | P0 | M | 081 |
+| [NS-086](doing/NS-086-berries-and-seeds.md) | Food: berries and seeds | render-s3 | P0 | M | 081 |
 | [NS-087](backlog/NS-087-macro-world.md) | Macro world: leaves, moss, horizon | render-s3 | P1 | M | 081, 043 |
 
 ## M5 Metamorphosis, camera, look · until 24.01.
