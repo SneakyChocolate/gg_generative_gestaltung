@@ -15,6 +15,7 @@ const AGENT_RADIUS = 14
 const CARRIED_FOOD_RADIUS = 6
 const PALLET_RADIUS = 30
 const PALLET_FULL = 20
+const ROCK_COLOR = new THREE.Color().setRGB(...BACKGROUND.map((channel) => channel * 0.85), THREE.SRGBColorSpace)
 const JOB_COLORS = ['royalblue', 'green', 'palegreen'].map((name) => new THREE.Color(name))
 
 const SATURATION = Float32Array.from({ length: SATURATION_STEPS }, (_, i) => 1 - Math.exp(-SATURATION_K * i / (SATURATION_STEPS - 1)))
@@ -72,6 +73,11 @@ export function create(scene, sim, origin) {
   group.add(pallets, agents, carried)
 
   const matrix = new THREE.Matrix4()
+  const { obstacles } = sim.params
+  const rocks = flatInstances(flatCircle(1, 48), ROCK_COLOR, obstacles.length, 0.02)
+  obstacles.forEach(({ x, y, r }, i) => rocks.setMatrixAt(i, matrix.makeScale(r, 1, r).setPosition(x * S, 0, y * S)))
+  group.add(rocks)
+
   let uploadedTick = -1
 
   function updateFloor() {

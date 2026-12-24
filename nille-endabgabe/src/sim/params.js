@@ -63,5 +63,4 @@ export const PARAMS = {
     ],
   }),
   s2: station({ startCount: 500 }),
-  s3: station({ startCount: 500 }),
 }

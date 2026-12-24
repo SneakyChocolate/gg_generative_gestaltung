@@ -10,7 +10,8 @@ import * as station3 from './render/station3/index.js'
 const SIM_HZ = 30
 const DT = 1 / SIM_HZ
 const MAX_STEPS_PER_FRAME = 4
-const STATION_X = [-40, 0, 40]
+const STATION_1_ORIGIN = new THREE.Vector3(-40, 0, 0)
+const COLONY_ORIGIN = new THREE.Vector3(0, 0, 0)
 const RESTART_DELAY_TICKS = 3 * SIM_HZ
 
 const seedParam = new URLSearchParams(location.search).get('seed')
@@ -29,7 +30,7 @@ scene.background = new THREE.Color(0x0d1014)
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 1000)
 camera.position.set(0, 50, 75)
 const controls = new OrbitControls(camera, renderer.domElement)
-controls.target.set(STATION_X[1], 0, 0)
+controls.target.copy(COLONY_ORIGIN)
 controls.update()
 
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshBasicMaterial({ color: 0x14181d, toneMapped: false }))
@@ -37,21 +38,27 @@ ground.rotation.x = -Math.PI / 2
 ground.position.y = -3
 scene.add(ground)
 
-const stationParams = [PARAMS.s1, PARAMS.s2, PARAMS.s3]
-const stations = STATION_X.map((x, i) => {
-  const origin = new THREE.Vector3(x, 0, 0)
-  const sim = createSim(stationParams[i], seed)
-  if (i === 0) return { sim, renderer: station1.create(scene, sim, origin) }
-  if (i === 1) return { sim, renderer: station2.create(scene, sim, origin) }
-  const station3Renderer = station3.create(scene, sim, origin, seed)
-  sim.params.obstacles = station3Renderer.obstacles
-  return { sim, renderer: station3Renderer }
+const sims = { origin: createSim(PARAMS.s1, seed), colony: createSim(PARAMS.s2, seed) }
+const flatView = new THREE.Group()
+const soilView = new THREE.Group()
+soilView.visible = false
+scene.add(flatView, soilView)
+
+const station1Renderer = station1.create(scene, sims.origin, STATION_1_ORIGIN)
+const station3Renderer = station3.create(soilView, sims.colony, COLONY_ORIGIN, seed)
+sims.colony.params.obstacles = station3Renderer.obstacles
+const station2Renderer = station2.create(flatView, sims.colony, COLONY_ORIGIN)
+
+addEventListener('keydown', (event) => {
+  if (event.key !== 'm' && event.key !== 'M') return
+  flatView.visible = !flatView.visible
+  soilView.visible = !flatView.visible
 })
 
 let station1Seed = seed
 let station1EmptySince = null
 function restartExtinctStation1() {
-  const { sim } = stations[0]
+  const sim = sims.origin
   if (sim.agents.count > 0) {
     station1EmptySince = null
     return
@@ -78,14 +85,17 @@ renderer.setAnimationLoop((now) => {
   perf.time('sim', () => {
     let steps = 0
     while (accumulator >= DT && steps < MAX_STEPS_PER_FRAME) {
-      for (const station of stations) station.sim.step()
+      sims.origin.step()
+      sims.colony.step()
       accumulator -= DT
       steps++
     }
     restartExtinctStation1()
   })
   perf.time('render', () => {
-    for (const station of stations) station.renderer.update(accumulator / DT, time)
+    station1Renderer.update(accumulator / DT, time)
+    const colonyRenderer = flatView.visible ? station2Renderer : station3Renderer
+    colonyRenderer.update(accumulator / DT, time)
     renderer.render(scene, camera)
   })
   perf.end()

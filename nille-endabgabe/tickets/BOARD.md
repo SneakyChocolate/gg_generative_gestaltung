@@ -47,7 +47,6 @@ If time runs short, drop in this order: 045, 087 (keep haze and horizon), 088. *
 | [NS-032](doing/NS-032-boden-material.md) | Ground material: soil | look | P0 | M | 031, 107 |
 | [NS-039](backlog/NS-039-hero-ameise.md) | Hero ant: the studio model in the living colony | render-s3 | P0 | M | 083, 084 |
 | [NS-043](backlog/NS-043-licht-schatten-tonemapping.md) | Light, shadow, tone mapping | look | P0 | M | 037 |
-| [NS-081](backlog/NS-081-one-colony.md) | One colony for stations 2 and 3 | infra | P0 | S | 037 |
 | [NS-083](backlog/NS-083-studio-ant-lod.md) | Every ant is the studio ant: three levels of detail | render-s3 | P0 | L | 036, 037 |
 | [NS-084](backlog/NS-084-genes-in-the-body.md) | Genes visible in the body | render-s3 | P1 | M | 083 |
 | [NS-085](backlog/NS-085-nest-mound.md) | Nest mound | render-s3 | P0 | M | 081 |
@@ -94,7 +93,7 @@ If time runs short, drop in this order: 045, 087 (keep haze and horizon), 088. *
 | [NS-046](backlog/NS-046-hierarchie-masse.md) | Image hierarchy: dial back the crowd | look | P2 | S | 044 |
 | [NS-071](backlog/NS-071-antlion-fallback.md) | Predator: antlion (not planned) | sim + render-s3 | P2 | M | 087 |
 
-## Done (28)
+## Done (29)
 
 | ID | Title | Cat. | Prio | Size | Depends on |
 |---|---|---|---|---|---|
@@ -126,3 +125,4 @@ If time runs short, drop in this order: 045, 087 (keep haze and horizon), 088. *
 | [NS-036](done/NS-036-laufanimation.md) | Walk animation: tripod gait in the vertex shader | render-s3 | P0 | M | 035, 108 |
 | [NS-037](done/NS-037-ameisen-ausrichten-gene.md) | Ants on the terrain, genes visible | render-s3 | P0 | M | 031, 036 |
 | [NS-038](done/NS-038-spuren-im-boden.md) | Pheromone trails in the ground | look | P1 | M | 032, 021 |
+| [NS-081](done/NS-081-one-colony.md) | One colony for stations 2 and 3 | infra | P0 | S | 037 |

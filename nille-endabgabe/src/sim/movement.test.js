@@ -75,7 +75,7 @@ test('higher drunkenness spreads end positions further', () => {
 const RING_OF_ROCKS = Array.from({ length: 8 }, (_, k) => ({ x: 450 * Math.cos(k * Math.PI / 4), y: 450 * Math.sin(k * Math.PI / 4), r: 80 }))
 
 test('no agent is ever inside an obstacle in 10000 ticks', () => {
-  const sim = createSim({ ...PARAMS.s3, fieldN: 64, obstacles: RING_OF_ROCKS, ...WITHOUT_LIFE_CYCLE }, 3)
+  const sim = createSim({ ...PARAMS.s2, fieldN: 64, obstacles: RING_OF_ROCKS, ...WITHOUT_LIFE_CYCLE }, 3)
   let inside = 0
   let touching = 0
   for (let t = 0; t < 10000; t++) {

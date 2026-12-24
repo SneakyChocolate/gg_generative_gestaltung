@@ -36,7 +36,7 @@ let paramsFolder
 let msPerTick = 0
 
 const gui = new GUI()
-gui.add(state, 'station', ['s1', 's2', 's3']).onChange(loadStation)
+gui.add(state, 'station', ['s1', 's2']).onChange(loadStation)
 const seedController = gui.add(state, 'seed').onFinishChange(() => sim.reset(state.seed))
 gui.add(state, 'speed', { '1×': 1, '4×': 4, '16×': 16 }).name('Tempo')
 gui.add(state, 'paused').name('Pause')
