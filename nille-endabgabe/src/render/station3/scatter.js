@@ -30,7 +30,7 @@ const SPROUT_HEIGHT = 0.12
 
 const rangeOf = (random, [a, b]) => a + (b - a) * random()
 
-function blocked(sim, x, z, radius) {
+export function blocked(sim, x, z, radius) {
   const nestDistance = Math.hypot(x - sim.nest.x * S, z - sim.nest.y * S)
   if (nestDistance < sim.nest.radius * S + CLEARANCE + radius) return true
   return sim.food.some((pallet) => Math.hypot(x - pallet.x * S, z - pallet.y * S) < CLEARANCE)
@@ -40,7 +40,7 @@ function poissonPoints(random, minDist) {
   return poissonDisk(AREA, AREA, minDist, random).map(([x, z]) => [x - AREA / 2, z - AREA / 2])
 }
 
-function createRockGeometry(random, radius) {
+export function createRockGeometry(random, radius) {
   const offset = random() * 100
   const icosahedron = new THREE.IcosahedronGeometry(radius, ROCK_DETAIL)
   icosahedron.deleteAttribute('normal')
@@ -169,14 +169,17 @@ function createSprouts(sim, field, rocks, random) {
     dummy.updateMatrix()
     mesh.setMatrixAt(i, dummy.matrix)
   })
-  return mesh
+  return { mesh, spots }
 }
 
 export function createScatter(sim, field, seed) {
   const random = mulberry32(seed ^ 0x5ca77e5)
   const group = new THREE.Group()
   const { mesh, rocks } = createRocks(sim, field, random)
-  group.add(mesh, createNeedles(sim, field, rocks, random), createSprouts(sim, field, rocks, random))
+  const needles = createNeedles(sim, field, rocks, random)
+  const sprouts = createSprouts(sim, field, rocks, random)
+  group.add(mesh, needles, sprouts.mesh)
   const obstacles = rocks.map(({ x, z, r }) => ({ x: x / S, y: z / S, r: r / S }))
-  return { group, obstacles }
+  const occupied = [...rocks, ...sprouts.spots.map(([x, z]) => ({ x, z, r: 0 }))]
+  return { group, obstacles, occupied }
 }

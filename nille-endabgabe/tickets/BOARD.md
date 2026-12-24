@@ -46,7 +46,6 @@ If time runs short, drop in this order: 045, 087 (keep haze and horizon), 088. *
 |---|---|---|---|---|---|
 | [NS-032](doing/NS-032-boden-material.md) | Ground material: soil | look | P0 | M | 031, 107 |
 | [NS-039](backlog/NS-039-hero-ameise.md) | Hero ant: the studio model in the living colony | render-s3 | P0 | M | 083, 084 |
-| [NS-087](doing/NS-087-macro-world.md) | Macro world: leaves, moss, horizon | render-s3 | P1 | M | 081, 043 |
 
 ## M5 Metamorphosis, camera, look · until 24.01.
 
@@ -88,7 +87,7 @@ If time runs short, drop in this order: 045, 087 (keep haze and horizon), 088. *
 | [NS-046](backlog/NS-046-hierarchie-masse.md) | Image hierarchy: dial back the crowd | look | P2 | S | 044 |
 | [NS-071](backlog/NS-071-antlion-fallback.md) | Predator: antlion (not planned) | sim + render-s3 | P2 | M | 087 |
 
-## Done (34)
+## Done (35)
 
 | ID | Title | Cat. | Prio | Size | Depends on |
 |---|---|---|---|---|---|
@@ -126,3 +125,4 @@ If time runs short, drop in this order: 045, 087 (keep haze and horizon), 088. *
 | [NS-086](done/NS-086-berries-and-seeds.md) | Food: berries and seeds | render-s3 | P0 | M | 081 |
 | [NS-083](done/NS-083-studio-ant-lod.md) | Every ant is the studio ant: three levels of detail | render-s3 | P0 | L | 036, 037 |
 | [NS-084](done/NS-084-genes-in-the-body.md) | Genes visible in the body | render-s3 | P1 | M | 083 |
+| [NS-087](done/NS-087-macro-world.md) | Macro world: leaves, moss, horizon | render-s3 | P1 | M | 081, 043 |

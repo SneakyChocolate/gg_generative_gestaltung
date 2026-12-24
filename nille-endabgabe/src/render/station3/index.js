@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { createHeightField, createTerrainMesh } from './terrain.js'
 import { createScatter } from './scatter.js'
 import { createNest } from './nest.js'
+import { createSurroundings } from './surroundings.js'
 import { createSoilMaterial, paintSoil } from './soilMaterial.js'
 import { createCrowd } from './crowd.js'
 import { createFood } from './food.js'
@@ -42,13 +43,14 @@ export function create(scene, sim, origin, seed) {
   const field = createHeightField(seed)
   const { heightAt } = field
   const soil = createSoilMaterial()
-  const terrain = createTerrainMesh(heightAt, soil.material)
+  const terrain = createTerrainMesh(heightAt, soil.material, soil.ringMaterial)
   paintSoil(terrain.geometry)
   group.add(terrain)
   const trails = createTrailTexture(sim)
   soil.trail.value = trails.texture
   const scatter = createScatter(sim, field, seed)
-  group.add(scatter.group, createNest(field, seed))
+  const surroundings = createSurroundings(sim, field, scatter, soil.ringMaterial, seed)
+  group.add(scatter.group, createNest(field, seed), surroundings.group)
 
   const crowd = createCrowd(sim, heightAt)
   group.add(crowd.group)
@@ -59,7 +61,9 @@ export function create(scene, sim, origin, seed) {
   let updatedAt = -Infinity
   let shownAt = 0
   return {
-    obstacles: scatter.obstacles,
+    obstacles: [...scatter.obstacles, ...surroundings.obstacles],
+    haze: surroundings.haze,
+    setWorldWeight: surroundings.setWeight,
     update(alpha, time, camera) {
       if (time - updatedAt > HIDDEN_GAP) shownAt = time
       updatedAt = time

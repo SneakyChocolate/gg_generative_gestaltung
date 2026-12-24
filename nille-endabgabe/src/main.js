@@ -37,7 +37,9 @@ controls.update()
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshBasicMaterial({ color: 0x14181d, toneMapped: false }))
 ground.rotation.x = -Math.PI / 2
 ground.position.y = -3
-scene.add(ground)
+const originView = new THREE.Group()
+originView.add(ground)
+scene.add(originView)
 
 const sims = { origin: createSim(PARAMS.s1, seed), colony: createSim(PARAMS.s2, seed) }
 const flatView = new THREE.Group()
@@ -46,15 +48,23 @@ soilView.visible = false
 scene.add(flatView, soilView)
 const lights = createLights(renderer, scene, soilView)
 
-const station1Renderer = station1.create(scene, sims.origin, STATION_1_ORIGIN)
+const station1Renderer = station1.create(originView, sims.origin, STATION_1_ORIGIN)
 const station3Renderer = station3.create(soilView, sims.colony, COLONY_ORIGIN, seed)
 sims.colony.params.obstacles = station3Renderer.obstacles
 const station2Renderer = station2.create(flatView, sims.colony, COLONY_ORIGIN)
+scene.fog = station3Renderer.haze
+
+function setWorldWeight(weight) {
+  station3Renderer.setWorldWeight(weight)
+  originView.visible = weight < 1
+}
+setWorldWeight(0)
 
 addEventListener('keydown', (event) => {
   if (event.key !== 'm' && event.key !== 'M') return
   flatView.visible = !flatView.visible
   soilView.visible = !flatView.visible
+  setWorldWeight(soilView.visible ? 1 : 0)
 })
 
 let station1Seed = seed

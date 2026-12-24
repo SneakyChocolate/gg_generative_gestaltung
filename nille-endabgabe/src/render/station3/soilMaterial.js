@@ -114,7 +114,8 @@ export function createSoilMaterial() {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform sampler2D uTrail;\nvarying vec2 vTrailUv;')
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-float trail = smoothstep(0.05, 0.6, texture2D(uTrail, vTrailUv).r);
+vec2 fromPlate = abs(vTrailUv - 0.5) - 0.5;
+float trail = smoothstep(0.05, 0.6, texture2D(uTrail, vTrailUv).r) * smoothstep(0.03, 0.0, max(fromPlate.x, fromPlate.y));
 diffuseColor.rgb *= 1.0 - ${TRAIL_DARKEN} * trail;
 roughnessFactor *= 1.0 - ${TRAIL_GLOSS} * trail;`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -122,5 +123,8 @@ normal = normalize(mix(normal, nonPerturbedNormal, ${TRAIL_SMOOTH} * trail));`)
       .replace('#include <opaque_fragment>', `${ENTRANCE_SHADE}\n#include <opaque_fragment>`)
   }
   material.customProgramCacheKey = () => 'soil'
-  return { material, trail: uniforms.uTrail }
+  const ringMaterial = material.clone()
+  ringMaterial.onBeforeCompile = material.onBeforeCompile
+  ringMaterial.customProgramCacheKey = material.customProgramCacheKey
+  return { material, ringMaterial, trail: uniforms.uTrail }
 }
