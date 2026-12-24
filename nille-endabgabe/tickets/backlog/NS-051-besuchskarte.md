@@ -1,6 +1,6 @@
 # NS-051 Trail memory: visit map
 
-Milestone: M6 · Category: sim · Priority: P1 · Size: S · Assignee: agent · Depends on: NS-016
+Milestone: M6 · Category: sim · Priority: P2 · Size: S · Assignee: agent · Depends on: NS-016
 
 ## Goal
 
@@ -9,6 +9,8 @@ Every sim remembers where its agents have ever walked. This is the material for 
 ## Context
 
 The pheromone field evaporates within seconds and only shows the present. For the before-and-after comparison (concept, conclusion) a map without evaporation over the whole run is needed.
+
+The final image (NS-052) first uses the live pheromone field. This ticket is only needed if the roads are too faint there.
 
 ## Implementation
 

@@ -1,5 +1,7 @@
 # NS-026 Hot loops moved to Zig/WASM
 
+> **Parked (24.12.2026).** Measurement in NS-023 recommends plain JS, and with NS-081 one of the two large sims disappears. Only start if NS-054 shows dropped frames caused by the sim.
+
 Milestone: M3 · Category: sim · Priority: P2 (only if NS-023 requires it) · Size: L · Assignee: agent · Depends on: NS-023
 
 ## Goal

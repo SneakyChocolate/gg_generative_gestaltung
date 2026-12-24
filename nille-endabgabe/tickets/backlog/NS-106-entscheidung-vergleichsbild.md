@@ -1,18 +1,23 @@
 # NS-106 Decision: what does the comparison image look like?
 
-Milestone: M5 · Category: decision · Priority: P1 · Size: S · Assignee: human · Depends on: NS-051 · Before: NS-052
+Milestone: M5 · Category: decision · Priority: P1 · Size: S · Assignee: human · Depends on: – · Before: NS-052
 
 ## Goal
 
-A sketch (paper, a photo is enough) or a clear description of the final image.
+Confirm or change the proposal for the ending. Then remove ⚠ in NS-052.
+
+## Proposal (24.12.2026)
+
+1. Ancestor and descendant face to face at the nest entrance (NS-088).
+2. The camera rises. The picture splits into 2024 on the left and today on the right, same colony, same moment (NS-052).
+3. Station 1 at the edge, extinct. Fade, new seed.
 
 ## Questions
 
-- Does the camera rise and show all three stations (concept), or is a flat comparison image faded in?
-- What does each station show: trails (visit map), gene distribution (histograms), or both?
-- How long does the image hold? Text for it?
-- Bachelor thesis: mention it here as an outlook, or only in the talk? (open point from the concept)
+- Is the split picture right, or would you rather see all of today's world and no comparison?
+- Hold time 6 s, no text. Ok?
+- Bachelor thesis: only in the talk? (default: yes)
 
 ## Result
 
-Sketch to `ressources/vergleichsbild.*`, description here. Adjust NS-052.
+Enter the decision here.

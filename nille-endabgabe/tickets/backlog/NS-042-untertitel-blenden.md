@@ -12,7 +12,9 @@ Subtitles per concept:
 
 - Station 1: „2022 · JavaScript · 50 Entities“
 - Station 2: „2024 · Java · multithreaded · 500 Entities“
-- Station 3: „Heute · Three.js · 3D“ (finalize the text with Philipp)
+- Station 3: „Heute · Three.js · 3D“ (finalize the text with Philipp). Appears only when the wave of the metamorphosis has passed, so that nothing distracts from it
+- Finale: „Tag 1“ and „Tag N“ (NS-088)
+
 The number of entities may be live (current population) if it stays calm.
 
 ## Implementation

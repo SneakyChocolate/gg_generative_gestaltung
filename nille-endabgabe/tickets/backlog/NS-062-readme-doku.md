@@ -25,6 +25,8 @@ Sections:
 
 **Human** writes sections 1 and 2 themselves or revises them. Personal voice.
 
+Also explain: which gene shapes which body part (table from NS-084), that the finale doubles the difference (NS-088), and why there is no predator (NS-071).
+
 ## Done when
 
 - [ ] README in the ZIP, images embedded or next to it

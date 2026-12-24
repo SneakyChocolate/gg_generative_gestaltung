@@ -1,34 +1,34 @@
-# NS-039 Hero ant
+# NS-039 Hero ant: the studio model in the living colony
 
-Milestone: M4 · Category: render-s3 · Priority: P0 · Size: M · Assignee: agent · Depends on: NS-037
+Milestone: M4 · Category: render-s3 · Priority: P0 · Size: M · Assignee: agent · Depends on: NS-083, NS-084
 
 ## Goal
 
-One ant of the crowd is replaced for the portrait by the detailed model from ant-studio: same position, same genes, same movement. The camera can move in very close.
+While the camera moves towards one ant, that ant becomes the complete studio model with hairs, facet eyes and segmented antennae. It is a real ant of the colony: same position, same genes, same path.
 
 ## Context
 
-Concept, station 3: "Camera: first a portrait of an ant (show the texture), then pulling back to the group."
-The hero ant is not an extra but a real agent of the sim. If it dies, another one is chosen.
-Detail model: `createAnt(form, presetName)` from `../ant-studio/ant-v2.js` (line ~209), preset `'Rote Waldameise'`. Check the return value and structure there: are the legs separate meshes or baked in?
-Follow camera as model: `../../ha5/follow-cam.js`.
+This is the moment in which the modelling work is shown. The full model costs 457,000 triangles and 130 ms to build, so it exists only for the ant in focus. Near and crowd levels: NS-083.
+`createAnt(form, presetName)` returns `{ root, body, update, applyPreset, setLayers, dispose, state }`. Legs are separate meshes with inverse kinematics. In mode `'laufen'` it steers itself in circles on flat ground, which we do not want.
 
 ## Implementation
 
-1. Copy `ant-v2.js`, `ant-material-v2.js`, `ant-material.js`, `ant.js` to `src/render/station3/hero/` (cite source).
-2. Scale size to `antLength · gSize` of the chosen agent, check the forward axis (convention +x), add an offset if needed.
-3. Hero selection: the living agent with `job = 0` closest to the portrait camera point, as soon as the camera approaches station 3. Hide its instance in the crowd (matrix with scale 0).
-4. Pose every frame as in NS-037. Legs:
-   - separate meshes → rotate in JS with the same formulas as NS-036
-   - baked in → assign `aLimb`/`aPivot` afterwards by proximity to the leg axes, or leave the legs static if the camera only shows the head. Justify the decision in the result.
-5. Provide `hero.target` (Object3D) for the director and depth of field (NS-041, NS-044).
+1. **Choosing:** at the start of the metamorphosis, the director takes a porter that is young (age under 2 days), carries food and has a gene far from the average. Young, so that it lives through the portrait: a life lasts about 60 s.
+2. **Building without a hitch:** split `createAnt` into steps (body parts, hairs, legs, antennae) and do one per frame. No frame above 20 ms. Compile the shaders beforehand with `renderer.compile`.
+3. **Driving:** add a mode `'extern'` to `update`. Phase comes from `odometer`, stride from speed. Position and direction come from the interpolated sim pose (NS-083), not from the model. Every foot reads `heightAt` at its landing point, so that it stands on the relief.
+4. **Swapping:** from near level to hero at the same phase and pose when the ant is ~150 px tall on screen. Hide its instance in the near level.
+5. Scale from the bounding box of the model to `ANT_LENGTH · gSize`. Forward axis +z → +x.
+6. **Death:** if the hero dies during the portrait, the model stays, stops walking and sinks down (body lowers, legs pull in). The camera holds 2 s and moves on. Starving is part of the story, no replacement ant.
+7. `hero.target` (Object3D at head height) for director and depth of field.
 
 ## Files
 
-New: `src/render/station3/hero/*`, `src/render/station3/hero.js`.
+New: `src/render/station3/hero.js`. Changed: `src/render/station3/hero/ant-v2.js`, `crowd.js`.
 
 ## Done when
 
-- [ ] Close-up screenshot: texture and hairs visible
-- [ ] Hero moves with the sim, no jump when switching instance ↔ hero
-- [ ] Hero death during the portrait does not cause errors (test: remove the hero agent manually)
+- [ ] Close-up: hairs, facet eyes and abdomen bands sharp (screenshot)
+- [ ] Video of the approach: the moment of swapping cannot be found
+- [ ] Feet do not slide and do not sink in on a slope
+- [ ] Death during the portrait tested (remove the agent by hand)
+- [ ] No frame longer than 20 ms while building

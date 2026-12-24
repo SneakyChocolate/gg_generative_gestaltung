@@ -1,5 +1,7 @@
 # NS-046 Image hierarchy: dial back the crowd
 
+> **Parked (24.12.2026).** Depth of field (NS-044) and the calmer ant colours (NS-083) probably solve this. Only start if the portrait is still restless afterwards.
+
 Milestone: M5 · Category: look · Priority: P2 · Size: S · Assignee: agent · Depends on: NS-044
 
 ## Goal

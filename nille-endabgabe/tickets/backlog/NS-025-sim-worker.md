@@ -1,5 +1,7 @@
 # NS-025 Sims in a Web Worker
 
+> **Parked (24.12.2026).** Measurement in NS-023 recommends plain JS, and with NS-081 one of the two large sims disappears. Only start if NS-054 shows dropped frames caused by the sim.
+
 Milestone: M3 · Category: infra · Priority: P2 (P0 only if NS-023 requires it) · Size: M · Assignee: agent · Depends on: NS-023
 
 ## Goal

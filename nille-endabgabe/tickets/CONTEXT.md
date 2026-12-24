@@ -4,7 +4,15 @@ This document + the ticket = everything an agent needs to implement it. If they 
 
 ## Project in three sentences
 
-Final submission „Natural Selection – vier Jahre in einer Szene“ (Generative Gestaltung, submission 08.02.2027). A Three.js scene with three stations that show the same rule system (ants, pheromones, genes, natural selection) at three stages of development: 2022 flat circles, 2024 dense 2D with pheromone roads, today 3D ants on soil. A fixed camera move leads through all three; no interaction.
+Final submission „Natural Selection – vier Jahre in einer Szene“ (Generative Gestaltung, submission 08.02.2027). A Three.js scene with three stations that show the same rule system (ants, pheromones, genes, natural selection) at three stages of development: 2022 flat circles, 2024 dense 2D with pheromone roads, today 3D ants on soil. One continuous camera ride leads through all three; no interaction.
+
+## Direction since 24.12.2026 (takes precedence over konzept.md and ROADMAP.md)
+
+- Stations 2 and 3 are **the same colony at the same place**. Station 2 transforms into station 3 (NS-082). There is no third plate.
+- The detailed studio ant is shown off: full model in close-up, baked versions of the same model for the rest (NS-083, NS-039).
+- Genes shape the body (NS-084). Finale: ancestor and descendant (NS-088), then the split picture (NS-052).
+- Station 3 has a nest mound, berries and seeds, and surroundings without an edge (NS-085 to 087).
+- **No predator.** Selection comes from starvation. The grading point for flight/hunting does not apply to this assignment.
 
 Background if needed: [../ressources/konzept.md](../ressources/konzept.md) · Plan: [../ROADMAP.md](../ROADMAP.md) · Sketch: [../demo.html](../demo.html)
 
@@ -38,7 +46,7 @@ nille-endabgabe/
 - **Sim world:** square, edge length `W = 4000` sim units, origin at the center, `x, y ∈ [-2000, 2000]`. The sizes come from the original (nest radius 300, sight 300–500, chunk 1000).
 - **Heading:** radians, `0` = +x, grows toward +y. Movement: `x += cos(h)·v·dt`, `y += sin(h)·v·dt`.
 - **Tick:** fixed sim step `SIM_HZ = 30`, `dt = 1/30`. Render at display rate (120 Hz on the presentation laptop). Accumulator loop, at most 4 sim steps per frame.
-- **Three scene:** y up. Station s sits at `(X_s, 0, 0)` with `X_1 = -40, X_2 = 0, X_3 = 40`, area 30×30.
+- **Three scene:** y up. Station s sits at `(X_s, 0, 0)` with `X_1 = -40, X_2 = X_3 = 0` (from NS-081 on; before that `X_3 = 40`), area 30×30.
 - **Conversion sim → Three:** `S = 30 / 4000`. `three.x = X_s + x·S`, `three.z = y·S`. Yaw of a model with forward axis +x: `rotation.y = -h`.
 - **Models:** forward axis +x, up +y. Models that deviate get a fixed offset.
 
@@ -61,7 +69,7 @@ sim.stats;               // arrays per day, see NS-015
 
 - Jobs: `0 = Porter (royalblue)`, `1 = Vision Scout (green)`, `2 = Speed Scout (palegreen)`.
 - Removing an agent: swap with the last valid index. Renderers must therefore **not** rely on indices, but on `id` or on values such as `odometer`.
-- Parameters per station in `src/sim/params.js`: `PARAMS.s1`, `PARAMS.s2`, `PARAMS.s3`. Same code, different constants.
+- Parameters per station in `src/sim/params.js`: `PARAMS.s1`, `PARAMS.s2` (`PARAMS.s3` disappears with NS-081). Same code, different constants.
 
 ## Reusable code in the repo
 

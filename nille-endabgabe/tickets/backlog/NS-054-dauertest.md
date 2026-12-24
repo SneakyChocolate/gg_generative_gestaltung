@@ -1,6 +1,6 @@
 # NS-054 Endurance test, 30 minutes
 
-Milestone: M6 · Category: infra · Priority: P0 · Size: S · Assignee: agent · Depends on: NS-053
+Milestone: M6 · Category: infra · Priority: P0 · Size: S · Assignee: agent · Depends on: NS-053, NS-052
 
 ## Goal
 

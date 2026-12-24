@@ -37,6 +37,15 @@ Changed: `src/render/station3/terrain.js`. New: `src/render/station3/soilMateria
 
 - three.js `onBeforeCompile`: https://threejs.org/docs/#api/en/materials/Material.onBeforeCompile
 
+## Rework (24.12.2026)
+
+In the current render the ground looks like orange peel: grains of equal size, evenly distributed. After NS-043 (light) and before approval:
+
+- [ ] Three grain sizes instead of one: dust, crumbs, a few real clods as small instanced meshes with their own shadow
+- [ ] Break up the repetition: second detail layer with a different scale and rotation, mixed by noise
+- [ ] Trodden roads smoother and lighter at the edge, so that they are readable from above
+- [ ] With own photos (NS-107): photo as `map`
+
 ## Result
 
 **Files:** new `src/render/station3/soilMaterial.js`. Changed: `src/render/station3/index.js` (material + `paintSoil` on the terrain), `src/render/station3/scatter.js` (needles now taper to a point, see below). `terrain.js` stayed unchanged: the color logic sits in `paintSoil(geometry)` in the material module, the terrain mesh stays generic.
