@@ -51,7 +51,7 @@ If time runs short, drop in this order: 045, 087 (keep haze and horizon), 088. *
 
 | ID | Title | Cat. | Prio | Size | Depends on |
 |---|---|---|---|---|---|
-| [NS-041](backlog/NS-041-kamera-director.md) | Camera director: ride with hold points | director | P0 | M | 081 |
+| [NS-041](doing/NS-041-kamera-director.md) | Camera director: ride with hold points | director | P0 | M | 081 |
 | [NS-042](backlog/NS-042-untertitel-blenden.md) | Subtitles and fades | director | P1 | S | 041 |
 | [NS-044](backlog/NS-044-postprocessing-tiefenschaerfe.md) | Postprocessing and depth of field | look | P0 | M | 041, 043 |
 | [NS-045](backlog/NS-045-bloom.md) | Bloom, subtle | look | P2 | S | 044 |
