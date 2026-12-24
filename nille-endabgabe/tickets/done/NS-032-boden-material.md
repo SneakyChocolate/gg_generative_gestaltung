@@ -41,9 +41,9 @@ Changed: `src/render/station3/terrain.js`. New: `src/render/station3/soilMateria
 
 In the current render the ground looks like orange peel: grains of equal size, evenly distributed. After NS-043 (light) and before approval:
 
-- [ ] Three grain sizes instead of one: dust, crumbs, a few real clods as small instanced meshes with their own shadow
-- [ ] Break up the repetition: second detail layer with a different scale and rotation, mixed by noise
-- [ ] Trodden roads smoother and lighter at the edge, so that they are readable from above
+- [x] Three grain sizes instead of one: dust, crumbs, a few real clods as small instanced meshes with their own shadow
+- [x] Break up the repetition: second detail layer with a different scale and rotation, mixed by noise
+- [x] Trodden roads smoother and lighter at the edge, so that they are readable from above
 - [ ] With own photos (NS-107): photo as `map`
 
 ## Result
@@ -74,3 +74,43 @@ In the current render the ground looks like orange peel: grains of equal size, e
 **Open:**
 - The overall impression depends heavily on the light. The preliminary light (sun 3, 20°) makes the ground quite bright and sandy in the overview. NS-043 must tune light and exposure together with this material.
 - Stones have no ground contact without shadows. This comes with NS-043.
+
+## Rework result
+
+**Files:** `src/render/station3/soilMaterial.js` (maps, shader, clod material), new `src/render/station3/clods.js`, `station3/index.js` (one call), `station3/scatter.js` (needle shape and color, optional, see below). `terrain.js`, `src/sim/` and stations 1/2 unchanged.
+
+**Grain sizes**
+- Dust: per-texel noise in the grain map, sampled a second time at 4.3x scale.
+- Crumbs: 5200 irregular, tilted grains (radius 1.3 to 9 px, mostly small), clustered by noise, some dark humus and a few light mineral grains.
+- Clods: 9000 instanced icosahedrons (radius 0.012 to 0.055, ant = 0.2) with shadow, own seed stream. None within 2.6 of the nest center, within 2 of food or on the flat spot. They shrink away on trodden roads (vertex shader reads the trail texture). Plate only, not the ring.
+
+**Repetition:** second layer of the same map at 0.37x scale, rotated 37°, blended by noise. The blend weight and a color mottle are stored per vertex in `paintSoil`, because per-fragment noise cost about 1 ms GPU.
+
+**Roads:** compacted middle (flatter, slightly darker), lighter ragged rim. No extra gloss any more.
+
+**Light response:** darker, less orange base colors; specular reduced (`specularColor` x 0.3, `specularF90` 0.08). The sandy glare towards the sun and on the roads is gone.
+
+**Packed map:** one `DataTexture` in `normalMap` (R/G = normal x/y, B = grain brightness), no separate `map`, anisotropy 4 instead of 8.
+
+**Needles (no ticket covers them):** pointed at both ends, slightly bent and flattened, darker. Also applies to the nest cover and the ring. No instance moved.
+
+**Photos:** skipped, NS-107 does not exist yet. With photos, the albedo has to come back as `map`.
+
+**For NS-082:** to fade in: the soil shader detail (`soilMaterial.js`), the clod mesh (`createClods`) and the trail uniform. No weight uniform has been added.
+
+**Numbers** (`?seed=1`, Apple M1 Max, Chrome/Metal, 1600×900 at pixel ratio 1.5, HEAD served in parallel from a `git archive` copy; median of 3 runs, 4 renders per timer query, divided by 4)
+
+| View | GPU before | GPU after |
+| --- | --- | --- |
+| portrait | 7.56 ms | 7.81 ms |
+| mid | 8.38 ms | 8.29 ms |
+| top | 8.58 ms | 8.71 ms |
+
+Single renders per frame gave +0.07 to +0.33 ms over five views. Triangles (portrait, including shadow pass): 9.44 M → 9.84 M.
+
+**Checked:** `node --test src/` 35/35 green, `npm run build` gives a single `dist/index.html`, no console errors or warnings (dev server and `file://`, both stations). Images in `img/NS-032-rework.png` (before left, after right; rows: portrait, close, mid, backlit, top). No tile pattern from above.
+
+**Open**
+- Philipp has not approved the look.
+- Very close (camera about 0.3 above ground) the ground is soft, and the road there is a smooth brown surface. Own photos or a higher map resolution would help.
+- Needles are still flat-shaded straws up close. The large grey rocks (NS-033) now look more out of place against the soil.

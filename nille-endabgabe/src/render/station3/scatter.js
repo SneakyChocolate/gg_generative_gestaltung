@@ -20,8 +20,9 @@ const NEEDLE_COUNT = 3000
 const NEEDLE_RADIUS = 0.012
 const NEEDLE_LENGTH = 0.35
 const NEEDLE_LENGTH_SPREAD = 0.2
-const NEEDLE_OLD = new THREE.Color('#7a4a24')
-const NEEDLE_FRESH = new THREE.Color('#a8743a')
+const NEEDLE_BEND = 0.01
+const NEEDLE_OLD = new THREE.Color('#4e2e1a')
+const NEEDLE_FRESH = new THREE.Color('#94632e')
 const NEEDLE_CLUSTER_FREQUENCY = 0.3
 
 const SPROUT_MIN_DIST = 2
@@ -84,8 +85,20 @@ function createRocks(sim, field, random) {
   return { mesh, rocks }
 }
 
+function createNeedleGeometry() {
+  const geometry = new THREE.CylinderGeometry(0.85 * NEEDLE_RADIUS, 0.85 * NEEDLE_RADIUS, NEEDLE_LENGTH, 3, 3, true).rotateZ(Math.PI / 2)
+  const { position } = geometry.attributes
+  for (let i = 0; i < position.count; i++) {
+    const along = 2 * position.getX(i) / NEEDLE_LENGTH
+    const taper = Math.max(1 - along ** 8, 0.2) * (1 - 0.2 * along)
+    position.setXYZ(i, position.getX(i), 0.85 * taper * position.getY(i), taper * position.getZ(i) + NEEDLE_BEND * (1 - along * along))
+  }
+  geometry.computeVertexNormals()
+  return geometry
+}
+
 export function createNeedleMesh(count) {
-  const geometry = new THREE.CylinderGeometry(NEEDLE_RADIUS * 0.3, NEEDLE_RADIUS, NEEDLE_LENGTH, 4).rotateZ(Math.PI / 2)
+  const geometry = createNeedleGeometry()
   const mesh = new THREE.InstancedMesh(geometry, new THREE.MeshStandardMaterial({ roughness: 0.7, envMapIntensity: 0.1 }), count)
   mesh.castShadow = true
   mesh.receiveShadow = true
