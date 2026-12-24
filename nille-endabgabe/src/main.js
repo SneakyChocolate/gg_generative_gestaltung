@@ -7,6 +7,7 @@ import { createLights } from './look/lights.js'
 import * as station1 from './render/station1.js'
 import * as station2 from './render/station2.js'
 import * as station3 from './render/station3/index.js'
+import * as morph from './render/morph.js'
 
 const SIM_HZ = 30
 const DT = 1 / SIM_HZ
@@ -44,7 +45,6 @@ scene.add(originView)
 const sims = { origin: createSim(PARAMS.s1, seed), colony: createSim(PARAMS.s2, seed) }
 const flatView = new THREE.Group()
 const soilView = new THREE.Group()
-soilView.visible = false
 scene.add(flatView, soilView)
 const lights = createLights(renderer, scene, soilView)
 
@@ -54,17 +54,29 @@ sims.colony.params.obstacles = station3Renderer.obstacles
 const station2Renderer = station2.create(flatView, sims.colony, COLONY_ORIGIN)
 scene.fog = station3Renderer.haze
 
-function setWorldWeight(weight) {
-  station3Renderer.setWorldWeight(weight)
-  originView.visible = weight < 1
+station3Renderer.setFloorMap(station2Renderer.floorMap)
+
+const slider = new URLSearchParams(location.search).has('debug') ? document.createElement('input') : null
+if (slider) {
+  Object.assign(slider, { id: 'front', type: 'range', min: 0, max: morph.FRONT_END + 0.1, step: 'any', value: 0 })
+  slider.style.cssText = 'position:fixed;left:2%;bottom:2%;width:96%'
+  slider.addEventListener('input', () => morph.setFront(Math.min(Number(slider.value), morph.FRONT_END)))
+  document.body.appendChild(slider)
 }
-setWorldWeight(0)
+
+function applyMorph(time) {
+  morph.update(time)
+  const front = morph.uniforms.uFront.value
+  station3Renderer.setWorldWeight(THREE.MathUtils.smoothstep(front, 0, morph.FRONT_END))
+  flatView.visible = front < morph.FRONT_END
+  originView.visible = front <= morph.CORNER
+  if (slider) slider.value = front
+}
 
 addEventListener('keydown', (event) => {
   if (event.key !== 'm' && event.key !== 'M') return
-  flatView.visible = !flatView.visible
-  soilView.visible = !flatView.visible
-  setWorldWeight(soilView.visible ? 1 : 0)
+  if (morph.uniforms.uFront.value > 0) morph.setFront(0)
+  else morph.start(performance.now() / 1000)
 })
 
 let station1Seed = seed
@@ -105,9 +117,10 @@ renderer.setAnimationLoop((now) => {
     restartExtinctStation1()
   })
   perf.time('render', () => {
+    applyMorph(time)
     station1Renderer.update(accumulator / DT, time)
-    const colonyRenderer = flatView.visible ? station2Renderer : station3Renderer
-    colonyRenderer.update(accumulator / DT, time, camera)
+    if (flatView.visible) station2Renderer.update()
+    station3Renderer.update(accumulator / DT, time, camera)
     lights.update(controls.target, camera.position.distanceTo(controls.target))
     renderer.render(scene, camera)
   })

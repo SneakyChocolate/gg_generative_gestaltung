@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { FOOD_RADIUS } from './station3/food.js'
+import { GLSL_MORPH, patch } from './morph.js'
 
 const S = 30 / 4000
 const STATION_SIZE = 30
@@ -24,9 +25,25 @@ function flatCircle(radius, segments) {
   return new THREE.CircleGeometry(radius * S, segments).rotateX(-Math.PI / 2)
 }
 
+function flatMaterial(color) {
+  const material = new THREE.MeshBasicMaterial({ color, toneMapped: false, fog: false, depthTest: false })
+  patch(material, 'shrink', (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\n${GLSL_MORPH}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+#ifdef USE_INSTANCING
+transformed *= 1.0 - morphWeight((modelMatrix * instanceMatrix[3]).xz);
+#else
+transformed *= 1.0 - morphWeight(modelMatrix[3].xz);
+#endif`)
+  })
+  return material
+}
+
 function flatInstances(geometry, color, capacity, height) {
-  const mesh = new THREE.InstancedMesh(geometry, new THREE.MeshBasicMaterial({ color, toneMapped: false }), capacity)
+  const mesh = new THREE.InstancedMesh(geometry, flatMaterial(color), capacity)
   mesh.position.y = height
+  mesh.renderOrder = height * 100
   mesh.frustumCulled = false
   return mesh
 }
@@ -39,7 +56,16 @@ function createChunkGrid(half) {
   }
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3))
-  const grid = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.07, toneMapped: false }))
+  const material = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.07, toneMapped: false, fog: false, depthTest: false })
+  patch(material, 'fade', (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vPlace;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlace = position.xz;')
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying vec2 vPlace;\n${GLSL_MORPH}`)
+      .replace('#include <opaque_fragment>', 'diffuseColor.a *= 1.0 - morphWeight(vPlace);\n#include <opaque_fragment>')
+  })
+  const grid = new THREE.LineSegments(geometry, material)
   grid.position.y = 0.01
   return grid
 }
@@ -54,14 +80,10 @@ export function create(scene, sim, origin) {
   const texture = new THREE.DataTexture(pixels, n, n, THREE.RGBAFormat, THREE.UnsignedByteType)
   texture.magFilter = THREE.LinearFilter
   texture.colorSpace = THREE.SRGBColorSpace
-  const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(STATION_SIZE, STATION_SIZE).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ map: texture, toneMapped: false }),
-  )
-  group.add(floor)
   group.add(createChunkGrid(sim.params.worldSize / 2))
 
-  const nest = new THREE.Mesh(flatCircle(sim.nest.radius, 48), new THREE.MeshBasicMaterial({ color: 'sienna', toneMapped: false }))
+  const nest = new THREE.Mesh(flatCircle(sim.nest.radius, 48), flatMaterial('sienna'))
+  nest.renderOrder = 2
   nest.position.set(sim.nest.x * S, 0.02, sim.nest.y * S)
   group.add(nest)
 
@@ -127,6 +149,7 @@ export function create(scene, sim, origin) {
   }
 
   return {
+    floorMap: texture,
     update() {
       if (sim.clock.tick === uploadedTick) return
       uploadedTick = sim.clock.tick

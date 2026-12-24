@@ -2,6 +2,7 @@
 import * as THREE from 'three'
 import { mulberry32, noise2, smoothstep } from './noise.js'
 import { ENTRANCES } from './nest.js'
+import * as morph from '../morph.js'
 
 const STATION_SIZE = 30
 const DRY = new THREE.Color('#574334')
@@ -37,6 +38,7 @@ const TRAIL_RAGGED = 0.14
 const TRAIL_DARKEN = 0.18
 const TRAIL_RIM = 1.1
 const TRAIL_SMOOTH = 0.85
+const BEYOND_PLATE = new THREE.Color('#14181d').convertLinearToSRGB()
 
 const glsl = (value) => value.toFixed(4)
 const LAYER_TURN = `mat2(${glsl(Math.cos(LAYER_ANGLE))}, ${glsl(Math.sin(LAYER_ANGLE))}, ${glsl(-Math.sin(LAYER_ANGLE))}, ${glsl(Math.cos(LAYER_ANGLE))})`
@@ -149,7 +151,7 @@ transformed *= 1.0 - smoothstep(0.04, 0.25, texture2D(uTrail, instanceMatrix[3].
 export function createSoilMaterial() {
   const black = new THREE.DataTexture(new Uint8Array(4), 1, 1)
   black.needsUpdate = true
-  const uniforms = { uTrail: { value: black } }
+  const uniforms = { uTrail: { value: black }, uFlat: { value: black }, ...morph.uniforms }
   const material = new THREE.MeshStandardMaterial({
     vertexColors: true,
     roughness: 1,
@@ -161,13 +163,16 @@ export function createSoilMaterial() {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms)
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float layer;\nvarying float vLayer;\nvarying vec2 vTrailUv;')
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvLayer = layer;\nvTrailUv = position.xz / ${STATION_SIZE.toFixed(1)} + 0.5;`)
+      .replace('#include <common>', '#include <common>\nattribute float layer;\nvarying float vLayer;\nvarying vec2 vTrailUv;\nvarying float vMorph;\n' + morph.GLSL_MORPH)
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = normalize(mix(vec3(0.0, 1.0, 0.0), objectNormal, morphWeight(position.xz)));')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvLayer = layer;\nvTrailUv = position.xz / ${STATION_SIZE.toFixed(1)} + 0.5;\nvMorph = morphWeight(position.xz);\ntransformed.y *= vMorph;`)
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
 uniform sampler2D uTrail;
+uniform sampler2D uFlat;
 varying vec2 vTrailUv;
-varying float vLayer;`)
+varying float vLayer;
+varying float vMorph;`)
       .replace('#include <map_fragment>', `vec2 layerUv = ${LAYER_TURN} * vNormalMapUv * ${glsl(LAYER_SCALE)} + 0.37;
 vec3 fine = texture2D(normalMap, vNormalMapUv).xyz;
 vec3 coarse = texture2D(normalMap, layerUv).xyz;
@@ -184,10 +189,15 @@ vec3 bump = vec3(tilt * normalScale * (1.0 - ${glsl(TRAIL_SMOOTH)} * trail), sqr
 normal = normalize(tbn * bump);`)
       .replace('#include <lights_physical_fragment>', MATTE)
       .replace('#include <opaque_fragment>', `${ENTRANCE_SHADE}\n#include <opaque_fragment>`)
+      .replace('#include <colorspace_fragment>', `#include <colorspace_fragment>
+bool beyondPlate = max(abs(vTrailUv.x - 0.5), abs(vTrailUv.y - 0.5)) > 0.5;
+if (beyondPlate && vMorph <= 0.0) discard;
+vec3 flatColor = beyondPlate ? vec3(${BEYOND_PLATE.toArray().map(glsl).join(', ')}) : linearToOutputTexel(texture2D(uFlat, vec2(vTrailUv.x, 1.0 - vTrailUv.y))).rgb;
+gl_FragColor.rgb = mix(flatColor, gl_FragColor.rgb, vMorph);`)
   }
   material.customProgramCacheKey = () => 'soil'
   const ringMaterial = material.clone()
   ringMaterial.onBeforeCompile = material.onBeforeCompile
   ringMaterial.customProgramCacheKey = material.customProgramCacheKey
-  return { material, ringMaterial, clodMaterial: createClodMaterial(uniforms), trail: uniforms.uTrail }
+  return { material, ringMaterial, clodMaterial: createClodMaterial(uniforms), trail: uniforms.uTrail, floorMap: uniforms.uFlat }
 }

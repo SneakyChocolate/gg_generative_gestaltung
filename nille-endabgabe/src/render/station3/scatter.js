@@ -2,6 +2,7 @@
 import * as THREE from 'three'
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { fbm3, mulberry32, noise2, poissonDisk } from './noise.js'
+import { anchor } from '../morph.js'
 
 const S = 30 / 4000
 const AREA = 27
@@ -77,7 +78,7 @@ function createRocks(sim, field, random) {
     const geometry = createRockGeometry(random, r)
     geometry.rotateY(random() * Math.PI * 2)
     geometry.translate(x, field.heightAt(x, z) - ROCK_SINK * r, z)
-    geometries.push(geometry)
+    geometries.push(anchor(geometry, x, field.heightAt(x, z), z))
   }
   const mesh = new THREE.Mesh(mergeGeometries(geometries), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, envMapIntensity: 0.1 }))
   mesh.castShadow = true

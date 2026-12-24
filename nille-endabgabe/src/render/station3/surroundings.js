@@ -5,6 +5,7 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import { fbm3, mulberry32, noise2, smoothstep } from './noise.js'
 import { blocked, createNeedleMesh, createRockGeometry, layNeedle } from './scatter.js'
 import { flatness } from './nest.js'
+import { anchor } from '../morph.js'
 
 const S = 30 / 4000
 const HALF = 15
@@ -241,7 +242,7 @@ function createLeaves(field, placer, random) {
       const z = position.getZ(i) + spot.z
       position.setXYZ(i, x, position.getY(i) + field.heightAt(x, z), z)
     }
-    geometries.push(geometry)
+    geometries.push(anchor(geometry, spot.x, field.heightAt(spot.x, spot.z), spot.z))
   }
   const obstacles = []
   for (let i = 0; i < PLATE_LEAVES; i++) {
@@ -255,10 +256,11 @@ function createLeaves(field, placer, random) {
     const length = 1.2 * rangeOf(random, LEAF_LENGTH)
     placer.onRing(length / 2, 7).forEach((spot) => lay(spot, length))
   }
-  const material = letLightThrough(new THREE.MeshStandardMaterial({
-    vertexColors: true, side: THREE.DoubleSide, roughness: 0.62, envMapIntensity: 0.1, ...createLeafTexture(),
+  const textures = createLeafTexture()
+  const createMaterial = () => letLightThrough(new THREE.MeshStandardMaterial({
+    vertexColors: true, side: THREE.DoubleSide, roughness: 0.62, envMapIntensity: 0.1, ...textures,
   }), 1.2)
-  return { mesh: new THREE.Mesh(mergeGeometries(geometries), material), litter: createLitter(field, material, random), obstacles }
+  return { mesh: new THREE.Mesh(mergeGeometries(geometries), createMaterial()), litter: createLitter(field, createMaterial(), random), obstacles }
 }
 
 function createLitter(field, material, random) {
@@ -315,7 +317,10 @@ function createAcorn(field, placer, random) {
   const geometry = mergeGeometries([nut, cup, stalk])
   geometry.translate(0, -0.5 * ACORN_RADIUS, 0).rotateZ(THREE.MathUtils.degToRad(rangeOf(random, [78, 86]))).rotateY(2 * Math.PI * random())
   const spots = placer.onPlate(ACORN_CLEARANCE)
-  spots.forEach(({ x, z }) => geometry.translate(x, field.heightAt(x, z) + 0.92 * ACORN_RADIUS, z))
+  spots.forEach(({ x, z }) => {
+    geometry.translate(x, field.heightAt(x, z) + 0.92 * ACORN_RADIUS, z)
+    anchor(geometry, x, field.heightAt(x, z), z)
+  })
   const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, envMapIntensity: 0.25 }))
   mesh.visible = spots.length > 0
   return { mesh, obstacles: spots }
@@ -366,6 +371,7 @@ function createMoss(field, placer, random) {
       position.setXYZ(i, x, domeAt(cushion, x, z) - 0.03, z)
     }
     mound.computeVertexNormals()
+    anchor(mound, cushion.x, field.heightAt(cushion.x, cushion.z), cushion.z)
     return paint(mound, (x, y, z) => tone.lerpColors(MOSS_SHADE, MOSS_BED, smoothstep(0.7, 0.95, Math.hypot(x - cushion.x, z - cushion.z) / cushion.r)))
   })
   const shootsOf = ({ r }) => Math.round(MOSS_SHOOTS * r ** 1.5)
@@ -430,6 +436,7 @@ function createTwigs(field, placer, random) {
       const tip = at(0.95, side * 0.32 * length, 0.9)
       const middle = fork.clone().lerp(tip, 0.5).add(new THREE.Vector3(0, 0.25, 0))
       return [branch(main, thick, 0.35 * thick), branch([fork, middle, tip], 0.5 * thick, 0.18 * thick)]
+        .map((geometry) => anchor(geometry, spot.x, field.heightAt(spot.x, spot.z), spot.z))
     })
   }).flat()
 }
@@ -437,7 +444,7 @@ function createTwigs(field, placer, random) {
 function createRingRocks(field, placer, random) {
   return Array.from({ length: RING_ROCKS }, () => {
     const r = rangeOf(random, [0.6, 2.4])
-    return placer.onRing(r, 20).map(({ x, z }) => createRockGeometry(random, r).rotateY(2 * Math.PI * random()).translate(x, field.heightAt(x, z) - 0.25 * r, z))
+    return placer.onRing(r, 20).map(({ x, z }) => anchor(createRockGeometry(random, r).rotateY(2 * Math.PI * random()).translate(x, field.heightAt(x, z) - 0.25 * r, z), x, field.heightAt(x, z), z))
   }).flat()
 }
 
@@ -534,7 +541,7 @@ function createBackdrop() {
   return mesh
 }
 
-export function createSurroundings(sim, field, scatter, ringMaterial, seed) {
+export function createSurroundings(sim, field, scatter, seed) {
   const random = mulberry32(seed ^ 0x3f0e57)
   const placer = createPlacer(sim, scatter.occupied, random)
   const leaves = createLeaves(field, placer, random)
@@ -558,22 +565,17 @@ export function createSurroundings(sim, field, scatter, ringMaterial, seed) {
   const group = new THREE.Group()
   group.add(backdrop, trunks, ...things)
   const haze = new THREE.FogExp2(0, 0)
-  const solidMaterials = [ringMaterial, ...things.map(({ material }) => material)]
-  for (const material of [backdrop.material, trunks.material, ...solidMaterials]) material.transparent = material.forceSinglePass = true
+  for (const material of [backdrop.material, trunks.material]) material.transparent = material.forceSinglePass = true
 
   return {
     group,
+    things,
     haze,
     obstacles: spots.map(({ x, z, r }) => ({ x: x / S, y: z / S, r: r / S })),
     setWeight(weight) {
-      group.visible = weight > 0
       haze.density = weight
       backdrop.material.uniforms.opacity.value = weight
       trunks.material.opacity = weight
-      for (const material of solidMaterials) {
-        material.opacity = weight
-        material.blending = weight < 1 ? THREE.NormalBlending : THREE.NoBlending
-      }
     },
   }
 }

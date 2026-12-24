@@ -54,7 +54,6 @@ If time runs short, drop in this order: 045, 087 (keep haze and horizon), 088. *
 | [NS-042](backlog/NS-042-untertitel-blenden.md) | Subtitles and fades | director | P1 | S | 041 |
 | [NS-044](backlog/NS-044-postprocessing-tiefenschaerfe.md) | Postprocessing and depth of field | look | P0 | M | 041, 043 |
 | [NS-045](backlog/NS-045-bloom.md) | Bloom, subtle | look | P2 | S | 044 |
-| [NS-082](doing/NS-082-metamorphosis.md) | Metamorphosis: station 2 becomes station 3 | director | P0 | L | 081, 083, 043 |
 | [NS-106](backlog/NS-106-entscheidung-vergleichsbild.md) | 🧑 Decision: what does the comparison image look like? | decision | P1 | S | – |
 
 ## M6 Finale + feature freeze · until 31.01.
@@ -86,7 +85,7 @@ If time runs short, drop in this order: 045, 087 (keep haze and horizon), 088. *
 | [NS-046](backlog/NS-046-hierarchie-masse.md) | Image hierarchy: dial back the crowd | look | P2 | S | 044 |
 | [NS-071](backlog/NS-071-antlion-fallback.md) | Predator: antlion (not planned) | sim + render-s3 | P2 | M | 087 |
 
-## Done (36)
+## Done (37)
 
 | ID | Title | Cat. | Prio | Size | Depends on |
 |---|---|---|---|---|---|
@@ -126,3 +125,4 @@ If time runs short, drop in this order: 045, 087 (keep haze and horizon), 088. *
 | [NS-084](done/NS-084-genes-in-the-body.md) | Genes visible in the body | render-s3 | P1 | M | 083 |
 | [NS-087](done/NS-087-macro-world.md) | Macro world: leaves, moss, horizon | render-s3 | P1 | M | 081, 043 |
 | [NS-032](done/NS-032-boden-material.md) | Ground material: soil | look | P0 | M | 031, 107 |
+| [NS-082](done/NS-082-metamorphosis.md) | Metamorphosis: station 2 becomes station 3 | director | P0 | L | 081, 083, 043 |

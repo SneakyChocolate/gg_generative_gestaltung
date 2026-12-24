@@ -33,8 +33,16 @@ New: `src/render/morph.js`. Changed: `src/render/station2.js`, `src/render/stati
 
 ## Done when
 
-- [ ] At `w = 0` the picture matches plain station 2 (screenshot comparison)
-- [ ] At `w = 1` the picture matches plain station 3
-- [ ] Frozen at half: wave edge is clean, no holes, no floating ants, no z-fighting
+- [x] At `w = 0` the picture matches plain station 2 (screenshot comparison)
+- [x] At `w = 1` the picture matches plain station 3
+- [x] Frozen at half: wave edge is clean, no holes, no floating ants, no z-fighting
 - [ ] Video of the 8 seconds, ≥ 60 fps on the presentation laptop
 - [ ] Philipp has approved the timing
+
+## Result
+
+Video `tickets/img/NS-082-wave.mp4`, half state `tickets/img/NS-082-half.png`. M runs the wave and resets it; `?debug` shows the slider for `uFront`.
+
+- 60 fps without a dropped frame on the development machine (1600 x 900, max 16.8 ms). Presentation laptop not measured.
+- Open: the camera descent in the second half belongs to the director (NS-040/041). `uSplit` comes with NS-052.
+- Shadows fade with the ground colour per point; there is no separate global shadow strength.

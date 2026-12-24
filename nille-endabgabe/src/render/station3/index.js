@@ -8,9 +8,9 @@ import { createSoilMaterial, paintSoil } from './soilMaterial.js'
 import { createCrowd } from './crowd.js'
 import { createFood } from './food.js'
 import { smoothstep } from './noise.js'
+import * as morph from '../morph.js'
 
 const TRAIL_INTERVAL = 0.1
-const HIDDEN_GAP = 0.5
 const JOB_FADE_SECONDS = 3
 const SATURATION_K = 3
 const SATURATION_STEPS = 1024
@@ -50,29 +50,31 @@ export function create(scene, sim, origin, seed) {
   const trails = createTrailTexture(sim)
   soil.trail.value = trails.texture
   const scatter = createScatter(sim, field, seed)
-  const surroundings = createSurroundings(sim, field, scatter, soil.ringMaterial, seed)
-  group.add(scatter.group, createClods(sim, field, soil.clodMaterial, seed), createNest(field, seed), surroundings.group)
+  const surroundings = createSurroundings(sim, field, scatter, seed)
+  const clods = createClods(sim, field, soil.clodMaterial, seed)
+  const nest = createNest(field, seed)
+  group.add(scatter.group, clods, nest, surroundings.group)
 
   const crowd = createCrowd(sim, heightAt)
   group.add(crowd.group)
   const food = createFood(sim, heightAt)
   group.add(food.group)
+  for (const thing of [scatter.group, clods, nest, food.group, ...surroundings.things]) morph.scaleWithWave(thing)
 
   let trailsUploadedAt = -Infinity
-  let updatedAt = -Infinity
-  let shownAt = 0
+  let changedAt = -Infinity
   return {
     obstacles: [...scatter.obstacles, ...surroundings.obstacles],
     haze: surroundings.haze,
     setWorldWeight: surroundings.setWeight,
+    setFloorMap: (map) => { soil.floorMap.value = map },
     update(alpha, time, camera) {
-      if (time - updatedAt > HIDDEN_GAP) shownAt = time
-      updatedAt = time
+      if (morph.uniforms.uFront.value < morph.FRONT_END) changedAt = time
       if (time - trailsUploadedAt >= TRAIL_INTERVAL) {
         trails.update()
         trailsUploadedAt = time
       }
-      crowd.jobStrength.value = 1 - smoothstep(0, JOB_FADE_SECONDS, time - shownAt)
+      crowd.jobStrength.value = 1 - smoothstep(0, JOB_FADE_SECONDS, time - changedAt)
       crowd.update(alpha, time, camera)
       food.update(time)
     },

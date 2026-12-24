@@ -4,6 +4,7 @@ import { createAntMaterials, STRIDE } from './antMaterial.js'
 import { antVisibility, nightness } from './nest.js'
 import { nearestFoodKind } from './food.js'
 import { formOf, gasterOf } from './phenotype.js'
+import * as morph from '../morph.js'
 
 const S = 30 / 4000
 const ANT_LENGTH = 0.2
@@ -121,11 +122,13 @@ export function createCrowd(sim, heightAt) {
     walker.isNear = position.distanceTo(cameraPosition) < (walker.isNear ? NEAR_LEAVE : NEAR_ENTER)
     const { mesh, state, form, gaster } = walker.isNear ? near : crowd
     const { legs, antennae, eyes, head } = walker.form
+    const wave = morph.weight(position.x, position.z)
+    position.y *= wave
     up.normalize()
     forward.set(Math.cos(heading), 0, Math.sin(heading))
     forward.addScaledVector(up, -forward.dot(up)).normalize()
     side.crossVectors(forward, up)
-    mesh.setMatrixAt(mesh.count, matrix.makeBasis(forward, up, side).scale(scale.setScalar(length)).setPosition(position))
+    mesh.setMatrixAt(mesh.count, matrix.makeBasis(forward, up, side).scale(scale.setScalar(length * morph.pop(wave))).setPosition(position))
     state.setXYZW(mesh.count, ((odometer * S) / walker.strideLength) % 1, walker.seed, walker.job, walker.carried)
     form.setXYZW(mesh.count, legs, antennae, eyes, head)
     gaster.setX(mesh.count, walker.gaster)

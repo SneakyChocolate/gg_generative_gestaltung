@@ -220,6 +220,7 @@ function createPieceMesh(geometry, material, slotCount, slotSize) {
   const mesh = new THREE.InstancedMesh(geometry, material, slotCount * slotSize)
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
   mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(slotCount * slotSize * 3), 3)
+  geometry.setAttribute('aAnchor', new THREE.InstancedBufferAttribute(new Float32Array(slotCount * slotSize * 3), 3))
   mesh.count = 0
   mesh.frustumCulled = false
   mesh.castShadow = true
@@ -257,8 +258,13 @@ export function createFood(sim, heightAt) {
     const ground = new THREE.Vector3(x * S, heightAt(x * S, y * S), y * S)
     const pieces = kind.lay(randomAt(y, x), (dx, dz) => heightAt(ground.x + dx, ground.z + dz) - ground.y)
     const planted = { x, y, kind, slot, ground, pieces, sizes: null, growth: 0, settledAt: null }
-    pieces.forEach(({ color }, i) => kind.mesh.setColorAt(slot * kind.slotSize + i, color))
+    const anchors = kind.mesh.geometry.attributes.aAnchor
+    pieces.forEach(({ color }, i) => {
+      kind.mesh.setColorAt(slot * kind.slotSize + i, color)
+      anchors.setXYZ(slot * kind.slotSize + i, ground.x, ground.y, ground.z)
+    })
     markSlot(kind.mesh.instanceColor, planted)
+    markSlot(anchors, planted)
     return planted
   }
 
