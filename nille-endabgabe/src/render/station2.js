@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { FOOD_RADIUS } from './station3/food.js'
 
 const S = 30 / 4000
 const STATION_SIZE = 30
@@ -13,8 +14,6 @@ const CHANNEL_COLORS = [
 const CHUNK_SIZE = 1000
 const AGENT_RADIUS = 14
 const CARRIED_FOOD_RADIUS = 6
-const PALLET_RADIUS = 30
-const PALLET_FULL = 20
 const ROCK_COLOR = new THREE.Color().setRGB(...BACKGROUND.map((channel) => channel * 0.85), THREE.SRGBColorSpace)
 const JOB_COLORS = ['royalblue', 'green', 'palegreen'].map((name) => new THREE.Color(name))
 
@@ -66,7 +65,7 @@ export function create(scene, sim, origin) {
   nest.position.set(sim.nest.x * S, 0.02, sim.nest.y * S)
   group.add(nest)
 
-  const pallets = flatInstances(flatCircle(PALLET_RADIUS, 16), '#22ff22', sim.food.length, 0.03)
+  const pallets = flatInstances(flatCircle(FOOD_RADIUS / S, 16), '#22ff22', sim.food.length, 0.03)
   const agents = flatInstances(flatCircle(AGENT_RADIUS, 12), 0xffffff, sim.agents.capacity, 0.04)
   const carried = flatInstances(flatCircle(CARRIED_FOOD_RADIUS, 8), 0xffffff, sim.agents.capacity, 0.05)
   agents.setColorAt(0, JOB_COLORS[0])
@@ -104,7 +103,7 @@ export function create(scene, sim, origin) {
     let visible = 0
     for (const pallet of sim.food) {
       if (pallet.amount <= 0) continue
-      const scale = pallet.amount / PALLET_FULL
+      const scale = Math.sqrt(pallet.amount / sim.params.palletAmount)
       pallets.setMatrixAt(visible++, matrix.makeScale(scale, 1, scale).setPosition(pallet.x * S, 0, pallet.y * S))
     }
     pallets.count = visible

@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
-const COLORS = { head: '#2a0f09', meso: '#6e2512', gaster: '#0f0a08', leg: '#4a1d10', crumb: '#d8cc8a' }
+const COLORS = { head: '#2a0f09', meso: '#6e2512', gaster: '#0f0a08', leg: '#4a1d10', crumb: '#ffffff' }
 const PART = { head: 0, meso: 1, gaster: 2, leg: 3, antenna: 4, crumb: 5 }
 const BODY_LIMB = -1
 const SIDES = [-1, 1]
@@ -24,6 +24,9 @@ const ANTENNA_TIP = new THREE.Vector3(0.64, 0.27, 0.1)
 const SCAPE_RADII = [0.008, 0.009]
 const FUNICULUS_RADII = [0.008, 0.011]
 const ANTENNA_SEGMENTS = 4
+
+const CRUMB_CENTER = new THREE.Vector3(0.5, 0.23, 0)
+const CRUMB_RADIUS = 0.13
 
 const LEGS = SIDES.flatMap((side) => HIP_X.map((hipX, i) => ({
   hip: new THREE.Vector3(hipX, HIP_Y, side * HIP_Z),
@@ -86,7 +89,7 @@ export function createAntGeometry() {
     tag(ellipsoid([-0.4, 0.21, 0], [0.2, 0.13, 0.15], 10, 7), PART.gaster, BODY_LIMB, origin, COLORS.gaster),
     ...LEGS.flatMap(leg),
     ...SIDES.flatMap((side, i) => antenna(side, 6 + i)),
-    tag(ellipsoid([0.45, 0.19, 0], [0.07, 0.06, 0.07], 6, 4), PART.crumb, BODY_LIMB, origin, COLORS.crumb),
+    tag(ellipsoid(CRUMB_CENTER.toArray(), [CRUMB_RADIUS, CRUMB_RADIUS, CRUMB_RADIUS], 12, 8), PART.crumb, BODY_LIMB, CRUMB_CENTER, COLORS.crumb),
   ]
   for (const part of parts) part.deleteAttribute('uv')
   return mergeGeometries(parts)

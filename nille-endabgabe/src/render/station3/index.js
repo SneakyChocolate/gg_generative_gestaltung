@@ -4,6 +4,7 @@ import { createScatter } from './scatter.js'
 import { createNest } from './nest.js'
 import { createSoilMaterial, paintSoil } from './soilMaterial.js'
 import { createCrowd } from './crowd.js'
+import { createFood } from './food.js'
 
 const TRAIL_INTERVAL = 0.1
 const SATURATION_K = 3
@@ -48,6 +49,8 @@ export function create(scene, sim, origin, seed) {
 
   const crowd = createCrowd(sim, heightAt)
   group.add(crowd.mesh)
+  const food = createFood(sim, heightAt)
+  group.add(food.group)
 
   let trailsUploadedAt = -Infinity
   return {
@@ -58,6 +61,7 @@ export function create(scene, sim, origin, seed) {
         trailsUploadedAt = time
       }
       crowd.update(time)
+      food.update(time)
     },
   }
 }

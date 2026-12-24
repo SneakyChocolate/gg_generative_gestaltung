@@ -8,8 +8,12 @@ const ANTENNA_WAG = 0.15
 const ANTENNA_WAG_SPEED = 6
 const ANTENNA_PHASE_COUPLING = 0.3
 const GASTER_TINT = 0.35
+const CARRIED_SEED_SHAPE = 'vec3(0.6, 0.55, 1.6)'
+const CARRIED_DRUPELET_COLOR = new THREE.Color(0.2, 0.002, 0.005)
+const CARRIED_SEED_COLOR = new THREE.Color('#8a5a26')
 
 const glsl = (value) => value.toFixed(5)
+const glslColor = (color) => `vec3(${color.toArray().map(glsl).join(', ')})`
 
 const VERTEX_HEADER = /* glsl */ `
 attribute float aPart;
@@ -22,6 +26,7 @@ uniform float uTime;
 
 bool isGaster() { return abs(aPart - 2.0) < 0.5; }
 bool isCrumb() { return aPart > 4.5; }
+bool isCarriedSeed() { return isCrumb() && aCarry > 1.5; }
 bool isLeg() { return aLimb > -0.5 && aLimb < 5.5; }
 bool isAntenna() { return aLimb > 5.5; }
 float limbPhase() { return aPhase + PI * mod(aLimb, 2.0); }
@@ -42,16 +47,19 @@ vec3 yawAroundY(vec3 v, float angle) {
 
 const NORMAL_YAW = /* glsl */ `
 objectNormal = yawAroundY(objectNormal, limbYaw());
+if (isCarriedSeed()) objectNormal /= ${CARRIED_SEED_SHAPE};
 `
 
 const POSITION_YAW_AND_LIFT = /* glsl */ `
 transformed = aPivot + yawAroundY(transformed - aPivot, limbYaw());
 if (isLeg()) transformed.y += ${glsl(LIFT)} * max(0.0, cos(limbPhase())) * distance(position, aPivot) / ${glsl(LEG_LENGTH)};
+if (isCarriedSeed()) transformed = aPivot + (transformed - aPivot) * ${CARRIED_SEED_SHAPE};
 if (isCrumb() && aCarry < 0.5) transformed = vec3(0.0);
 `
 
 const GASTER_TINT_COLOR = /* glsl */ `
 if (isGaster()) vColor.rgb = mix(vColor.rgb, aTint, ${glsl(GASTER_TINT)});
+if (isCrumb()) vColor.rgb = isCarriedSeed() ? ${glslColor(CARRIED_SEED_COLOR)} : ${glslColor(CARRIED_DRUPELET_COLOR)};
 `
 
 function animate(material, uTime) {
