@@ -23,6 +23,7 @@ const HERO_NEST_DISTANCE = 5.5
 const HERO_LIFE_SECONDS = 30
 const FADE_SECONDS = 1.5
 const BLACK_SECONDS = 0.2
+const STATION_1_KEYFRAMES = 2
 const UP = new THREE.Vector3(0, 1, 0)
 
 const ease = (t) => THREE.MathUtils.smoothstep(t, 0, 1)
@@ -35,8 +36,9 @@ function level(quaternion) {
   return quaternion.premultiply(new THREE.Quaternion().setFromUnitVectors(right, flat))
 }
 
-export function createDirector(camera, { keyframes, sim, heightAt, obstacles, antPose, onEvent, onBlack }) {
-  const places = obstacles.map(({ x, y, r }) => ({ x: x * S, z: y * S, r: r * S }))
+export function createDirector(camera, { keyframes, sim, world, onEvent, onBlack }) {
+  const placesOf = ({ obstacles }) => obstacles.map(({ x, y, r }) => ({ x: x * S, z: y * S, r: r * S }))
+  let places = placesOf(world)
   const focus = new THREE.Vector3()
   const hero = { id: null, position: new THREE.Vector3(), yaw: 0, rate: FOLLOW_RATE }
   let road = null
@@ -62,7 +64,7 @@ export function createDirector(camera, { keyframes, sim, heightAt, obstacles, an
     const { count, id, x, y, heading, energy, age, maxAge, gDrunk, job } = sim.agents
     let best = null
     for (let i = 0; i < count; i++) {
-      const pose = antPose(id[i], alpha)
+      const pose = world.antPose(id[i], alpha)
       if (!pose?.visible) continue
       const px = x[i] * S
       const pz = y[i] * S
@@ -93,7 +95,7 @@ export function createDirector(camera, { keyframes, sim, heightAt, obstacles, an
       hero.yaw = chosen.pose.heading
       return
     }
-    let pose = antPose(hero.id, alpha)
+    let pose = world.antPose(hero.id, alpha)
     if (!pose?.visible) {
       const heir = chooseHero(alpha, hero.position, HANDOVER_REACH)
       if (!heir) return
@@ -109,7 +111,7 @@ export function createDirector(camera, { keyframes, sim, heightAt, obstacles, an
 
   function updateRoad() {
     if (!neededAnchors().includes('road')) road = null
-    else road ??= traceRoad(sim, obstacles)
+    else road ??= traceRoad(sim, world.obstacles)
   }
 
   function frameOf(anchor, along) {
@@ -119,7 +121,7 @@ export function createDirector(camera, { keyframes, sim, heightAt, obstacles, an
     const ahead = road.getPointAt(Math.min(along + span, 1))
     const behind = road.getPointAt(Math.max(along - span, 0))
     const origin = road.getPointAt(along)
-    origin.y = heightAt(origin.x, origin.z)
+    origin.y = world.heightAt(origin.x, origin.z)
     return { origin, yaw: Math.atan2(ahead.z - behind.z, ahead.x - behind.x) }
   }
 
@@ -164,7 +166,7 @@ export function createDirector(camera, { keyframes, sim, heightAt, obstacles, an
     camera.position.copy(position)
     camera.quaternion.copy(level(quaternion))
     raised = Math.max(liftAt(position.x, position.z), raised * (1 - follow(SETTLE_RATE, dt)))
-    const floor = heightAt(position.x, position.z) + GROUND_CLEARANCE + raised
+    const floor = world.heightAt(position.x, position.z) + GROUND_CLEARANCE + raised
     if (position.y < floor) {
       const distance = keyframeAt(index).focus === 'hero' ? position.distanceTo(hero.position) : AIM_DISTANCE
       const aim = new THREE.Vector3(0, 0, -distance).applyQuaternion(camera.quaternion).add(position)
@@ -189,6 +191,13 @@ export function createDirector(camera, { keyframes, sim, heightAt, obstacles, an
     keyframes,
     focus,
     paused: false,
+    get atStation1() {
+      return index < STATION_1_KEYFRAMES
+    },
+    setWorld(next) {
+      world = next
+      places = placesOf(next)
+    },
     get subtitle() {
       return keyframeAt(elapsed < keyframeAt(index).travel / 2 ? index - 1 : index).subtitle
     },

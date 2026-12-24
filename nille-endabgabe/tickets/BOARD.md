@@ -61,7 +61,6 @@ If time runs short, drop in this order: 045, 087 (keep haze and horizon), 088. *
 |---|---|---|---|---|---|
 | [NS-051](backlog/NS-051-besuchskarte.md) | Trail memory: visit map | sim | P2 | S | 016 |
 | [NS-052](backlog/NS-052-vergleichsbild.md) | Final image: one colony, two worlds ⚠ | director | P1 | M | 082, 041, 106 |
-| [NS-053](doing/NS-053-neustart-seed.md) | Restart with new seed and warm-up | director | P0 | S | 042 |
 | [NS-054](backlog/NS-054-dauertest.md) | Endurance test, 30 minutes | infra | P0 | S | 053, 052 |
 | [NS-088](backlog/NS-088-ancestor-and-descendant.md) | Finale: ancestor and descendant | director | P1 | M | 039, 084, 085 |
 
@@ -84,7 +83,7 @@ If time runs short, drop in this order: 045, 087 (keep haze and horizon), 088. *
 | [NS-046](backlog/NS-046-hierarchie-masse.md) | Image hierarchy: dial back the crowd | look | P2 | S | 044 |
 | [NS-071](backlog/NS-071-antlion-fallback.md) | Predator: antlion (not planned) | sim + render-s3 | P2 | M | 087 |
 
-## Done (39)
+## Done (40)
 
 | ID | Title | Cat. | Prio | Size | Depends on |
 |---|---|---|---|---|---|
@@ -127,3 +126,4 @@ If time runs short, drop in this order: 045, 087 (keep haze and horizon), 088. *
 | [NS-082](done/NS-082-metamorphosis.md) | Metamorphosis: station 2 becomes station 3 | director | P0 | L | 081, 083, 043 |
 | [NS-041](done/NS-041-kamera-director.md) | Camera director: ride with hold points | director | P0 | M | 081 |
 | [NS-042](done/NS-042-untertitel-blenden.md) | Subtitles and fades | director | P1 | S | 041 |
+| [NS-053](done/NS-053-neustart-seed.md) | Restart with new seed and warm-up | director | P0 | S | 042 |

@@ -18,10 +18,15 @@ const MAX_STEPS_PER_FRAME = 4
 const STATION_1_ORIGIN = new THREE.Vector3(-40, 0, 0)
 const COLONY_ORIGIN = new THREE.Vector3(0, 0, 0)
 const RESTART_DELAY_TICKS = 3 * SIM_HZ
+const WARMUP_FACTOR = 12
+const WARMUP_DAYS = 32
+const WARMUP_TICKS = WARMUP_DAYS * PARAMS.s2.DAY_SECONDS * SIM_HZ
 
 const seedParam = new URLSearchParams(location.search).get('seed')
-const seed = seedParam !== null ? Number(seedParam) >>> 0 : (Date.now() ^ (performance.now() * 1000)) >>> 0
-console.log(`seed ${seed}  (wiederholen mit ?seed=${seed})`)
+const randomSeed = () => (Date.now() ^ (performance.now() * 1000)) >>> 0
+const logSeed = (seed) => console.log(`seed ${seed}  (wiederholen mit ?seed=${seed})`)
+const seed = seedParam !== null ? Number(seedParam) >>> 0 : randomSeed()
+logSeed(seed)
 
 const renderer = new THREE.WebGLRenderer({ antialias: true })
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5))
@@ -52,7 +57,7 @@ scene.add(flatView, soilView)
 const lights = createLights(renderer, scene, soilView)
 
 const station1Renderer = station1.create(originView, sims.origin, STATION_1_ORIGIN)
-const station3Renderer = station3.create(soilView, sims.colony, COLONY_ORIGIN, seed)
+let station3Renderer = station3.create(soilView, sims.colony, COLONY_ORIGIN, seed)
 sims.colony.params.obstacles = station3Renderer.obstacles
 const station2Renderer = station2.create(flatView, sims.colony, COLONY_ORIGIN)
 scene.fog = station3Renderer.haze
@@ -80,10 +85,8 @@ function applyMorph(time) {
 const director = createDirector(camera, {
   keyframes: path,
   sim: sims.colony,
-  heightAt: station3Renderer.heightAt,
-  obstacles: station3Renderer.obstacles,
-  antPose: station3Renderer.antPose,
-  onBlack() {},
+  world: station3Renderer,
+  onBlack: restart,
   onEvent(event, instant) {
     if (event !== 'morph' && event !== 'unmorph') return
     const reverse = event === 'unmorph'
@@ -140,6 +143,49 @@ function restartExtinctStation1() {
   station1EmptySince = null
 }
 
+const prewarmCamera = new THREE.PerspectiveCamera(90, 1, 1, 1000)
+prewarmCamera.position.set(0, 120, 0)
+prewarmCamera.lookAt(COLONY_ORIGIN)
+
+function prewarm() {
+  station2Renderer.update()
+  station3Renderer.update(0, performance.now() / 1000, prewarmCamera)
+  lights.update(COLONY_ORIGIN, prewarmCamera.position.y)
+  renderer.render(scene, prewarmCamera)
+}
+prewarm()
+
+let warmupSteps = 0
+function warmUp(elapsed) {
+  warmupSteps += elapsed * SIM_HZ * WARMUP_FACTOR
+  while (warmupSteps >= 1 && sims.colony.clock.tick < WARMUP_TICKS) {
+    sims.colony.step()
+    warmupSteps--
+  }
+}
+
+function restart() {
+  const seed = randomSeed()
+  logSeed(seed)
+  station1Seed = seed
+  station1EmptySince = null
+  warmupSteps = 0
+  sims.origin.reset(seed)
+  sims.colony.params.obstacles = []
+  sims.colony.reset(seed)
+  const previous = station3Renderer
+  station3Renderer = station3.create(soilView, sims.colony, COLONY_ORIGIN, seed)
+  sims.colony.params.obstacles = station3Renderer.obstacles
+  station2Renderer.reset()
+  station3Renderer.setFloorMap(station2Renderer.floorMap)
+  scene.fog = station3Renderer.haze
+  director.setWorld(station3Renderer)
+  flatView.visible = true
+  prewarm()
+  previous.dispose()
+  lastTime = null
+}
+
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight
   camera.updateProjectionMatrix()
@@ -155,20 +201,25 @@ renderer.setAnimationLoop((now) => {
   lastTime = time
   perf.begin()
   perf.time('sim', () => {
+    const warming = riding && director.atStation1 && sims.colony.clock.tick < WARMUP_TICKS
     let steps = 0
     while (accumulator >= DT && steps < MAX_STEPS_PER_FRAME) {
       sims.origin.step()
-      sims.colony.step()
+      if (!warming) sims.colony.step()
       accumulator -= DT
       steps++
     }
+    if (warming) warmUp(elapsed)
     restartExtinctStation1()
   })
   perf.time('render', () => {
     applyMorph(time)
     station1Renderer.update(accumulator / DT, time)
+    const colonyHidden = riding && director.atStation1
+    flatView.visible &&= !colonyHidden
+    station3Renderer.group.visible = !colonyHidden
     if (flatView.visible) station2Renderer.update()
-    station3Renderer.update(accumulator / DT, time, camera)
+    if (!colonyHidden) station3Renderer.update(accumulator / DT, time, camera)
     if (riding) director.update(elapsed, accumulator / DT)
     const front = morph.uniforms.uFront.value
     const waving = front > 0 && front < morph.FRONT_END

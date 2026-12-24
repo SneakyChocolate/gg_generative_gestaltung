@@ -63,7 +63,24 @@ export function create(scene, sim, origin, seed) {
 
   let trailsUploadedAt = -Infinity
   let changedAt = -Infinity
+
+  function dispose() {
+    scene.remove(group)
+    group.traverse((object) => {
+      object.geometry?.dispose()
+      object.customDepthMaterial?.dispose()
+      for (const material of [object.material ?? []].flat()) {
+        for (const value of Object.values(material)) if (value?.isTexture) value.dispose()
+        material.dispose()
+      }
+      if (object.isInstancedMesh) object.dispose()
+    })
+    trails.texture.dispose()
+  }
+
   return {
+    group,
+    dispose,
     obstacles: [...scatter.obstacles, ...surroundings.obstacles],
     haze: surroundings.haze,
     heightAt,

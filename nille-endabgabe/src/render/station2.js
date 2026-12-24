@@ -15,6 +15,7 @@ const CHANNEL_COLORS = [
 const CHUNK_SIZE = 1000
 const AGENT_RADIUS = 14
 const CARRIED_FOOD_RADIUS = 6
+const OBSTACLE_CAPACITY = 32
 const ROCK_COLOR = new THREE.Color().setRGB(...BACKGROUND.map((channel) => channel * 0.85), THREE.SRGBColorSpace)
 const JOB_COLORS = ['royalblue', 'green', 'palegreen'].map((name) => new THREE.Color(name))
 
@@ -94,12 +95,19 @@ export function create(scene, sim, origin) {
   group.add(pallets, agents, carried)
 
   const matrix = new THREE.Matrix4()
-  const { obstacles } = sim.params
-  const rocks = flatInstances(flatCircle(1, 48), ROCK_COLOR, obstacles.length, 0.02)
-  obstacles.forEach(({ x, y, r }, i) => rocks.setMatrixAt(i, matrix.makeScale(r, 1, r).setPosition(x * S, 0, y * S)))
+  const rocks = flatInstances(flatCircle(1, 48), ROCK_COLOR, OBSTACLE_CAPACITY, 0.02)
   group.add(rocks)
 
   let uploadedTick = -1
+
+  function reset() {
+    const { obstacles } = sim.params
+    obstacles.forEach(({ x, y, r }, i) => rocks.setMatrixAt(i, matrix.makeScale(r, 1, r).setPosition(x * S, 0, y * S)))
+    rocks.count = obstacles.length
+    rocks.instanceMatrix.needsUpdate = true
+    uploadedTick = -1
+  }
+  reset()
 
   function updateFloor() {
     const { data } = sim.field
@@ -150,6 +158,7 @@ export function create(scene, sim, origin) {
 
   return {
     floorMap: texture,
+    reset,
     update() {
       if (sim.clock.tick === uploadedTick) return
       uploadedTick = sim.clock.tick
