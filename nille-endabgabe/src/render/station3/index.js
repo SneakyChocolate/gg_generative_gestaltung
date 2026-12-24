@@ -5,8 +5,11 @@ import { createNest } from './nest.js'
 import { createSoilMaterial, paintSoil } from './soilMaterial.js'
 import { createCrowd } from './crowd.js'
 import { createFood } from './food.js'
+import { smoothstep } from './noise.js'
 
 const TRAIL_INTERVAL = 0.1
+const HIDDEN_GAP = 0.5
+const JOB_FADE_SECONDS = 3
 const SATURATION_K = 3
 const SATURATION_STEPS = 1024
 
@@ -48,19 +51,24 @@ export function create(scene, sim, origin, seed) {
   group.add(scatter.group, createNest(field, seed))
 
   const crowd = createCrowd(sim, heightAt)
-  group.add(crowd.mesh)
+  group.add(crowd.group)
   const food = createFood(sim, heightAt)
   group.add(food.group)
 
   let trailsUploadedAt = -Infinity
+  let updatedAt = -Infinity
+  let shownAt = 0
   return {
     obstacles: scatter.obstacles,
-    update(alpha, time) {
+    update(alpha, time, camera) {
+      if (time - updatedAt > HIDDEN_GAP) shownAt = time
+      updatedAt = time
       if (time - trailsUploadedAt >= TRAIL_INTERVAL) {
         trails.update()
         trailsUploadedAt = time
       }
-      crowd.update(time)
+      crowd.jobStrength.value = 1 - smoothstep(0, JOB_FADE_SECONDS, time - shownAt)
+      crowd.update(alpha, time, camera)
       food.update(time)
     },
   }

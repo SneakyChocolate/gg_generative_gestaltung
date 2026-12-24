@@ -1,79 +1,135 @@
 import * as THREE from 'three'
-import { createAntGeometry } from './antGeometry.js'
-import { createAntMaterials } from './antMaterial.js'
+import { bakeAnt } from './bakeAnt.js'
+import { createAntMaterials, STRIDE } from './antMaterial.js'
 import { antVisibility, nightness } from './nest.js'
 import { nearestFoodKind } from './food.js'
 
 const S = 30 / 4000
 const ANT_LENGTH = 0.2
-const STRIDE = 0.6
-const PHASE_WRAP = 20 * Math.PI
 const NORMAL_STEP = 0.08
-const JOB_TINTS = ['royalblue', 'green', 'palegreen'].map((name) => new THREE.Color(name))
+const NEAR_ENTER = 3
+const NEAR_LEAVE = 3.5
+const LONGEST_VISIBLE_GAP = 4
+const HEADING_FOLLOW = 0.4
+const GOLDEN_RATIO = 0.618034
 
-const instanced = (count, size) => new THREE.InstancedBufferAttribute(new Float32Array(count * size), size).setUsage(THREE.DynamicDrawUsage)
+const mix = (a, b, t) => a + (b - a) * t
+const turnTo = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from))
 
-export function createCrowd(sim, heightAt = () => 0) {
-  const { capacity } = sim.agents
-  const geometry = createAntGeometry()
-  const phase = instanced(capacity, 1)
-  const tint = instanced(capacity, 3)
-  const carry = instanced(capacity, 1)
-  geometry.setAttribute('aPhase', phase)
-  geometry.setAttribute('aTint', tint)
-  geometry.setAttribute('aCarry', carry)
-  const { material, depthMaterial, uTime } = createAntMaterials()
+const createPose = () => ({ position: new THREE.Vector3(), up: new THREE.Vector3(), heading: 0, odometer: 0, scale: 0 })
+
+function blendPose(target, from, to, t) {
+  target.position.lerpVectors(from.position, to.position, t)
+  target.up.lerpVectors(from.up, to.up, t)
+  target.heading = from.heading + turnTo(from.heading, to.heading) * t
+  target.odometer = mix(from.odometer, to.odometer, t)
+  target.scale = mix(from.scale, to.scale, t)
+  return target
+}
+
+function createLevel(geometry, material, shadow, capacity) {
   const mesh = new THREE.InstancedMesh(geometry, material, capacity)
+  const state = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 4), 4).setUsage(THREE.DynamicDrawUsage)
+  geometry.setAttribute('aState', state)
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
   mesh.frustumCulled = false
-  mesh.customDepthMaterial = depthMaterial
+  mesh.customDepthMaterial = shadow
   mesh.castShadow = true
   mesh.receiveShadow = true
+  return { mesh, state }
+}
 
+function upload({ mesh, state }) {
+  if (mesh.count === 0) return
+  for (const attribute of [mesh.instanceMatrix, state]) {
+    attribute.clearUpdateRanges()
+    attribute.addUpdateRange(0, mesh.count * attribute.itemSize)
+    attribute.needsUpdate = true
+  }
+}
+
+export function createCrowd(sim, heightAt) {
+  const { capacity } = sim.agents
+  const nearAnt = bakeAnt('near')
+  const materials = createAntMaterials(nearAnt.skeleton)
+  const near = createLevel(nearAnt.geometry, materials.near, materials.shadow, capacity)
+  const crowd = createLevel(bakeAnt('crowd').geometry, materials.crowd, materials.shadow, capacity)
+  const group = new THREE.Group()
+  group.add(near.mesh, crowd.mesh)
+
+  const walkers = new Map()
   const matrix = new THREE.Matrix4()
-  const up = new THREE.Vector3()
   const forward = new THREE.Vector3()
   const side = new THREE.Vector3()
   const scale = new THREE.Vector3()
-  let renderedTick = -1
-  let carriedKinds = new Map()
+  const shown = createPose()
+  let renderedTick = -Infinity
+
+  function readPose(pose, i, night) {
+    const { id, x, y, heading, odometer, gSize } = sim.agents
+    const e = NORMAL_STEP
+    const px = x[i] * S
+    const pz = y[i] * S
+    const back = heightAt(px - e, pz)
+    const front = heightAt(px + e, pz)
+    const left = heightAt(px, pz - e)
+    const right = heightAt(px, pz + e)
+    pose.position.set(px, Math.max(heightAt(px, pz), (back + front) / 2, (left + right) / 2), pz)
+    pose.up.set(back - front, 2 * e, left - right).normalize()
+    pose.heading = heading[i]
+    pose.odometer = odometer[i]
+    pose.scale = ANT_LENGTH * gSize[i] * antVisibility(id[i], px, pz, night)
+  }
+
+  function followTick() {
+    const { tick } = sim.clock
+    const gap = tick - renderedTick
+    if (gap === 0) return
+    renderedTick = tick
+    if (gap < 0 || gap > LONGEST_VISIBLE_GAP) walkers.clear()
+    const { count, id, x, y, gSize, job, carrying } = sim.agents
+    const night = nightness(sim.clock, sim.params)
+    for (let i = 0; i < count; i++) {
+      let walker = walkers.get(id[i])
+      const isNew = !walker
+      if (isNew) {
+        walker = { from: createPose(), to: createPose(), isNear: false, carried: 0, strideLength: STRIDE * ANT_LENGTH * gSize[i], job: job[i], seed: (id[i] * GOLDEN_RATIO) % 1 }
+        walkers.set(id[i], walker)
+      }
+      [walker.from, walker.to] = [walker.to, walker.from]
+      readPose(walker.to, i, night)
+      if (!isNew) walker.to.heading = walker.from.heading + turnTo(walker.from.heading, walker.to.heading) * HEADING_FOLLOW
+      blendPose(walker.from, isNew ? walker.to : walker.from, walker.to, 1 - 1 / gap)
+      if (!carrying[i]) walker.carried = 0
+      else if (!walker.carried) walker.carried = 1 + nearestFoodKind(sim.food, x[i], y[i])
+      walker.tick = tick
+    }
+    for (const [key, walker] of walkers) if (walker.tick !== tick) walkers.delete(key)
+  }
+
+  function draw(walker, alpha, cameraPosition) {
+    const { position, up, heading, odometer, scale: length } = blendPose(shown, walker.from, walker.to, alpha)
+    walker.isNear = position.distanceTo(cameraPosition) < (walker.isNear ? NEAR_LEAVE : NEAR_ENTER)
+    const { mesh, state } = walker.isNear ? near : crowd
+    up.normalize()
+    forward.set(Math.cos(heading), 0, Math.sin(heading))
+    forward.addScaledVector(up, -forward.dot(up)).normalize()
+    side.crossVectors(forward, up)
+    mesh.setMatrixAt(mesh.count, matrix.makeBasis(forward, up, side).scale(scale.setScalar(length)).setPosition(position))
+    state.setXYZW(mesh.count, ((odometer * S) / walker.strideLength) % 1, walker.seed, walker.job, walker.carried)
+    mesh.count++
+  }
 
   return {
-    mesh,
-    update(time) {
-      uTime.value = time
-      if (sim.clock.tick === renderedTick) return
-      renderedTick = sim.clock.tick
-      const { count, id, x, y, heading, odometer, gSize, job, carrying } = sim.agents
-      const stillCarried = new Map()
-      const e = NORMAL_STEP
-      const night = nightness(sim.clock, sim.params)
-      for (let i = 0; i < count; i++) {
-        const length = ANT_LENGTH * gSize[i]
-        const px = x[i] * S
-        const pz = y[i] * S
-        const back = heightAt(px - e, pz)
-        const front = heightAt(px + e, pz)
-        const left = heightAt(px, pz - e)
-        const right = heightAt(px, pz + e)
-        const groundY = Math.max(heightAt(px, pz), (back + front) / 2, (left + right) / 2)
-        up.set(back - front, 2 * e, left - right).normalize()
-        forward.set(Math.cos(heading[i]), 0, Math.sin(heading[i]))
-        forward.addScaledVector(up, -forward.dot(up)).normalize()
-        side.crossVectors(forward, up)
-        matrix.makeBasis(forward, up, side).scale(scale.setScalar(length * antVisibility(id[i], px, pz, night))).setPosition(px, groundY, pz)
-        mesh.setMatrixAt(i, matrix)
-        phase.array[i] = ((2 * Math.PI * odometer[i] * S) / (STRIDE * length)) % PHASE_WRAP
-        JOB_TINTS[job[i]].toArray(tint.array, i * 3)
-        if (carrying[i]) stillCarried.set(id[i], carriedKinds.get(id[i]) ?? nearestFoodKind(sim.food, x[i], y[i]))
-        carry.array[i] = carrying[i] ? 1 + stillCarried.get(id[i]) : 0
-      }
-      carriedKinds = stillCarried
-      mesh.count = count
-      mesh.instanceMatrix.needsUpdate = true
-      phase.needsUpdate = true
-      tint.needsUpdate = true
-      carry.needsUpdate = true
+    group,
+    jobStrength: materials.uJobStrength,
+    update(alpha, time, camera) {
+      materials.uTime.value = time
+      followTick()
+      near.mesh.count = crowd.mesh.count = 0
+      for (const walker of walkers.values()) draw(walker, alpha, camera.position)
+      upload(near)
+      upload(crowd)
     },
   }
 }

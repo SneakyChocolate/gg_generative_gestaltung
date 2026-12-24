@@ -97,7 +97,7 @@ renderer.setAnimationLoop((now) => {
   perf.time('render', () => {
     station1Renderer.update(accumulator / DT, time)
     const colonyRenderer = flatView.visible ? station2Renderer : station3Renderer
-    colonyRenderer.update(accumulator / DT, time)
+    colonyRenderer.update(accumulator / DT, time, camera)
     lights.update(controls.target, camera.position.distanceTo(controls.target))
     renderer.render(scene, camera)
   })
