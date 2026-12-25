@@ -26,9 +26,6 @@ const NEEDLE_OLD = new THREE.Color('#4e2e1a')
 const NEEDLE_FRESH = new THREE.Color('#94632e')
 const NEEDLE_CLUSTER_FREQUENCY = 0.3
 
-const SPROUT_MIN_DIST = 2
-const SPROUT_COUNT = [10, 20]
-const SPROUT_HEIGHT = 0.12
 
 const rangeOf = (random, [a, b]) => a + (b - a) * random()
 
@@ -149,51 +146,12 @@ function createNeedles(sim, field, rocks, random) {
   return mesh
 }
 
-function createSproutGeometry() {
-  const stem = new THREE.CylinderGeometry(0.003, 0.004, SPROUT_HEIGHT, 4).translate(0, SPROUT_HEIGHT / 2, 0)
-  const leaf = (side) => new THREE.CircleGeometry(0.025, 8)
-    .scale(1.6, 0.8, 1)
-    .translate(0.035, 0, 0)
-    .rotateX(-Math.PI / 2 + 0.35)
-    .rotateY(side * Math.PI / 2 + Math.PI / 2)
-    .translate(0, SPROUT_HEIGHT, 0)
-  const parts = [stem, leaf(1), leaf(-1)].map((part) => part.toNonIndexed())
-  const tints = [new THREE.Color('#8f9a55'), new THREE.Color('#5f8a2e'), new THREE.Color('#5f8a2e')]
-  parts.forEach((part, i) => {
-    part.deleteAttribute('uv')
-    const colors = new Float32Array(part.attributes.position.count * 3)
-    for (let k = 0; k < colors.length; k += 3) colors.set([tints[i].r, tints[i].g, tints[i].b], k)
-    part.setAttribute('color', new THREE.BufferAttribute(colors, 3))
-  })
-  return mergeGeometries(parts)
-}
-
-function createSprouts(sim, field, rocks, random) {
-  const spots = poissonPoints(random, SPROUT_MIN_DIST)
-    .filter(([x, z]) => !blocked(sim, x, z, 0) && !rocks.some((rock) => Math.hypot(x - rock.x, z - rock.z) < rock.r + 0.3))
-    .slice(0, Math.round(rangeOf(random, SPROUT_COUNT)))
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, envMapIntensity: 0.1, side: THREE.DoubleSide })
-  const mesh = new THREE.InstancedMesh(createSproutGeometry(), material, spots.length)
-  mesh.castShadow = true
-  const dummy = new THREE.Object3D()
-  spots.forEach(([x, z], i) => {
-    dummy.position.set(x, field.heightAt(x, z), z)
-    dummy.rotation.set((random() - 0.5) * 0.3, random() * Math.PI * 2, (random() - 0.5) * 0.3)
-    dummy.scale.setScalar(0.7 + 0.6 * random())
-    dummy.updateMatrix()
-    mesh.setMatrixAt(i, dummy.matrix)
-  })
-  return { mesh, spots }
-}
-
 export function createScatter(sim, field, seed) {
   const random = mulberry32(seed ^ 0x5ca77e5)
   const group = new THREE.Group()
   const { mesh, rocks } = createRocks(sim, field, random)
   const needles = createNeedles(sim, field, rocks, random)
-  const sprouts = createSprouts(sim, field, rocks, random)
-  group.add(mesh, needles, sprouts.mesh)
+  group.add(mesh, needles)
   const obstacles = rocks.map(({ x, z, r }) => ({ x: x / S, y: z / S, r: r / S }))
-  const occupied = [...rocks, ...sprouts.spots.map(([x, z]) => ({ x, z, r: 0 }))]
-  return { group, obstacles, occupied }
+  return { group, obstacles, occupied: rocks }
 }

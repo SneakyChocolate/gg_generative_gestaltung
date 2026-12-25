@@ -13,11 +13,10 @@ const WITHOUT_LIFE_CYCLE = { DAY_SECONDS: Infinity, C0: 0, C1: 0, C2: 0, MAX_AGE
 const angleOf = (point) => Math.atan2(point.y, point.x)
 const angleBetween = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)))
 
-function lineMean(field, angle, length, channel) {
+function lineMean(field, from, to, channel) {
   let sum = 0
   for (let k = 0; k <= 60; k++) {
-    const distance = (length * k) / 60
-    sum += sample(field, Math.cos(angle) * distance, Math.sin(angle) * distance, channel)
+    sum += sample(field, from.x + ((to.x - from.x) * k) / 60, from.y + ((to.y - from.y) * k) / 60, channel)
   }
   return sum / 61
 }
@@ -41,6 +40,9 @@ function nearestFullPallet(sim) {
   return sim.food.filter((pallet) => pallet.amount > 0).sort((a, b) => distanceToNest(a) - distanceToNest(b))[0]
 }
 
+const entranceFacing = ({ entrances }, point) => entrances.reduce((best, entrance) =>
+  (Math.hypot(entrance.x - point.x, entrance.y - point.y) < Math.hypot(best.x - point.x, best.y - point.y) ? entrance : best))
+
 let run
 
 before(() => {
@@ -52,8 +54,9 @@ before(() => {
     sim.stepMany(30)
     const pallet = nearestFullPallet(sim)
     const length = Math.hypot(pallet.x, pallet.y)
-    whiteToFood += lineMean(sim.field, angleOf(pallet), length, WHITE)
-    whiteToNothing += lineMean(sim.field, emptyAngle, length, WHITE)
+    const nothing = { x: length * Math.cos(emptyAngle), y: length * Math.sin(emptyAngle) }
+    whiteToFood += lineMean(sim.field, entranceFacing(sim.nest, pallet), pallet, WHITE)
+    whiteToNothing += lineMean(sim.field, entranceFacing(sim.nest, nothing), nothing, WHITE)
   }
   run = { sim, whiteToFood, whiteToNothing }
 })
@@ -70,7 +73,7 @@ test('white trail towards the nearest pallet is at least 3x stronger than toward
 function scoutAtPallet(scoutsCarry) {
   const sim = createSim({ ...PARAMS.s2, startCount: 0, scoutsCarry }, 1)
   const pallet = sim.food[0]
-  sim.agents.spawn({ x: pallet.x, y: pallet.y, job: VISION_SCOUT, gSight: 400, tSinceSource: 100 })
+  sim.agents.spawn({ x: pallet.x, y: pallet.y, job: VISION_SCOUT, gSight: 400, gSize: 1, tSinceSource: 100 })
   forage(sim, DT)
   return { sim, pallet }
 }
@@ -100,4 +103,39 @@ test('an empty pallet is full again after RESPAWN_MAX seconds, far ones at a new
   assert.deepEqual({ x: near.x, y: near.y }, nearBefore)
   assert.notDeepEqual({ x: far.x, y: far.y }, farBefore)
   assert.ok(Math.hypot(far.x - sim.nest.x, far.y - sim.nest.y) > 900)
+})
+
+const PORTER = 0
+
+for (const gSpeed of [60, 120]) {
+  test(`a carrier with speed ${gSpeed} enters through an entrance from any direction and delivers its whole load`, () => {
+    for (let k = 0; k < 24; k++) {
+      const angle = (k * Math.PI) / 12
+      const sim = createSim({ ...PARAMS.s2, ...WITHOUT_LIFE_CYCLE, startCount: 0 }, 1)
+      sim.agents.spawn({ x: 700 * Math.cos(angle), y: 700 * Math.sin(angle), heading: angle, job: PORTER, gSpeed, gSight: 400, gDrunk: 3.5, gSize: 1.2, carrying: 1, load: 1.2, energy: 60, maxAge: 1e9 })
+      let ticks = 0
+      while (sim.agents.carrying[0] && ticks < 1200) {
+        sim.step()
+        ticks++
+      }
+      assert.equal(sim.agents.inside[0], 1, `direction ${k}, ${ticks} ticks`)
+      assert.ok(Math.abs(sim.nest.stock - 1.2) < 1e-6)
+      assert.equal(sim.agents.load[0], 0)
+    }
+  })
+}
+
+test('a large porter takes more than a small one and no food is created', () => {
+  const loadOf = (gSize) => {
+    const sim = createSim({ ...PARAMS.s2, startCount: 0 }, 1)
+    const pallet = sim.food[0]
+    sim.agents.spawn({ x: pallet.x, y: pallet.y, job: PORTER, gSight: 400, gSize, energy: 64 })
+    const before = pallet.amount
+    sim.agents.energy[0] = PARAMS.s2.E_REPRO - 0.1
+    forage(sim, DT)
+    const eaten = sim.agents.energy[0] > PARAMS.s2.E_REPRO ? gSize : 0
+    assert.ok(Math.abs(before - pallet.amount - eaten - sim.agents.load[0]) < 1e-5)
+    return sim.agents.load[0]
+  }
+  assert.ok(loadOf(1.2) > loadOf(0.8))
 })

@@ -13,6 +13,7 @@ export function createStats() {
     meanSight: [],
     meanDrunk: [],
     meanSize: [],
+    meanNeutral: [],
     jobs: [],
     birthsToday: 0,
     deathsToday: 0,
@@ -35,6 +36,10 @@ export function recordDay(sim) {
     for (let i = 0; i < agents.count; i++) sum += agents[field][i]
     stats[MEAN_KEYS[gene]].push(agents.count ? sum / agents.count : NaN)
   }
+
+  let neutral = 0
+  for (let i = 0; i < agents.count; i++) neutral += agents.gNeutral[i]
+  stats.meanNeutral.push(agents.count ? neutral / agents.count : NaN)
 
   const jobs = new Array(JOB_COUNT).fill(0)
   for (let i = 0; i < agents.count; i++) jobs[agents.job[i]]++

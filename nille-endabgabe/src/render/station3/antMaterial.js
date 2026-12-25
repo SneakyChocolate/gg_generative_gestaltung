@@ -65,7 +65,7 @@ attribute float aLimb;
 attribute vec3 aPivot;
 attribute vec4 aState;
 attribute vec4 aForm;
-attribute float aGaster;
+attribute vec4 aBend;
 uniform float uTime;
 uniform vec3 uTrochanters[6];
 uniform vec3 uKnees[6];
@@ -79,6 +79,7 @@ uniform vec3 uNeck;
 
 bool isPart(int part) { return int(aPart + 0.5) == part; }
 bool isCrumb() { return isPart(${PART.crumb}); }
+bool isHeadPart() { return isPart(${PART.head}) || isPart(${PART.eye}) || isPart(${PART.mandible}) || isCrumb() || aLimb > 5.5; }
 bool isCarriedSeed() { return isCrumb() && aState.w > 1.5; }
 
 vec3 turnBetween(vec3 v, vec3 from, vec3 to) {
@@ -169,15 +170,23 @@ void poseAntenna(inout vec3 p, inout vec3 n) {
   n = turnAround(n, vec3(0.0, 1.0, 0.0), yaw);
 }
 
+void turnJoint(inout vec3 p, inout vec3 n, vec3 joint, float yaw, float pitch) {
+  p = joint + turnAround(turnAround(p - joint, vec3(0.0, 0.0, 1.0), pitch), vec3(0.0, 1.0, 0.0), yaw);
+  n = turnAround(turnAround(n, vec3(0.0, 0.0, 1.0), pitch), vec3(0.0, 1.0, 0.0), yaw);
+}
+
 void shapeBody(inout vec3 p, inout vec3 n) {
   if (isPart(${PART.gaster})) {
     float lift = -${glsl(GASTER_LIFT)} * max(0.0, 1.0 - legScale);
-    p = aPivot + turnAround(p - aPivot, vec3(0.0, 0.0, 1.0), lift) * aGaster;
+    p = aPivot + turnAround(p - aPivot, vec3(0.0, 0.0, 1.0), lift) * aBend.x;
     n = turnAround(n, vec3(0.0, 0.0, 1.0), lift);
+    turnJoint(p, n, aPivot, aBend.z, -aBend.w);
   }
+  if (isPart(${PART.petiole})) turnJoint(p, n, aPivot, 0.4 * aBend.z, 0.0);
   if (isPart(${PART.eye})) p = aPivot + (p - aPivot) * eyeScale;
   if (isPart(${PART.head}) || isPart(${PART.eye}) || isPart(${PART.mandible})) p = uNeck + (p - uNeck) * headScale;
   if (isCrumb() || aLimb > 5.5) p += (aPivot - uNeck) * (headScale - 1.0);
+  if (isHeadPart()) turnJoint(p, n, uNeck, -aBend.y, 0.0);
 }
 
 void poseAnt(inout vec3 p, inout vec3 n) {

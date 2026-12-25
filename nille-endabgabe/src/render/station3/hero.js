@@ -187,7 +187,7 @@ export function createHero(crowd, heightAt, renderer) {
   }
 
   function pose(elapsed, time, camera) {
-    const { walker, position, up, forward, side, phase } = last
+    const { walker, position, up, forward, side, phase, head, yaw, pitch } = last
     const length = ANT_LENGTH * walker.form.size
     holder.matrix.makeBasis(forward, up, side)
     studio.place(length, position, camera)
@@ -201,6 +201,7 @@ export function createHero(crowd, heightAt, renderer) {
       stride: STANCE_TRAVEL * STUDIO_LENGTH * walker.form.legs,
       time,
       seed: walker.seed,
+      bend: { head, yaw, pitch },
       heightAt,
       grounding: smoothstep(0, GROUNDING_SECONDS, shownSeconds),
       dead: smoothstep(0, COLLAPSE_SECONDS, deadSeconds),

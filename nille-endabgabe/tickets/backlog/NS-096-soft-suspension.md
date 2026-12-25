@@ -1,0 +1,39 @@
+# NS-096 The body rides softly over bumps
+
+Milestone: M6 · Category: render-s3 · Priority: P2 · Size: M · Assignee: agent · Depends on: NS-095
+
+## Goal
+
+On rough ground the feet follow every crumb while the body glides over them, carried by elastic legs.
+
+## Context
+
+`readPose()` in `crowd.js` puts the whole ant on the terrain normal of its current spot. At each crumb the body tips at once, like a toy on wheels.
+
+Careful with the amount: measurements on the wood ant *Formica polyctena* show only small vertical body movement during walking. Elastic here means damped, **not** bouncing.
+
+## Implementation
+
+1. Per walker: two damped springs (code from NS-095) for the body height and the up vector, critically damped, `ζ = 1`.
+2. Hero: feet already stand on `heightAt`, so only the body needs the softened pose. The IK then bends the legs by itself.
+3. Near level: pass the difference between soft and hard height to the shader and add it in `swayed()`, which moves the trochanters and leaves the feet on the ground. The far level does not need it.
+4. An ant with food carries its body slightly lower, head down a little.
+5. Limit the offset so that legs are never overstretched, including the shortest leg gene (0.7).
+
+## Files
+
+Changed: `src/render/station3/crowd.js`, `antMaterial.js`, `hero.js`, `hero/ant-v2.js`.
+
+## Done when
+
+- [ ] Side view video over rough soil, before and after
+- [ ] Planted feet stay on the terrain as in NS-039 (95th percentile 0.000 units)
+- [ ] Body never touches the soil, checked with leg gene at minimum
+
+## Sources
+
+- Level locomotion in wood ants. Journal of Experimental Biology 217(13), 2358 (2014). <https://cob.silverchair.com/jeb/article-split/217/13/2358/12278/Level-locomotion-in-wood-ants-evidence-for>
+
+## Note 25.12.2026
+
+The soft tilt (step 1, up vector) is already in, done with NS-095. Open: soft body height and the lower posture with food.

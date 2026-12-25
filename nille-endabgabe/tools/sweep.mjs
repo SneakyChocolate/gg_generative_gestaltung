@@ -7,12 +7,16 @@ import { GENE_FIELDS } from '../src/sim/agents.js';
 import { MEAN_KEYS } from '../src/sim/stats.js';
 import { worldOf } from '../src/sim/world.js';
 
-const GENES = Object.keys(GENE_FIELDS);
+const FIELDS = { ...GENE_FIELDS, neutral: 'gNeutral' };
+const MEANS = { ...MEAN_KEYS, neutral: 'meanNeutral' };
+const GENES = Object.keys(FIELDS);
 const SHIFT_THRESHOLD = 0.1;
+
+const rangeOf = ({ genes }, gene) => (gene in genes ? genes[gene][1] - genes[gene][0] : 1);
 
 function meanGenes(agents) {
   return GENES.map((gene) => {
-    const values = agents[GENE_FIELDS[gene]];
+    const values = agents[FIELDS[gene]];
     let sum = 0;
     for (let i = 0; i < agents.count; i++) sum += values[i];
     return sum / agents.count;
@@ -37,7 +41,7 @@ async function runOne({ station, overrides, seed, days, extinctBy, world, rocks 
   while (sim.clock.day < days && sim.agents.count > 0) sim.stepMany(ticksPerDay);
   const { population, deaths, starved } = sim.stats;
   const lastAliveDay = population.findLastIndex((count) => count > 0);
-  const endMeans = GENES.map((gene) => sim.stats[MEAN_KEYS[gene]][lastAliveDay] ?? NaN);
+  const endMeans = GENES.map((gene) => sim.stats[MEANS[gene]][lastAliveDay] ?? NaN);
   const sum = (values) => values.reduce((total, value) => total + value, 0);
   return {
     survived: sim.agents.count > 0,
@@ -47,7 +51,7 @@ async function runOne({ station, overrides, seed, days, extinctBy, world, rocks 
     maxPopulation: Math.max(...population),
     starved: sum(starved),
     oldAge: sum(deaths) - sum(starved),
-    shifts: GENES.map((gene, k) => (endMeans[k] - startMeans[k]) / (params.genes[gene][1] - params.genes[gene][0])),
+    shifts: GENES.map((gene, k) => (endMeans[k] - startMeans[k]) / rangeOf(params, gene)),
   };
 }
 
@@ -121,6 +125,12 @@ if (!isMainThread) {
     ].join(' '));
   });
   if (values.world) {
+    console.log(`min to max: ${GENES.map((gene, k) => {
+      const shifts = results[0].filter((run) => run.survived).map((run) => run.shifts[k]);
+      const middle = mean(shifts);
+      const spread = Math.sqrt(mean(shifts.map((shift) => (shift - middle) ** 2)));
+      return `${gene} ${percent(Math.min(...shifts))} to ${percent(Math.max(...shifts))}, mean ${percent(middle)}, sd ${percent(spread)}`;
+    }).join(' | ')}`);
     console.log(`seed foodFar NIGHT   C1  alive  max   ${GENES.map((gene) => `d${gene}`.padStart(7)).join('')}`);
     results[0].forEach((run, i) => {
       const { foodFar, NIGHT_FRACTION, C1 } = worldOf(seeds[i], PARAMS[values.station]);

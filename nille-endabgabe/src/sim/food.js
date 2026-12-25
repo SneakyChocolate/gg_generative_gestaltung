@@ -13,6 +13,8 @@ const FOOD_MARK = 2
 const NEAR_PALLET_DISTANCE = 600
 const FAR_PALLET_MIN_DISTANCE = 900
 const CONTACT_DISTANCE = 30
+const ENTRY_DISTANCE = 17
+const SECONDS_TO_COME_OUT = 0.5
 
 function farPosition(rng, params, nest) {
   const half = params.worldSize / 2
@@ -71,11 +73,41 @@ function nearestPallet(food, x, y, maxDistance) {
   return nearest
 }
 
+function nearestEntrance({ entrances }, x, y) {
+  let nearest = null
+  let nearestSquared = Infinity
+  for (const entrance of entrances) {
+    const squared = (entrance.x - x) ** 2 + (entrance.y - y) ** 2
+    if (squared < nearestSquared) {
+      nearest = entrance
+      nearestSquared = squared
+    }
+  }
+  return nearest
+}
+
+function deliver({ agents, nest }, i) {
+  nest.stock += agents.load[i]
+  agents.carrying[i] = agents.load[i] = 0
+}
+
+function rest(sim, i, dt) {
+  const { agents, params, rng, nest, target } = sim
+  target.active[i] = agents.tSinceSource[i] = 0
+  if (sim.clock.isNight || agents.energy[i] >= params.E_REPRO || rng() > dt / SECONDS_TO_COME_OUT) return
+  agents.inside[i] = 0
+  agents.heading[i] = Math.atan2(agents.y[i] - nest.y, agents.x[i] - nest.x) + 0.6 * rng.gauss()
+}
+
 export function forage(sim, dt) {
   const { agents, food, nest, field, params, target } = sim
   const night = sim.clock.isNight
   regrowFood(sim, sim.clock.tick * dt)
   for (let i = 0; i < agents.count; i++) {
+    if (agents.inside[i]) {
+      rest(sim, i, dt)
+      continue
+    }
     agents.tSinceSource[i] += dt
     const x = agents.x[i]
     const y = agents.y[i]
@@ -83,30 +115,32 @@ export function forage(sim, dt) {
     const sight = agents.gSight[i] * (agents.job[i] === VISION_SCOUT ? params.visionScoutBoost : 1)
     const hungry = agents.energy[i] <= params.E_MAX - params.FOOD_ENERGY
     const nestDistance = Math.hypot(nest.x - x, nest.y - y)
+    const home = nearestEntrance(nest, x, y) ?? nest
+    const atDoor = home !== nest && Math.hypot(home.x - x, home.y - y) < ENTRY_DISTANCE
     let seek = null
 
     if (agents.carrying[i]) {
-      if (nestDistance < nest.radius) {
-        nest.stock += 1
-        agents.carrying[i] = 0
+      if (home === nest && nestDistance < nest.radius) {
+        deliver(sim, i)
         agents.heading[i] += Math.PI
         agents.tSinceSource[i] = 0
       } else {
-        seek = nest
+        seek = home
       }
     } else if (agents.energy[i] >= params.E_REPRO) {
-      seek = nest
+      seek = home
     } else if (!night && (canCarry || hungry)) {
       const pallet = nearestPallet(food, x, y, sight)
       if (pallet && Math.hypot(pallet.x - x, pallet.y - y) < CONTACT_DISTANCE) {
         if (hungry) {
-          pallet.amount -= 1
-          agents.energy[i] = Math.min(params.E_MAX, agents.energy[i] + params.FOOD_ENERGY)
+          pallet.amount -= Math.min(pallet.amount, agents.gSize[i] ** params.LOAD_EXPONENT)
+          agents.energy[i] = Math.min(params.E_MAX, agents.energy[i] + params.FOOD_ENERGY * agents.gSize[i] ** params.LOAD_EXPONENT)
         }
         if (!canCarry) {
           deposit(field, x, y, FOOD_MARK, 1)
         } else if (pallet.amount > 0) {
-          pallet.amount -= 1
+          agents.load[i] = Math.min(pallet.amount, agents.gSize[i] ** params.LOAD_EXPONENT)
+          pallet.amount -= agents.load[i]
           agents.carrying[i] = 1
           agents.heading[i] += Math.PI
         }
@@ -116,8 +150,14 @@ export function forage(sim, dt) {
       }
     }
 
-    if (night && nestDistance < sight) seek = nest
+    if (night && nestDistance < sight) seek = home
+    if (seek === home && atDoor) {
+      deliver(sim, i)
+      agents.inside[i] = 1
+      seek = null
+    }
     target.active[i] = seek ? 1 : 0
+    target.arriving[i] = seek === home && home !== nest ? 1 : 0
     if (seek) {
       target.x[i] = seek.x
       target.y[i] = seek.y

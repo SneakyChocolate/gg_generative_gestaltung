@@ -154,15 +154,17 @@ export function create(scene, sim, origin) {
   }
 
   function updateAgents() {
-    const { count, x, y, job, carrying } = sim.agents
+    const { count, x, y, job, carrying, inside } = sim.agents
     let carriers = 0
+    let visible = 0
     for (let i = 0; i < count; i++) {
+      if (inside[i]) continue
       matrix.makeTranslation(x[i] * S, 0, y[i] * S)
-      agents.setMatrixAt(i, matrix)
-      agents.setColorAt(i, JOB_COLORS[job[i]])
+      agents.setMatrixAt(visible, matrix)
+      agents.setColorAt(visible++, JOB_COLORS[job[i]])
       if (carrying[i]) carried.setMatrixAt(carriers++, matrix)
     }
-    agents.count = count
+    agents.count = visible
     carried.count = carriers
     agents.instanceMatrix.needsUpdate = true
     agents.instanceColor.needsUpdate = true

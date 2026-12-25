@@ -21,6 +21,10 @@ const DT = 1 / SIM_HZ
 const MAX_STEPS_PER_FRAME = 4
 const STATION_1_ORIGIN = new THREE.Vector3(-40, 0, 0)
 const COLONY_ORIGIN = new THREE.Vector3(0, 0, 0)
+const PIXEL_RATIOS = [1.5, 1.25, 1]
+const SLOW_FRAME = 1 / 57
+const LONGEST_COUNTED_FRAME = 0.1
+const FRAME_SMOOTHING = 0.03
 const RESTART_DELAY_TICKS = 3 * SIM_HZ
 const WARMUP_FACTOR = 12
 const WARMUP_DAYS = 32
@@ -33,7 +37,7 @@ const seed = seedParam !== null ? Number(seedParam) >>> 0 : randomSeed()
 logSeed(seed)
 
 const renderer = new THREE.WebGLRenderer({ antialias: true })
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5))
+renderer.setPixelRatio(Math.min(devicePixelRatio, PIXEL_RATIOS[0]))
 renderer.setSize(innerWidth, innerHeight)
 document.body.appendChild(renderer.domElement)
 
@@ -207,10 +211,22 @@ addEventListener('resize', () => {
   post.setSize()
 })
 
+let frameSeconds = 0
+function keepFluid(elapsed) {
+  if (elapsed <= 0 || elapsed > LONGEST_COUNTED_FRAME) return
+  frameSeconds += (elapsed - frameSeconds) * FRAME_SMOOTHING
+  const lower = PIXEL_RATIOS.find((ratio) => ratio < renderer.getPixelRatio())
+  if (frameSeconds < SLOW_FRAME || !lower) return
+  renderer.setPixelRatio(lower)
+  post.setSize()
+  frameSeconds = 0
+}
+
 let accumulator = 0
 let lastTime = null
 renderer.setAnimationLoop((now) => {
   const time = now / 1000
+  keepFluid(time - (lastTime ?? time))
   const elapsed = Math.min(time - (lastTime ?? time), MAX_STEPS_PER_FRAME * DT)
   accumulator += elapsed
   lastTime = time

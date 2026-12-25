@@ -18,9 +18,9 @@ test('after 5 days every daily array has 5 entries', () => {
 })
 
 test('population changes by births minus deaths each day', () => {
-  const { stats } = simAfterDays(5)
+  const { stats } = simAfterDays(9)
   assert.equal(stats.population[0], PARAMS.s2.startCount + stats.births[0] - stats.deaths[0])
-  for (let d = 1; d < 5; d++) {
+  for (let d = 1; d < 9; d++) {
     assert.equal(stats.population[d], stats.population[d - 1] + stats.births[d] - stats.deaths[d], `day ${d}`)
     assert.ok(stats.starved[d] <= stats.deaths[d])
   }

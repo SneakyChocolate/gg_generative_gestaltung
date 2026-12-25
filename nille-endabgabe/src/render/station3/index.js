@@ -2,8 +2,9 @@ import * as THREE from 'three'
 import { createHeightField, createTerrainMesh } from './terrain.js'
 import { createScatter } from './scatter.js'
 import { createClods } from './clods.js'
-import { createNest } from './nest.js'
+import { createNest, needleHeight } from './nest.js'
 import { createSurroundings } from './surroundings.js'
+import { setBreeze, swayInBreeze } from './plants.js'
 import { createSoilMaterial, paintSoil } from './soilMaterial.js'
 import { createCrowd } from './crowd.js'
 import { createFood } from './food.js'
@@ -57,15 +58,17 @@ export function create(scene, sim, origin, seed, renderer) {
   const nest = createNest(field, seed)
   group.add(scatter.group, clods, nest, surroundings.group)
 
-  const crowd = createCrowd(sim, heightAt)
+  const footingAt = (x, z) => heightAt(x, z) + needleHeight(x, z)
+  const crowd = createCrowd(sim, footingAt)
   group.add(crowd.group)
-  const hero = createHero(crowd, heightAt, renderer)
+  const hero = createHero(crowd, footingAt, renderer)
   group.add(hero.group)
   const ancestors = createAncestors(sim, heightAt, renderer, crowd.clearing)
   group.add(ancestors.group)
   const food = createFood(sim, heightAt)
   group.add(food.group)
   for (const thing of [scatter.group, clods, nest, food.group, ...surroundings.things]) morph.scaleWithWave(thing)
+  surroundings.plants.forEach(swayInBreeze)
 
   let trailsUploadedAt = -Infinity
   let changedAt = -Infinity
@@ -110,6 +113,7 @@ export function create(scene, sim, origin, seed, renderer) {
       ancestors.update(time, camera, hero.building)
       crowd.update(alpha, time, camera, hero)
       food.update(time)
+      setBreeze(time)
     },
   }
 }

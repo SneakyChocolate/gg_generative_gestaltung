@@ -1,8 +1,10 @@
 // Dome profile h(r) from ticket NS-085
 import * as THREE from 'three'
+import { ENTRANCES as SIM_ENTRANCES } from '../../sim/params.js'
 import { mulberry32, noise2, smoothstep } from './noise.js'
 import { createNeedleMesh, layNeedle } from './scatter.js'
 
+const S = 30 / 4000
 const RADIUS = 2.25
 const HEIGHT = 0.8
 const BUMP = 0.05
@@ -14,14 +16,8 @@ const polar = (degrees, distance) => ({
 })
 const MAIN_DIRECTION = 125
 const MAIN_FACING = polar(MAIN_DIRECTION, 1)
-export const MAIN_ENTRANCE = { ...polar(MAIN_DIRECTION, 1.5), radius: 0.26 }
-export const ENTRANCES = [
-  MAIN_ENTRANCE,
-  { ...polar(70, 1.05), radius: 0.14 },
-  { ...polar(5, 1.4), radius: 0.13 },
-  { ...polar(185, 1.2), radius: 0.14 },
-  { ...polar(275, 1.3), radius: 0.13 },
-]
+export const ENTRANCES = SIM_ENTRANCES.map(({ x, y, r }) => ({ x: x * S, z: y * S, radius: r * S }))
+export const [MAIN_ENTRANCE] = ENTRANCES
 const HOLLOW_REACH = 1.5
 const HOLLOW_DEPTH = 0.5
 
@@ -34,6 +30,7 @@ const NEEDLE_DISORDER = 1.1
 const NEEDLE_STRETCH = [0.45, 1.1]
 const NEEDLE_THICKNESS = [0.5, 0.9]
 const NEEDLE_LIFT = 0.02
+const NEEDLE_COVER = 0.024
 const NEEDLE_COLORS = ['#4a2a16', '#7a4a24', '#a8743a', '#c79a5c'].map((hex) => new THREE.Color(hex))
 const FRAME_NEEDLES_PER_RADIUS = 160
 const CRUMB_COUNT = 900
@@ -41,11 +38,8 @@ const CRUMB_SIZE = [0.008, 0.026]
 const CRUMB_COLORS = ['#2e2018', '#5a3a22', '#6b5038', '#806a4c'].map((hex) => new THREE.Color(hex))
 
 const ENTRANCE_FADE = [0.1, 0.3]
-const HOME_FADE = 0.35
-const NIGHT_GUARDS = 0.04
 const DUSK = 0.15
 const DAWN = 0.12
-const GOLDEN_RATIO = 0.618034
 
 function flatSpotDistance(x, z) {
   const dx = x - FLAT_SPOT.x
@@ -77,14 +71,13 @@ export function nightness({ dayProgress }, { NIGHT_FRACTION }) {
   return dayProgress < DAWN ? smoothstep(DAWN, 0, dayProgress) : smoothstep(nightfall, nightfall + DUSK, dayProgress)
 }
 
-export function antVisibility(id, x, z, night) {
-  const r = Math.hypot(x, z)
-  if (r > RADIUS) return 1
-  const rank = (id * GOLDEN_RATIO) % 1
-  const dayHome = RADIUS * Math.sqrt(rank)
-  const byDay = smoothstep(dayHome - HOME_FADE, dayHome, r)
-  const byNight = rank < NIGHT_GUARDS ? byDay : smoothstep(RADIUS - HOME_FADE, RADIUS, r)
-  let visibility = byDay + (byNight - byDay) * night
+export function needleHeight(x, z) {
+  const cover = smoothstep(NEEDLE_SPREAD, 0.8 * RADIUS, Math.hypot(x, z))
+  return cover > 0 ? NEEDLE_COVER * cover * (1 - flatness(x, z)) * antVisibility(x, z) : 0
+}
+
+export function antVisibility(x, z) {
+  let visibility = 1
   for (const entrance of ENTRANCES) visibility *= smoothstep(...ENTRANCE_FADE, Math.hypot(x - entrance.x, z - entrance.z))
   return visibility
 }

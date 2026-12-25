@@ -7,8 +7,8 @@ import { CopyShader } from 'three/addons/shaders/CopyShader.js'
 
 const APERTURE_MAX = 0.02
 const MAX_BLUR = 0.012
-const TAPS = 64
-const AO = { radius: 0.1, distanceExponent: 1.5, thickness: 0.1, scale: 1 }
+const TAPS = 40
+const AO = { radius: 0.1, distanceExponent: 1.5, thickness: 0.1, scale: 1, samples: 10 }
 const AO_INTENSITY = 0.7
 const AO_HEIGHT = [1.5, 5]
 const BLOOM = { strength: 0.12, radius: 0.35, threshold: 0.85 }
@@ -71,6 +71,7 @@ export function createPost(renderer, scene, camera) {
   const gtao = new GTAOPass(scene, camera)
   gtao.setGBuffer(sceneTarget.depthTexture)
   gtao.updateGtaoMaterial(AO)
+  gtao.updatePdMaterial({ samples: 8 })
   const bloomPass = new UnrealBloomPass(new THREE.Vector2(1, 1), BLOOM.strength, BLOOM.radius, BLOOM.threshold)
 
   const lens = new THREE.ShaderMaterial({

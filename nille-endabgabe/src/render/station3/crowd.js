@@ -1,8 +1,9 @@
 import * as THREE from 'three'
 import { bakeAnt } from './bakeAnt.js'
 import { createAntMaterials, STRIDE } from './antMaterial.js'
-import { antVisibility, FLAT_SPOT, nightness } from './nest.js'
+import { antVisibility, FLAT_SPOT } from './nest.js'
 import { nearestFoodKind } from './food.js'
+import { bendStep, createBend } from './bend.js'
 import { formOf, gasterOf } from './phenotype.js'
 import * as morph from '../morph.js'
 
@@ -15,6 +16,8 @@ const NEAR_ENTER = 3
 const NEAR_LEAVE = 3.5
 const LONGEST_VISIBLE_GAP = 4
 const HEADING_FOLLOW = 0.4
+const TILT_FOLLOW = 0.45
+const SIM_HZ = 30
 const GASTER_FOLLOW = 0.05
 const GOLDEN_RATIO = 0.618034
 const CLEARING_RADIUS = 0.45
@@ -22,7 +25,7 @@ const CLEARING_RADIUS = 0.45
 const mix = (a, b, t) => a + (b - a) * t
 const turnTo = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from))
 
-const createPose = () => ({ position: new THREE.Vector3(), up: new THREE.Vector3(), heading: 0, odometer: 0, scale: 0 })
+const createPose = () => ({ position: new THREE.Vector3(), up: new THREE.Vector3(), heading: 0, odometer: 0, scale: 0, head: 0, yaw: 0, pitch: 0 })
 
 function blendPose(target, from, to, t) {
   target.position.lerpVectors(from.position, to.position, t)
@@ -30,6 +33,9 @@ function blendPose(target, from, to, t) {
   target.heading = from.heading + turnTo(from.heading, to.heading) * t
   target.odometer = mix(from.odometer, to.odometer, t)
   target.scale = mix(from.scale, to.scale, t)
+  target.head = mix(from.head, to.head, t)
+  target.yaw = mix(from.yaw, to.yaw, t)
+  target.pitch = mix(from.pitch, to.pitch, t)
   return target
 }
 
@@ -45,12 +51,12 @@ function createLevel(geometry, material, shadow, capacity) {
   mesh.customDepthMaterial = shadow
   mesh.castShadow = true
   mesh.receiveShadow = true
-  return { mesh, state: perAnt('aState', 4), form: perAnt('aForm', 4), gaster: perAnt('aGaster', 1) }
+  return { mesh, state: perAnt('aState', 4), form: perAnt('aForm', 4), bend: perAnt('aBend', 4) }
 }
 
-function upload({ mesh, state, form, gaster }) {
+function upload({ mesh, state, form, bend }) {
   if (mesh.count === 0) return
-  for (const attribute of [mesh.instanceMatrix, state, form, gaster]) {
+  for (const attribute of [mesh.instanceMatrix, state, form, bend]) {
     attribute.clearUpdateRanges()
     attribute.addUpdateRange(0, mesh.count * attribute.itemSize)
     attribute.needsUpdate = true
@@ -77,8 +83,8 @@ export function createCrowd(sim, heightAt) {
   const enlarge = { value: 0 }
   let renderedTick = -Infinity
 
-  function readPose(pose, i, night) {
-    const { id, x, y, heading, odometer, gSize } = sim.agents
+  function readPose(pose, i) {
+    const { x, y, heading, odometer, gSize, inside } = sim.agents
     const e = NORMAL_STEP
     let px = x[i] * S
     let pz = y[i] * S
@@ -98,7 +104,18 @@ export function createCrowd(sim, heightAt) {
     pose.up.set(back - front, 2 * e, left - right).normalize()
     pose.heading = heading[i]
     pose.odometer = odometer[i]
-    pose.scale = ANT_LENGTH * gSize[i] * antVisibility(id[i], px, pz, night)
+    pose.scale = ANT_LENGTH * gSize[i] * (inside[i] ? 0 : antVisibility(px, pz))
+  }
+
+  const climbOf = ({ up, heading }) => -(up.x * Math.cos(heading) + up.z * Math.sin(heading))
+
+  function bendBody({ bend, from, to }, gap) {
+    const turnRate = turnTo(from.heading, to.heading) * SIM_HZ / gap
+    const pitchRate = (climbOf(to) - climbOf(from)) * SIM_HZ / gap
+    for (let step = 0; step < gap; step++) bendStep(bend, turnRate, pitchRate)
+    to.head = bend.head
+    to.yaw = bend.yaw
+    to.pitch = bend.pitch
   }
 
   function followTick() {
@@ -109,19 +126,22 @@ export function createCrowd(sim, heightAt) {
     if (gap < 0 || gap > LONGEST_VISIBLE_GAP) walkers.clear()
     const { count, id, x, y, energy, gSpeed, gSight, gDrunk, gSize, job, carrying } = sim.agents
     const { genes, E_MAX } = sim.params
-    const night = nightness(sim.clock, sim.params)
     for (let i = 0; i < count; i++) {
       const gaster = gasterOf(energy[i], E_MAX)
       let walker = walkers.get(id[i])
       const isNew = !walker
       if (isNew) {
         const form = formOf({ speed: gSpeed[i], sight: gSight[i], drunk: gDrunk[i], size: gSize[i] }, genes)
-        walker = { from: createPose(), to: createPose(), isNear: false, carried: 0, form, gaster, strideLength: STRIDE * ANT_LENGTH * form.size * form.legs, job: job[i], seed: (id[i] * GOLDEN_RATIO) % 1 }
+        walker = { from: createPose(), to: createPose(), isNear: false, carried: 0, bend: createBend(), form, gaster, strideLength: STRIDE * ANT_LENGTH * form.size * form.legs, job: job[i], seed: (id[i] * GOLDEN_RATIO) % 1 }
         walkers.set(id[i], walker)
       }
       [walker.from, walker.to] = [walker.to, walker.from]
-      readPose(walker.to, i, night)
-      if (!isNew) walker.to.heading = walker.from.heading + turnTo(walker.from.heading, walker.to.heading) * HEADING_FOLLOW
+      readPose(walker.to, i)
+      if (!isNew) {
+        walker.to.heading = walker.from.heading + turnTo(walker.from.heading, walker.to.heading) * HEADING_FOLLOW
+        walker.to.up.lerpVectors(walker.from.up, walker.to.up, TILT_FOLLOW).normalize()
+        bendBody(walker, gap)
+      }
       blendPose(walker.from, isNew ? walker.to : walker.from, walker.to, 1 - 1 / gap)
       walker.gaster = mix(walker.gaster, gaster, GASTER_FOLLOW)
       if (!carrying[i]) walker.carried = 0
@@ -132,26 +152,26 @@ export function createCrowd(sim, heightAt) {
   }
 
   function placeAt(walker, alpha) {
-    const { position, up, heading, odometer, scale: length } = blendPose(shown, walker.from, walker.to, alpha)
+    const { position, up, heading, odometer, scale: length, head, yaw, pitch } = blendPose(shown, walker.from, walker.to, alpha)
     const wave = morph.weight(position.x, position.z)
     position.y *= wave
     up.normalize()
     forward.set(Math.cos(heading), 0, Math.sin(heading))
     forward.addScaledVector(up, -forward.dot(up)).normalize()
     side.crossVectors(forward, up)
-    return { position, up, forward, side, wave, length, phase: ((odometer * S) / walker.strideLength) % 1 }
+    return { position, up, forward, side, wave, length, head, yaw, pitch, phase: ((odometer * S) / walker.strideLength) % 1 }
   }
 
   function draw(walker, alpha, cameraPosition, isHero) {
-    const { position, up, wave, length: visibleLength, phase } = placeAt(walker, alpha)
+    const { position, up, wave, length: visibleLength, phase, head, yaw, pitch } = placeAt(walker, alpha)
     const length = isHero ? ANT_LENGTH * walker.form.size : visibleLength
     walker.isNear = position.distanceTo(cameraPosition) < (walker.isNear ? NEAR_LEAVE : NEAR_ENTER)
-    const { mesh, state, form, gaster } = walker.isNear ? near : crowd
-    const { legs, antennae, eyes, head } = walker.form
+    const { mesh, state, form, bend } = walker.isNear ? near : crowd
+    const { legs, antennae, eyes, head: headScale } = walker.form
     mesh.setMatrixAt(mesh.count, matrix.makeBasis(forward, up, side).scale(scale.setScalar(length * morph.pop(wave) * (1 + (SPLIT_SCALE - 1) * enlarge.value))).setPosition(position))
     state.setXYZW(mesh.count, phase, walker.seed, walker.job, walker.carried)
-    form.setXYZW(mesh.count, legs, antennae, eyes, head)
-    gaster.setX(mesh.count, walker.gaster)
+    form.setXYZW(mesh.count, legs, antennae, eyes, headScale)
+    bend.setXYZW(mesh.count, walker.gaster, head, yaw, pitch)
     mesh.count++
   }
 

@@ -1,3 +1,17 @@
+const entrance = (degrees, distance, r) => ({
+  x: distance * Math.cos((degrees * Math.PI) / 180),
+  y: distance * Math.sin((degrees * Math.PI) / 180),
+  r,
+})
+
+export const ENTRANCES = [
+  entrance(125, 200, 104 / 3),
+  entrance(70, 140, 56 / 3),
+  entrance(5, 560 / 3, 52 / 3),
+  entrance(185, 160, 56 / 3),
+  entrance(275, 520 / 3, 52 / 3),
+]
+
 const shared = {
   capacity: 5000,
   worldSize: 4000,
@@ -19,6 +33,10 @@ const shared = {
   RESPAWN_MAX: 60,
   scoutsCarry: false,
   obstacles: [],
+  entrances: [],
+  keepsApart: false,
+  LOAD_EXPONENT: 0,
+  LOAD_COST: 0,
   E_MAX: 100,
   E_START: 60,
   FOOD_ENERGY: 35,
@@ -62,5 +80,5 @@ export const PARAMS = {
       [0, 0, 0],
     ],
   }),
-  s2: station({ startCount: 500 }),
+  s2: station({ startCount: 500, entrances: ENTRANCES, keepsApart: true, LOAD_EXPONENT: 1, LOAD_COST: 0.3 }),
 }

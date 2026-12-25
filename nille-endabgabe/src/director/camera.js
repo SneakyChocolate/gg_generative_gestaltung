@@ -22,6 +22,7 @@ const FOOD_HEIGHT = 0.5
 const SETTLE_RATE = 1.5
 const FOOD_REACH = 0.35
 const PAIR_LIFT_FADE = [1, 3]
+const HERO_SPACE = 110
 const HERO_NEST_DISTANCE = 6.5
 const HERO_LIFE_SECONDS = 55
 const HERO_YOUNG_DAYS = 2
@@ -74,9 +75,14 @@ export function createDirector(camera, { keyframes, sim, world, onEvent, onBlack
   }
 
   function chooseHero(alpha, near) {
-    const { count, id, x, y, heading, energy, age, maxAge, job, carrying } = sim.agents
+    const { count, id, x, y, heading, energy, age, maxAge, job, carrying, inside } = sim.agents
     const { genes, DAY_SECONDS } = sim.params
     let best = null
+    const neighborsOf = (i) => {
+      let neighbors = 0
+      for (let j = 0; j < count; j++) if (!inside[j] && Math.hypot(x[j] - x[i], y[j] - y[i]) < HERO_SPACE) neighbors++
+      return neighbors - 1
+    }
     for (let i = 0; i < count; i++) {
       const pose = world.antPose(id[i], alpha)
       if (!pose?.visible) continue
@@ -86,6 +92,7 @@ export function createDirector(camera, { keyframes, sim, world, onEvent, onBlack
       const penalty = 0.3 * Math.abs(Math.hypot(px, pz) - HERO_NEST_DISTANCE)
         + 0.6 * Math.hypot(px - near.x, pz - near.z)
         - 3 * distinction
+        + 0.8 * neighborsOf(i)
         + (job[i] === 0 ? 0 : 10)
         + (carrying[i] ? 0 : 6)
         + (age[i] < HERO_YOUNG_DAYS * DAY_SECONDS ? 0 : 2)

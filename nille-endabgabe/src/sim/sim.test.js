@@ -42,18 +42,18 @@ test('after 3 days of ticks day is 3 and dawn happened exactly 3 times', () => {
   assert.equal(sim.clock.isNight, false)
 })
 
-test('at night every agent with the nest in sight seeks it and no pheromone is laid', () => {
+test('at night every agent outside with the nest in sight seeks an entrance and no pheromone is laid', () => {
   const sim = createSim({ ...PARAMS.s2, fieldN: 64 }, 1)
   while (!sim.clock.isNight) sim.step()
   sim.step()
   const { agents, nest, target } = sim
   let seekers = 0
   for (let i = 0; i < agents.count; i++) {
+    if (agents.inside[i]) continue
     const nestInSight = Math.hypot(agents.x[i] - nest.x, agents.y[i] - nest.y) < agents.gSight[i]
     if (!nestInSight) continue
     assert.equal(target.active[i], 1)
-    assert.equal(target.x[i], nest.x)
-    assert.equal(target.y[i], nest.y)
+    assert.ok(nest.entrances.some((entrance) => Math.fround(entrance.x) === target.x[i] && Math.fround(entrance.y) === target.y[i]))
     seekers++
   }
   assert.ok(seekers > 0, `seekers ${seekers} of ${agents.count}`)

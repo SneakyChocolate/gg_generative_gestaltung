@@ -209,7 +209,7 @@ function clawGeo([radial, tubular], size) {
 }
 
 const n1 = (x) => (Math.sin(x) + 0.5 * Math.sin(2.3 * x + 1.7) + 0.25 * Math.sin(4.7 * x + 0.3)) / 1.75;
-const _up = new V3(0, 1, 0), _d = new V3();
+const _up = new V3(0, 1, 0), _right = new V3(1, 0, 0), _d = new V3();
 function place(mesh, a, b, len) {
   _d.subVectors(b, a);
   const dist = _d.length();
@@ -569,6 +569,18 @@ export function* buildAnt(form, presetName, detail = STUDIO_DETAIL) {
     });
   }
 
+  let trunkRest = null;
+  const bendJoint = (joint, rest, yaw, pitch) => {
+    joint.quaternion.setFromAxisAngle(_right, pitch).multiply(rest).premultiply(new THREE.Quaternion().setFromAxisAngle(_up, yaw));
+  };
+
+  function bendTrunk({ head, yaw, pitch }, alive) {
+    trunkRest ??= [neck, gasterPivot, petiole].map((joint) => joint.quaternion.clone());
+    bendJoint(neck, trunkRest[0], -head * alive, 0);
+    bendJoint(gasterPivot, trunkRest[1], yaw * alive, pitch * alive);
+    bendJoint(petiole, trunkRest[2], 0.4 * yaw * alive, 0);
+  }
+
   function drive(anim) {
     root.updateMatrixWorld(true);
     const turn = 2 * Math.PI * anim.phase;
@@ -578,6 +590,7 @@ export function* buildAnt(form, presetName, detail = STUDIO_DETAIL) {
     body.updateMatrix();
     for (const leg of legs) poseLegToFoot(leg, anim.dead > 0 ? collapsedFoot(leg, anim) : externalFoot(leg, anim));
     swingAntennae(anim);
+    bendTrunk(anim.bend, 1 - anim.dead);
   }
 
   function update(dt, t, anim) {

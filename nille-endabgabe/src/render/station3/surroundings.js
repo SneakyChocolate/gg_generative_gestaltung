@@ -5,12 +5,17 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import { fbm3, mulberry32, noise2, smoothstep } from './noise.js'
 import { blocked, createNeedleMesh, createRockGeometry, layNeedle } from './scatter.js'
 import { flatness } from './nest.js'
+import { createPlants } from './plants.js'
 import { anchor } from '../morph.js'
 
 const S = 30 / 4000
 const HALF = 15
 const TRIES = 600
 const WALKWAY = 0.6
+const VIEWS = [
+  { from: [-4.2, 7.4], to: [-1.2, 1.8], width: 1.4 },
+  { from: [1.2, 7.6], to: [0.2, 1.8], width: 1.4 },
+]
 const OPEN_VIEW = THREE.MathUtils.degToRad(40)
 
 const PLATE_LEAVES = 2
@@ -102,6 +107,13 @@ function paint(geometry, colorAt) {
   return geometry
 }
 
+const blocksView = (px, pz, r) => VIEWS.some(({ from, to, width }) => {
+  const dx = to[0] - from[0]
+  const dz = to[1] - from[1]
+  const t = THREE.MathUtils.clamp(((px - from[0]) * dx + (pz - from[1]) * dz) / (dx * dx + dz * dz), 0, 1)
+  return Math.hypot(px - from[0] - t * dx, pz - from[1] - t * dz) < width + r
+})
+
 function createPlacer(sim, occupied, random) {
   const taken = [...occupied]
   const isFree = (x, z, r) => taken.every((other) => Math.hypot(x - other.x, z - other.z) > r + other.r + WALKWAY)
@@ -116,7 +128,7 @@ function createPlacer(sim, occupied, random) {
       for (let i = 0; i < TRIES; i++) {
         const x = (random() - 0.5) * reach
         const z = (random() - 0.5) * reach
-        if (!blocked(sim, x, z, r) && flatness(x, z) === 0 && isFree(x, z, r)) return [settle(x, z, r)]
+        if (!blocked(sim, x, z, r) && flatness(x, z) === 0 && !blocksView(x, z, r) && isFree(x, z, r)) return [settle(x, z, r)]
       }
       return []
     },
@@ -548,14 +560,15 @@ export function createSurroundings(sim, field, scatter, seed) {
   const leaves = createLeaves(field, placer, random)
   const acorn = createAcorn(field, placer, random)
   const moss = createMoss(field, placer, random)
-  const spots = [...leaves.obstacles, ...acorn.obstacles, ...moss.obstacles]
+  const plants = createPlants(field, placer, letLightThrough, seed)
+  const spots = [...leaves.obstacles, ...acorn.obstacles, ...moss.obstacles, ...plants.obstacles]
   const solids = [...moss.mounds, ...createTwigs(field, placer, random), ...createRingRocks(field, placer, random)].map((geometry) => {
     geometry.deleteAttribute('uv')
     return geometry.index ? geometry.toNonIndexed() : geometry
   })
   const ground = new THREE.Mesh(mergeVertices(mergeGeometries(solids)), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, envMapIntensity: 0.1 }))
   const needles = createRingNeedles(field, spots, random)
-  const things = [leaves.mesh, leaves.litter, acorn.mesh, moss.mesh, ground, needles]
+  const things = [leaves.mesh, leaves.litter, acorn.mesh, moss.mesh, ground, needles, ...plants.meshes]
   for (const thing of things) thing.castShadow = thing.receiveShadow = true
 
   const haze = new THREE.FogExp2(0xffffff, 0)
@@ -571,6 +584,7 @@ export function createSurroundings(sim, field, scatter, seed) {
   return {
     group,
     things,
+    plants: plants.meshes,
     haze,
     obstacles: spots.map(({ x, z, r }) => ({ x: x / S, y: z / S, r: r / S })),
     setWeight(weight) {

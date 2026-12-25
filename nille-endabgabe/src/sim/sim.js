@@ -3,6 +3,7 @@ import { createAgents } from './agents.js'
 import { createField, updateField } from './field.js'
 import { moveAgents } from './movement.js'
 import { createFood, forage } from './food.js'
+import { keepApart } from './neighbors.js'
 import { metabolize, feedFromStock, reproduce, lifespan } from './life.js'
 import { createStats, recordDay } from './stats.js'
 
@@ -11,6 +12,7 @@ const DT = 1 / SIM_HZ
 
 const JOB_COUNT = 3
 const NEST_RADIUS = 300
+const NEUTRAL_STREAM = 0x4e07a1
 
 function onDawn(sim) {
   feedFromStock(sim)
@@ -41,6 +43,7 @@ function spawnInNest(sim) {
     gSight: rng.range(...genes.sight),
     gDrunk: rng.range(...genes.drunk),
     gSize: rng.range(...genes.size),
+    gNeutral: sim.neutralRng(),
     job: rng.int(JOB_COUNT),
     energy: params.E_START,
     maxAge: lifespan(sim),
@@ -52,6 +55,7 @@ export function createSim(params, seed) {
     params,
     step() {
       forage(sim, DT)
+      if (params.keepsApart) keepApart(sim, DT)
       moveAgents(sim, DT)
       metabolize(sim, DT)
       updateField(sim.field, DT, params)
@@ -62,17 +66,20 @@ export function createSim(params, seed) {
     },
     reset(newSeed) {
       sim.rng = createRng(newSeed)
+      sim.neutralRng = createRng(newSeed ^ NEUTRAL_STREAM)
       sim.agents = createAgents(params.capacity)
       sim.field = createField(params.fieldN, params.worldSize)
       sim.target = {
         active: new Uint8Array(params.capacity),
+        arriving: new Uint8Array(params.capacity),
         x: new Float32Array(params.capacity),
         y: new Float32Array(params.capacity),
       }
-      sim.nest = { x: 0, y: 0, radius: NEST_RADIUS, stock: 0, capacity: params.capacity }
+      sim.nest = { x: 0, y: 0, radius: NEST_RADIUS, stock: 0, capacity: params.capacity, entrances: params.entrances }
       sim.food = createFood(sim.rng, params, sim.nest)
       sim.clock = { tick: 0, day: 0, dayProgress: 0, isNight: false }
       sim.stats = createStats()
+      sim.grid = null
       for (let i = 0; i < params.startCount; i++) spawnInNest(sim)
     },
   }

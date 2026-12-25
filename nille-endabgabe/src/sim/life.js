@@ -16,8 +16,9 @@ export const mutate = (rng, value, [lo, hi], sigma) => Math.min(hi, Math.max(lo,
 export function metabolicCost(agents, i, params) {
   const { C0, C1, C2 } = params
   const size = agents.gSize[i]
+  const moved = size + params.LOAD_COST * agents.load[i]
   const speed = speedOf(agents, i, params) / 100
-  return C0 * size ** 0.75 + C1 * size * speed * speed + C2 * (agents.gSight[i] / 400)
+  return C0 * size ** 0.75 + C1 * moved * speed * speed + C2 * (agents.gSight[i] / 400)
 }
 
 export function metabolize(sim, dt) {
@@ -76,6 +77,8 @@ export function reproduce(sim) {
       heading: rng.range(0, 2 * Math.PI),
       energy: params.E_CHILD * CHILD_ENERGY_SHARE,
       maxAge: lifespan(sim),
+      inside: agents.inside[parent],
+      gNeutral: mutate(sim.neutralRng, agents.gNeutral[parent], [0, 1], params.MUT_SIGMA),
       job: rng() < params.P_JOB ? rng.int(JOB_COUNT) : agents.job[parent],
     }
     for (const [gene, field] of Object.entries(GENE_FIELDS)) {

@@ -1,5 +1,5 @@
-const FLOAT_FIELDS = ['x', 'y', 'heading', 'energy', 'age', 'odometer', 'tSinceSource', 'maxAge', 'gSpeed', 'gSight', 'gDrunk', 'gSize']
-const BYTE_FIELDS = ['job', 'carrying']
+const FLOAT_FIELDS = ['x', 'y', 'heading', 'energy', 'age', 'odometer', 'tSinceSource', 'maxAge', 'gSpeed', 'gSight', 'gDrunk', 'gSize', 'gNeutral', 'load']
+const BYTE_FIELDS = ['job', 'carrying', 'inside']
 export const GENE_FIELDS = { speed: 'gSpeed', sight: 'gSight', drunk: 'gDrunk', size: 'gSize' }
 const SPAWNABLE_FIELDS = [...FLOAT_FIELDS, ...BYTE_FIELDS]
 const ALL_FIELDS = [...SPAWNABLE_FIELDS, 'id']
