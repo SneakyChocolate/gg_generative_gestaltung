@@ -2,6 +2,9 @@
 // Centripetal Catmull-Rom: Yuksel, Schaefer, Keyser 2011, Parameterization and applications of Catmull-Rom curves, CAD 43(7)
 import * as THREE from 'three'
 import { traceRoad } from './road.js'
+import { GENE_FIELDS } from '../sim/agents.js'
+import { metabolicCost } from '../sim/life.js'
+import { MAIN_ENTRANCE } from '../render/station3/nest.js'
 
 const S = 30 / 4000
 const GROUND_CLEARANCE = 0.2
@@ -12,15 +15,16 @@ const AIM_DISTANCE = 3
 const FOCUS_LIMIT = 60
 const TANGENT_SPAN = 2
 const FOLLOW_RATE = 16
-const HANDOVER_RATE = 0.8
-const HANDOVER_RECOVERY = 0.5
-const HANDOVER_REACH = 4
 const TURN_RATE = 0.6
 const FOOD_HEIGHT = 0.5
 const SETTLE_RATE = 1.5
 const FOOD_REACH = 0.35
-const HERO_NEST_DISTANCE = 5.5
-const HERO_LIFE_SECONDS = 30
+const HERO_NEST_DISTANCE = 6.5
+const HERO_LIFE_SECONDS = 55
+const HERO_YOUNG_DAYS = 2
+const HERO_LEAD_SECONDS = 4
+const HERO_STARVE_SECONDS = 45
+const MOURNING_SECONDS = 2
 const FADE_SECONDS = 1.5
 const BLACK_SECONDS = 0.2
 const STATION_1_KEYFRAMES = 2
@@ -40,7 +44,10 @@ export function createDirector(camera, { keyframes, sim, world, onEvent, onBlack
   const placesOf = ({ obstacles }) => obstacles.map(({ x, y, r }) => ({ x: x * S, z: y * S, r: r * S }))
   let places = placesOf(world)
   const focus = new THREE.Vector3()
-  const hero = { id: null, position: new THREE.Vector3(), yaw: 0, rate: FOLLOW_RATE }
+  const hero = { chosen: false, id: null, position: new THREE.Vector3(), yaw: 0 }
+  const portrait = keyframes.findIndex((keyframe) => keyframe.event === 'chooseHero')
+  let mourned = 0
+  let departure = null
   let road = null
   let raised = 0
   let index = 0
@@ -60,53 +67,69 @@ export function createDirector(camera, { keyframes, sim, world, onEvent, onBlack
     return shared ? [shared] : [-2, -1, 0, 1].map((offset) => keyframeAt(index + offset).anchor)
   }
 
-  function chooseHero(alpha, near, nearWeight) {
-    const { count, id, x, y, heading, energy, age, maxAge, gDrunk, job } = sim.agents
+  function chooseHero(alpha, near) {
+    const { count, id, x, y, heading, energy, age, maxAge, job, carrying } = sim.agents
+    const { genes, DAY_SECONDS } = sim.params
     let best = null
     for (let i = 0; i < count; i++) {
       const pose = world.antPose(id[i], alpha)
       if (!pose?.visible) continue
       const px = x[i] * S
       const pz = y[i] * S
-      const nestDistance = Math.hypot(px, pz)
-      const outward = (Math.cos(heading[i]) * px + Math.sin(heading[i]) * pz) / (nestDistance || 1)
-      const penalty = Math.abs(nestDistance - HERO_NEST_DISTANCE)
-        + nearWeight * Math.hypot(px - near.x, pz - near.z)
-        + gDrunk[i] + (1 - outward) + (job[i] === 0 ? 0 : 1)
+      const distinction = Math.max(...Object.entries(genes).map(([gene, [low, high]]) => Math.abs((sim.agents[GENE_FIELDS[gene]][i] - low) / (high - low) - 0.5)))
+      const penalty = 0.3 * Math.abs(Math.hypot(px, pz) - HERO_NEST_DISTANCE)
+        + 0.6 * Math.hypot(px - near.x, pz - near.z)
+        - 3 * distinction
+        + (job[i] === 0 ? 0 : 10)
+        + (carrying[i] ? 0 : 6)
+        + (age[i] < HERO_YOUNG_DAYS * DAY_SECONDS ? 0 : 2)
         + (maxAge[i] - age[i] < HERO_LIFE_SECONDS ? 20 : 0)
-        + (energy[i] < sim.params.E_START / 2 || energy[i] >= sim.params.E_REPRO ? 5 : 0)
+        + (energy[i] < HERO_STARVE_SECONDS * metabolicCost(sim.agents, i, sim.params) ? 20 : 0)
         + (places.some((place) => Math.hypot(px - place.x, pz - place.z) < OBSTACLE_REACH * place.r + 0.8) ? 10 : 0)
-      if (!best || penalty < best.penalty) best = { penalty, id: id[i], pose: { position: pose.position.clone(), heading: pose.heading } }
+      if (!best || penalty < best.penalty) best = { penalty, id: id[i], position: pose.position.clone(), heading: pose.heading }
     }
     return best
   }
 
+  const heroDue = () => neededAnchors().includes('hero')
+    || (index === portrait - 1 && keyframeAt(index).travel + keyframeAt(index).hold - elapsed < HERO_LEAD_SECONDS)
+
   function updateHero(dt, alpha) {
-    if (!neededAnchors().includes('hero')) {
-      hero.id = null
+    if (world.hero.dead && index < portrait) hero.chosen = false
+    if (!hero.chosen) {
+      if (!heroDue()) return
+      const near = index === portrait - 1 ? resolve(keyframeAt(index)).position : camera.position
+      const best = chooseHero(alpha, near)
+      hero.chosen = true
+      hero.id = best?.id ?? null
+      hero.position.copy(best?.position ?? new THREE.Vector3(MAIN_ENTRANCE.x, world.heightAt(MAIN_ENTRANCE.x, MAIN_ENTRANCE.z), MAIN_ENTRANCE.z))
+      hero.yaw = best?.heading ?? 0
+      if (best) world.hero.select(best.id)
       return
     }
-    if (hero.id === null) {
-      const chosen = chooseHero(alpha, camera.position, 0.5)
-      if (!chosen) return
-      hero.id = chosen.id
-      hero.rate = FOLLOW_RATE
-      hero.position.copy(chosen.pose.position)
-      hero.yaw = chosen.pose.heading
-      return
-    }
-    let pose = world.antPose(hero.id, alpha)
-    if (!pose?.visible) {
-      const heir = chooseHero(alpha, hero.position, HANDOVER_REACH)
-      if (!heir) return
-      hero.id = heir.id
-      hero.rate = HANDOVER_RATE
-      pose = heir.pose
-    }
-    hero.rate += (FOLLOW_RATE - hero.rate) * follow(HANDOVER_RECOVERY, dt)
-    hero.position.lerp(pose.position, follow(hero.rate, dt))
+    const pose = hero.id === null ? null : world.antPose(hero.id, alpha)
+    if (!pose) return
+    hero.position.lerp(pose.position, follow(FOLLOW_RATE, dt))
     const turning = sharedAnchor() === 'hero' || (arrived && keyframeAt(index).anchor === 'hero')
     if (turning) hero.yaw += turnTo(hero.yaw, pose.heading) * follow(TURN_RATE, dt)
+  }
+
+  function mourn(dt) {
+    if (!world.hero.dead || departure || keyframeAt(index).anchor !== 'hero') return false
+    mourned += dt
+    if (mourned < MOURNING_SECONDS) return true
+    let next = index
+    while (keyframeAt(next).anchor === 'hero') next++
+    enter(next)
+    departure = { position: camera.position.toArray(), quaternion: camera.quaternion.toArray(), fov: camera.fov }
+    elapsed = 0
+    return false
+  }
+
+  function forgetHero() {
+    hero.chosen = false
+    hero.id = null
+    mourned = 0
   }
 
   function updateRoad() {
@@ -143,7 +166,7 @@ export function createDirector(camera, { keyframes, sim, world, onEvent, onBlack
         THREE.MathUtils.lerp(from.along ?? 0, to.along ?? 0, t),
       )
     }
-    const points = [-2, -1, 0, 1].map((offset) => resolve(keyframeAt(index + offset)))
+    const points = [-2, -1, 0, 1].map((offset) => resolve(offset === -1 ? from : keyframeAt(index + offset)))
     const curve = new THREE.CatmullRomCurve3(points.map((point) => point.position), false, 'centripetal')
     return {
       position: curve.getPoint((1 + t) / 3),
@@ -185,6 +208,7 @@ export function createDirector(camera, { keyframes, sim, world, onEvent, onBlack
   function enter(next) {
     index = (next + keyframes.length) % keyframes.length
     arrived = false
+    departure = null
   }
 
   return {
@@ -197,6 +221,7 @@ export function createDirector(camera, { keyframes, sim, world, onEvent, onBlack
     setWorld(next) {
       world = next
       places = placesOf(next)
+      forgetHero()
     },
     get subtitle() {
       return keyframeAt(elapsed < keyframeAt(index).travel / 2 ? index - 1 : index).subtitle
@@ -209,6 +234,7 @@ export function createDirector(camera, { keyframes, sim, world, onEvent, onBlack
     },
     update(dt, alpha) {
       const step = this.paused ? 0 : dt
+      if (mourn(step)) return
       elapsed += step
       sinceRestart += step
       while (elapsed >= keyframeAt(index).travel + keyframeAt(index).hold) {
@@ -228,8 +254,7 @@ export function createDirector(camera, { keyframes, sim, world, onEvent, onBlack
       }
       updateRoad()
       updateHero(step, alpha)
-      if (neededAnchors().includes('hero') && hero.id === null) return
-      const from = keyframeAt(index - 1)
+      const from = departure ?? keyframeAt(index - 1)
       const t = elapsed < to.travel ? ease(elapsed / to.travel) : 1
       apply(poseBetween(from, to, t), THREE.MathUtils.lerp(from.fov, to.fov, t), step)
     },
@@ -239,7 +264,8 @@ export function createDirector(camera, { keyframes, sim, world, onEvent, onBlack
       sinceRestart = Infinity
       elapsed = keyframeAt(index).travel
       road = null
-      hero.id = null
+      forgetHero()
+      world.hero.clear()
       raised = 0
       for (let back = 1; back <= keyframes.length; back++) {
         const { event } = keyframeAt(index - back)

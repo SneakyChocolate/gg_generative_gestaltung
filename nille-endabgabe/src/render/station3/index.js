@@ -7,6 +7,7 @@ import { createSurroundings } from './surroundings.js'
 import { createSoilMaterial, paintSoil } from './soilMaterial.js'
 import { createCrowd } from './crowd.js'
 import { createFood } from './food.js'
+import { createHero } from './hero.js'
 import { smoothstep } from './noise.js'
 import * as morph from '../morph.js'
 
@@ -36,7 +37,7 @@ function createTrailTexture(sim) {
   }
 }
 
-export function create(scene, sim, origin, seed) {
+export function create(scene, sim, origin, seed, renderer) {
   const group = new THREE.Group()
   group.position.copy(origin)
   scene.add(group)
@@ -57,6 +58,8 @@ export function create(scene, sim, origin, seed) {
 
   const crowd = createCrowd(sim, heightAt)
   group.add(crowd.group)
+  const hero = createHero(crowd, heightAt, renderer)
+  group.add(hero.group)
   const food = createFood(sim, heightAt)
   group.add(food.group)
   for (const thing of [scatter.group, clods, nest, food.group, ...surroundings.things]) morph.scaleWithWave(thing)
@@ -66,6 +69,7 @@ export function create(scene, sim, origin, seed) {
 
   function dispose() {
     scene.remove(group)
+    hero.dispose()
     group.traverse((object) => {
       object.geometry?.dispose()
       object.customDepthMaterial?.dispose()
@@ -85,6 +89,7 @@ export function create(scene, sim, origin, seed) {
     haze: surroundings.haze,
     heightAt,
     antPose: crowd.poseOf,
+    hero,
     setWorldWeight: surroundings.setWeight,
     setFloorMap: (map) => { soil.floorMap.value = map },
     update(alpha, time, camera) {
@@ -94,7 +99,9 @@ export function create(scene, sim, origin, seed) {
         trailsUploadedAt = time
       }
       crowd.jobStrength.value = 1 - smoothstep(0, JOB_FADE_SECONDS, time - changedAt)
-      crowd.update(alpha, time, camera)
+      crowd.follow()
+      hero.update(alpha, time, camera)
+      crowd.update(alpha, time, camera, hero)
       food.update(time)
     },
   }

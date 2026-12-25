@@ -57,7 +57,7 @@ scene.add(flatView, soilView)
 const lights = createLights(renderer, scene, soilView)
 
 const station1Renderer = station1.create(originView, sims.origin, STATION_1_ORIGIN)
-let station3Renderer = station3.create(soilView, sims.colony, COLONY_ORIGIN, seed)
+let station3Renderer = station3.create(soilView, sims.colony, COLONY_ORIGIN, seed, renderer)
 sims.colony.params.obstacles = station3Renderer.obstacles
 const station2Renderer = station2.create(flatView, sims.colony, COLONY_ORIGIN)
 scene.fog = station3Renderer.haze
@@ -174,7 +174,7 @@ function restart() {
   sims.colony.params.obstacles = []
   sims.colony.reset(seed)
   const previous = station3Renderer
-  station3Renderer = station3.create(soilView, sims.colony, COLONY_ORIGIN, seed)
+  station3Renderer = station3.create(soilView, sims.colony, COLONY_ORIGIN, seed, renderer)
   sims.colony.params.obstacles = station3Renderer.obstacles
   station2Renderer.reset()
   station3Renderer.setFloorMap(station2Renderer.floorMap)

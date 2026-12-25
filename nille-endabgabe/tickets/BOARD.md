@@ -44,7 +44,6 @@ If time runs short, drop in this order: 045, 087 (keep haze and horizon), 088. *
 
 | ID | Title | Cat. | Prio | Size | Depends on |
 |---|---|---|---|---|---|
-| [NS-039](doing/NS-039-hero-ameise.md) | Hero ant: the studio model in the living colony | render-s3 | P0 | M | 083, 084 |
 
 ## M5 Metamorphosis, camera, look · until 24.01.
 
@@ -82,7 +81,7 @@ If time runs short, drop in this order: 045, 087 (keep haze and horizon), 088. *
 | [NS-046](backlog/NS-046-hierarchie-masse.md) | Image hierarchy: dial back the crowd | look | P2 | S | 044 |
 | [NS-071](backlog/NS-071-antlion-fallback.md) | Predator: antlion (not planned) | sim + render-s3 | P2 | M | 087 |
 
-## Done (41)
+## Done (42)
 
 | ID | Title | Cat. | Prio | Size | Depends on |
 |---|---|---|---|---|---|
@@ -127,3 +126,4 @@ If time runs short, drop in this order: 045, 087 (keep haze and horizon), 088. *
 | [NS-042](done/NS-042-untertitel-blenden.md) | Subtitles and fades | director | P1 | S | 041 |
 | [NS-053](done/NS-053-neustart-seed.md) | Restart with new seed and warm-up | director | P0 | S | 042 |
 | [NS-089](done/NS-089-ant-contrast.md) | Ants stand out against food | look | P1 | S | 086, 087 |
+| [NS-039](done/NS-039-hero-ameise.md) | Hero ant: the studio model in the living colony | render-s3 | P0 | M | 083, 084 |

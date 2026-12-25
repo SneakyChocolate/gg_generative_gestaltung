@@ -177,13 +177,13 @@ function antennaParts({ scape, fun }, limb, asChain) {
   ]
 }
 
-function gripPoint(mandibles) {
+export function gripPoint(mandibles) {
   const box = new THREE.Box3()
   for (const { blade } of mandibles) box.expandByObject(blade, true)
   return new THREE.Vector3(0, (box.min.y + box.max.y) / 2, box.max.z + (CRUMB_RADIUS - CRUMB_GRIP) * STUDIO_LENGTH)
 }
 
-function createCrumb(center, segments) {
+export function createCrumb(center, segments) {
   const sphere = new THREE.SphereGeometry(1, ...segments)
   sphere.deleteAttribute('normal')
   sphere.deleteAttribute('uv')

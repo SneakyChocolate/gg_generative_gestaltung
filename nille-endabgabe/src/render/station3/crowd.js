@@ -7,7 +7,7 @@ import { formOf, gasterOf } from './phenotype.js'
 import * as morph from '../morph.js'
 
 const S = 30 / 4000
-const ANT_LENGTH = 0.2
+export const ANT_LENGTH = 0.2
 const VISIBLE_LENGTH = 0.6 * ANT_LENGTH
 const NORMAL_STEP = 0.08
 const NEAR_ENTER = 3
@@ -119,19 +119,25 @@ export function createCrowd(sim, heightAt) {
     for (const [key, walker] of walkers) if (walker.tick !== tick) walkers.delete(key)
   }
 
-  function draw(walker, alpha, cameraPosition) {
+  function placeAt(walker, alpha) {
     const { position, up, heading, odometer, scale: length } = blendPose(shown, walker.from, walker.to, alpha)
-    walker.isNear = position.distanceTo(cameraPosition) < (walker.isNear ? NEAR_LEAVE : NEAR_ENTER)
-    const { mesh, state, form, gaster } = walker.isNear ? near : crowd
-    const { legs, antennae, eyes, head } = walker.form
     const wave = morph.weight(position.x, position.z)
     position.y *= wave
     up.normalize()
     forward.set(Math.cos(heading), 0, Math.sin(heading))
     forward.addScaledVector(up, -forward.dot(up)).normalize()
     side.crossVectors(forward, up)
+    return { position, up, forward, side, wave, length, phase: ((odometer * S) / walker.strideLength) % 1 }
+  }
+
+  function draw(walker, alpha, cameraPosition, isHero) {
+    const { position, up, wave, length: visibleLength, phase } = placeAt(walker, alpha)
+    const length = isHero ? ANT_LENGTH * walker.form.size : visibleLength
+    walker.isNear = position.distanceTo(cameraPosition) < (walker.isNear ? NEAR_LEAVE : NEAR_ENTER)
+    const { mesh, state, form, gaster } = walker.isNear ? near : crowd
+    const { legs, antennae, eyes, head } = walker.form
     mesh.setMatrixAt(mesh.count, matrix.makeBasis(forward, up, side).scale(scale.setScalar(length * morph.pop(wave))).setPosition(position))
-    state.setXYZW(mesh.count, ((odometer * S) / walker.strideLength) % 1, walker.seed, walker.job, walker.carried)
+    state.setXYZW(mesh.count, phase, walker.seed, walker.job, walker.carried)
     form.setXYZW(mesh.count, legs, antennae, eyes, head)
     gaster.setX(mesh.count, walker.gaster)
     mesh.count++
@@ -147,11 +153,18 @@ export function createCrowd(sim, heightAt) {
       position.y *= morph.weight(position.x, position.z)
       return { position, heading, visible: length > VISIBLE_LENGTH }
     },
-    update(alpha, time, camera) {
+    follow: followTick,
+    walkerOf(id, alpha) {
+      const walker = walkers.get(id)
+      return walker ? { walker, ...placeAt(walker, alpha) } : null
+    },
+    update(alpha, time, camera, hero) {
       materials.uTime.value = time
       followTick()
       near.mesh.count = crowd.mesh.count = 0
-      for (const walker of walkers.values()) draw(walker, alpha, camera.position)
+      for (const [id, walker] of walkers) {
+        if (id !== hero.shownId) draw(walker, alpha, camera.position, id === hero.id)
+      }
       upload(near)
       upload(crowd)
     },

@@ -31,7 +31,12 @@ export const GASTER_LIFT = 0.45;
 
 export const sphereRays = (widthSegments, heightSegments) => () => new THREE.SphereGeometry(1, widthSegments, heightSegments);
 
-const STUDIO_DETAIL = {
+const VERTICES_PER_STEP = 256;
+const DEATH_HEIGHT = 0.44;
+const DEATH_PULL = 0.4;
+const MAX_FOOT_DRIFT = 0.45;
+
+export const STUDIO_DETAIL = {
   gaster: sphereRays(128, 96), petiole: sphereRays(128, 96), meso: sphereRays(128, 96), head: sphereRays(128, 96),
   normalStep: 0.002, limb: [16, 16], joint: [16, 16], eye: [64, 48], ocellus: [16, 12], mandible: [28, 12], teeth: 6, claw: [6, 10], hairs: true,
 };
@@ -84,12 +89,13 @@ function layout(f) {
   };
 }
 
-function sdfMesh(sdf, maxR, bodyOffset, bodySDF, rays, e) {
+function* sdfMesh(sdf, maxR, bodyOffset, bodySDF, rays, e) {
   const geo = rays(sdf);
   const pos = geo.attributes.position, nrm = new THREE.BufferAttribute(new Float32Array(pos.count * 3), 3);
   const origin = geo.attributes.aOrigin ?? new THREE.BufferAttribute(new Float32Array(pos.count * 3), 3);
   const ao = new Float32Array(pos.count);
   for (let i = 0; i < pos.count; i++) {
+    if (i % VERTICES_PER_STEP === 0) yield;
     const dx = pos.getX(i), dy = pos.getY(i), dz = pos.getZ(i);
     const ox = origin.getX(i), oy = origin.getY(i), oz = origin.getZ(i);
     let lo = 0, hi = maxR;
@@ -222,6 +228,13 @@ function ik(a, c, la, lb, pole, out) {
 }
 
 export function createAnt(form, presetName, detail = STUDIO_DETAIL) {
+  const steps = buildAnt(form, presetName, detail);
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
+}
+
+export function* buildAnt(form, presetName, detail = STUDIO_DETAIL) {
   const f = { head: 1, eyes: 1, antennae: 1, gaster: 1, legs: 1, ...form };
   const P = PRESETS[presetName];
   const L = layout(f);
@@ -263,17 +276,17 @@ export function createAnt(form, presetName, detail = STUDIO_DETAIL) {
   root.add(body);
   const mesh = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.receiveShadow = true; return m; };
 
-  const meso = mesh(sdfMesh(sdf.meso, 0.8, L.meso, bodySDF, detail.meso, detail.normalStep), mats.meso);
-  const petiole = mesh(sdfMesh(sdf.petiole, 0.4, L.petiole, bodySDF, detail.petiole, detail.normalStep), mats.petiole);
+  const meso = mesh(yield* sdfMesh(sdf.meso, 0.8, L.meso, bodySDF, detail.meso, detail.normalStep), mats.meso);
+  const petiole = mesh(yield* sdfMesh(sdf.petiole, 0.4, L.petiole, bodySDF, detail.petiole, detail.normalStep), mats.petiole);
   petiole.position.copy(L.petiole);
   const gasterPivot = new THREE.Group();
   gasterPivot.position.copy(L.gasterPivot);
-  const gaster = mesh(sdfMesh(sdf.gaster, 1.2 * gs, L.gasterPivot.clone().add(L.gaster), bodySDF, detail.gaster, detail.normalStep), mats.gaster);
+  const gaster = mesh(yield* sdfMesh(sdf.gaster, 1.2 * gs, L.gasterPivot.clone().add(L.gaster), bodySDF, detail.gaster, detail.normalStep), mats.gaster);
   gaster.position.copy(L.gaster);
   gasterPivot.add(gaster);
   const neck = new THREE.Group();
   neck.position.copy(L.neck);
-  const head = mesh(sdfMesh(sdf.head, 0.7 * f.head, L.neck.clone().add(L.head), bodySDF, detail.head, detail.normalStep), mats.head);
+  const head = mesh(yield* sdfMesh(sdf.head, 0.7 * f.head, L.neck.clone().add(L.head), bodySDF, detail.head, detail.normalStep), mats.head);
   head.position.copy(L.head);
   neck.add(head);
   body.add(meso, petiole, gasterPivot, neck);
@@ -320,9 +333,13 @@ export function createAnt(form, presetName, detail = STUDIO_DETAIL) {
     target.add(im);
   };
   if (detail.hairs) {
+    yield;
     addHairs(gaster, 110, 0.075, 1.2);
+    yield;
     addHairs(meso, 24, 0.06, 0.8);
+    yield;
     addHairs(head, 26, 0.05, 0.8);
+    yield;
     const SHELLS = 12;
     const shellMat = shellMaterial(P.hair, SHELLS);
     const shells = new THREE.InstancedMesh(gaster.geometry.clone(), shellMat, SHELLS);
@@ -360,6 +377,7 @@ export function createAnt(form, presetName, detail = STUDIO_DETAIL) {
   };
   for (const s of [-1, 1]) {
     for (let i = 0; i < 3; i++) {
+      yield;
       const hip = new V3(s * 0.08, -0.12, [0.28, 0.02, -0.22][i]);
       const coxaDir = new V3(s * coxaDirs[i][0], coxaDirs[i][1], coxaDirs[i][2]).normalize();
       const troch = hip.clone().addScaledVector(coxaDir, coxaLen);
@@ -369,7 +387,7 @@ export function createAnt(form, presetName, detail = STUDIO_DETAIL) {
         rest: home.clone(),
         ankleOff: new V3(s * ankleOffsets[i][0], ankleOffsets[i][1], ankleOffsets[i][2]).multiplyScalar(lf),
         phaseOff: ((i + (s > 0 ? 1 : 0)) % 2) * 0.5,
-        foot: new V3(), anchor: new V3(), lift: new V3(), planted: false,
+        foot: new V3(), anchor: new V3(), lift: new V3(), planted: false, lifted: false, fallen: null,
         fidget: null,
         coxa: mesh(roundSeg(detail.limb, coxaLen, 0.06, 0.045, 0.15), mats.leg),
         femur: mesh(roundSeg(detail.limb, femurLen, 0.046, 0.028, 0.35, 0.75), mats.leg),
@@ -400,6 +418,7 @@ export function createAnt(form, presetName, detail = STUDIO_DETAIL) {
     }
   }
 
+  yield;
   const antennae = [];
   const scapeLen = 0.22 * f.antennae;
   const funLens = [0.07, 0.045, 0.046, 0.048, 0.05, 0.052, 0.054, 0.057, 0.06, 0.064, 0.08].map((v) => v * f.antennae);
@@ -460,7 +479,109 @@ export function createAnt(form, presetName, detail = STUDIO_DETAIL) {
     return out;
   }
 
+  function groundedFoot(local, anim, out) {
+    root.localToWorld(out.copy(local).setY(0));
+    out.y += (anim.heightAt(out.x, out.z) - out.y) * anim.grounding;
+    return out;
+  }
+
+  function externalFoot(leg, anim) {
+    const u = (anim.phase + leg.phaseOff) % 1;
+    const local = tmp.p.copy(leg.rest);
+    if (u < duty) {
+      local.z += anim.stride * (0.5 - u / duty);
+      if (!leg.planted) {
+        root.localToWorld(leg.anchor.copy(local));
+        leg.planted = true;
+      }
+      const drift = root.worldToLocal(tmp.a.copy(leg.anchor)).setY(0).sub(local);
+      if (drift.length() > MAX_FOOT_DRIFT * f.legs) root.localToWorld(leg.anchor.copy(local).add(drift.setLength(MAX_FOOT_DRIFT * f.legs)));
+      return root.worldToLocal(groundedFoot(root.worldToLocal(tmp.a.copy(leg.anchor)), anim, tmp.b));
+    }
+    const w = (u - duty) / (1 - duty), e = w * w * (3 - 2 * w);
+    if (leg.planted) {
+      leg.lift.copy(leg.anchor);
+      leg.planted = false;
+      leg.lifted = true;
+    } else if (!leg.lifted) {
+      root.localToWorld(leg.lift.copy(local).setZ(local.z - anim.stride * 0.5));
+      leg.lifted = true;
+    }
+    const from = groundedFoot(root.worldToLocal(tmp.a.copy(leg.lift)), anim, new V3());
+    const to = groundedFoot(local.setZ(local.z + anim.stride * 0.5), anim, new V3());
+    const out = root.worldToLocal(from.lerp(to, e));
+    out.y += Math.sin(Math.PI * w) * 0.12 * f.legs;
+    out.x -= leg.s * Math.sin(Math.PI * w) * 0.05;
+    return out;
+  }
+
+  function collapsedFoot(leg, anim) {
+    leg.fallen ??= leg.foot.clone();
+    const local = tmp.p.copy(leg.rest).sub(tmp.a.copy(leg.hip).setY(0)).multiplyScalar(1 - DEATH_PULL).add(tmp.a);
+    local.lerpVectors(leg.fallen, local, anim.dead);
+    return root.worldToLocal(groundedFoot(local, anim, tmp.b));
+  }
+
+  function poseLegToFoot(leg, footPoint) {
+    const foot = leg.foot.copy(footPoint);
+    tmp.hip.copy(leg.hip).applyMatrix4(body.matrix);
+    tmp.troch.copy(leg.coxaDir).applyQuaternion(body.quaternion).multiplyScalar(coxaLen).add(tmp.hip);
+    const footW = tmp.a.copy(foot);
+    tmp.ankle.copy(footW).add(leg.ankleOff);
+    tmp.pole.set(leg.s * 0.7, 1, leg.i === 0 ? 0.3 : leg.i === 2 ? -0.3 : 0);
+    ik(tmp.troch, tmp.ankle, femurLen, tibiaLen, tmp.pole, tmp.knee);
+    place(leg.coxa, tmp.hip, tmp.troch);
+    place(leg.femur, tmp.troch, tmp.knee);
+    place(leg.tibia, tmp.knee, tmp.ankle, tibiaLen);
+    let prev = tmp.b.copy(tmp.ankle), acc = 0;
+    for (let k = 0; k < leg.tarsi.length; k++) {
+      acc += tarsLens[k];
+      const w = acc / tarsTotal;
+      const next = tarsusPoint(leg, w, new V3()).add(footW);
+      place(leg.tarsi[k], prev, next, tarsLens[k]);
+      prev = next;
+    }
+  }
+
+  let antennaRest = null;
+  const turnAbout = (segment, rest, pivot, turn) => {
+    segment.position.copy(rest.position).sub(pivot).applyQuaternion(turn).add(pivot);
+    segment.quaternion.copy(rest.quaternion).premultiply(turn);
+  };
+
+  function swingAntennae(anim) {
+    const restOf = (segment) => ({ segment, position: segment.position.clone(), quaternion: segment.quaternion.clone() });
+    antennaRest ??= antennae.map((a) => ({ scape: a.scape.map(restOf), fun: a.fun.map(restOf) }));
+    const alive = 1 - anim.dead;
+    antennae.forEach((a, k) => {
+      const seed = 40 * anim.seed + a.s;
+      const t = anim.time;
+      const yaw = (0.18 * a.s * Math.sin(2 * Math.PI * anim.phase) + 0.16 * (Math.sin(2.3 * t + seed) + 0.5 * Math.sin(5.1 * t + 1.7 * seed))) * alive;
+      const pitch = 0.2 * (Math.sin(3.1 * t + 2 * seed) + 0.6 * Math.sin(7.3 * t + seed)) * alive - 0.5 * anim.dead;
+      const turn = new THREE.Quaternion().setFromAxisAngle(_up, yaw);
+      const nod = new THREE.Quaternion().setFromAxisAngle(new V3(1, 0, 0), -pitch);
+      const { scape, fun } = antennaRest[k];
+      for (const rest of scape) turnAbout(rest.segment, rest, a.socket, turn);
+      for (const rest of fun) {
+        turnAbout(rest.segment, rest, fun[0].position, nod);
+        turnAbout(rest.segment, { position: rest.segment.position.clone(), quaternion: rest.segment.quaternion.clone() }, a.socket, turn);
+      }
+    });
+  }
+
+  function drive(anim) {
+    root.updateMatrixWorld(true);
+    const turn = 2 * Math.PI * anim.phase;
+    const sway = Math.sin(turn) * (1 - anim.dead);
+    body.position.set(0, THREE.MathUtils.lerp(bodyHeight + Math.sin(2 * turn) * 0.014, DEATH_HEIGHT, anim.dead), 0);
+    body.rotation.set(-0.03 + 0.05 * anim.dead, 0.03 * sway, 0.035 * sway + 0.1 * anim.dead);
+    body.updateMatrix();
+    for (const leg of legs) poseLegToFoot(leg, anim.dead > 0 ? collapsedFoot(leg, anim) : externalFoot(leg, anim));
+    swingAntennae(anim);
+  }
+
   function update(dt, t, anim) {
+    if (anim.mode === 'extern') return drive(anim);
     state.gait += ((anim.mode === 'stehen' ? 0 : 1) - state.gait) * Math.min(1, dt * 3);
     const speed = anim.speed * state.gait;
     const freq = 1.6 + anim.speed * 1.4;
@@ -501,27 +622,7 @@ export function createAnt(form, presetName, detail = STUDIO_DETAIL) {
       pivot.rotation.set(0.35, s * (0.05 + Math.max(0, n1(t * 0.9 + 5) - 0.55) * 1.1), 0);
     }
 
-    for (const leg of legs) {
-      tmp.hip.copy(leg.hip).applyMatrix4(body.matrix);
-      tmp.troch.copy(leg.coxaDir).applyQuaternion(body.quaternion).multiplyScalar(coxaLen).add(tmp.hip);
-      const foot = footTarget(leg, dt, walking);
-      leg.foot.copy(foot);
-      const footW = tmp.a.copy(foot);
-      tmp.ankle.copy(footW).add(leg.ankleOff);
-      tmp.pole.set(leg.s * 0.7, 1, leg.i === 0 ? 0.3 : leg.i === 2 ? -0.3 : 0);
-      ik(tmp.troch, tmp.ankle, femurLen, tibiaLen, tmp.pole, tmp.knee);
-      place(leg.coxa, tmp.hip, tmp.troch);
-      place(leg.femur, tmp.troch, tmp.knee);
-      place(leg.tibia, tmp.knee, tmp.ankle);
-      let prev = tmp.b.copy(tmp.ankle), acc = 0;
-      for (let k = 0; k < leg.tarsi.length; k++) {
-        acc += tarsLens[k];
-        const w = acc / tarsTotal;
-        const next = tarsusPoint(leg, w, new V3()).add(footW);
-        place(leg.tarsi[k], prev, next, tarsLens[k]);
-        prev = next;
-      }
-    }
+    for (const leg of legs) poseLegToFoot(leg, footTarget(leg, dt, walking));
 
     for (const a of antennae) {
       const s = a.s, w = state.gait;

@@ -7,7 +7,7 @@ import { GLSL_CUTICLE } from './hero/ant-material-v2.js'
 import { PART, PRESET_NAME, STUDIO_LENGTH } from './bakeAnt.js'
 
 const DUTY = 0.55
-const STANCE_TRAVEL = 0.245
+export const STANCE_TRAVEL = 0.245
 export const STRIDE = STANCE_TRAVEL / DUTY
 const LIFT = 0.038
 const TUCK = 0.016
@@ -339,6 +339,59 @@ vec3 outward = normal;
 poseAnt(transformed, outward);
 if (aLimb > -0.5) transformed += outward * ${glsl(LIMB_SHADOW_MARGIN)};
 `
+
+const HERO_RELIEF = 'float hScaled = H * 0.0025 * uBump;'
+const HERO_TRANSLUCENCY = 'vec3 Lt = normalize(uTransLightDir);'
+const ENV_INTENSITY = 0.35
+const SEED_SCALE = [1.6, 0.55, 0.6]
+
+export function createHeroCrumbMaterial(isSeed) {
+  const color = isSeed ? SEED_COLOR : DRUPELET_COLOR
+  const finish = isSeed ? { roughness: 0.5, clearcoat: 0.2, clearcoatRoughness: 0.3 } : { roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.12 }
+  return new THREE.MeshPhysicalMaterial({ color, vertexColors: true, envMapIntensity: ENV_INTENSITY / 2, ...finish })
+}
+
+export function shapeHeroCrumb(crumb, isSeed) {
+  crumb.scale.set(...(isSeed ? [SEED_SCALE[2], SEED_SCALE[1], SEED_SCALE[0]] : [1, 1, 1]))
+  return isSeed ? -SEED_PULL * STUDIO_LENGTH : 0
+}
+
+export function matchHeroMaterial(material, uniforms, isGaster) {
+  material.envMapIntensity = ENV_INTENSITY
+  if (!material.userData.local?.uPart) return
+  const { onBeforeCompile } = material
+  material.onBeforeCompile = (shader, renderer) => {
+    onBeforeCompile.call(material, shader, renderer)
+    Object.assign(shader.uniforms, uniforms)
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uAntLength;')
+      .replace(HERO_RELIEF, `${HERO_RELIEF.slice(0, -1)} * uAntLength / ${glsl(STUDIO_LENGTH)};`)
+      .replace(HERO_TRANSLUCENCY, 'vec3 Lt = directionalLights[0].direction;')
+      .replace('#include <lights_fragment_maps>', SOIL_IN_REFLECTIONS.replace('vColor.a', 'vAO'))
+    if (!isGaster) return
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uJobStrength, uGasterScale, uFar;\nuniform vec3 uJobTint, uJobAccent;')
+      .replace('diffuseColor.rgb *= mix(1.0, vAO, uAO);', /* glsl */ `
+        float along = vObj.z / uGasterScale;
+        float soft = max(0.012, fwidth(along));
+        diffuseColor.rgb = mix(diffuseColor.rgb, ${glslColor(PRESET.hair)} * ${glsl(HAIR_SHADE)}, ${glsl(HAIR_COVER)} * uFar);
+        float accent = smoothstep(${glsl(ACCENT_TERGITE[0])} - soft, ${glsl(ACCENT_TERGITE[0])} + soft, along) * (1.0 - smoothstep(${glsl(ACCENT_TERGITE[1])} - soft, ${glsl(ACCENT_TERGITE[1])} + soft, along));
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(uJobAccent, uJobTint, uJobStrength), mix(accent * ${glsl(JOB_ACCENT)}, ${glsl(JOB_FULL)}, uJobStrength));
+        diffuseColor.rgb *= mix(1.0, vAO, uAO) * (1.0 + ${glsl(FAR_GASTER_GAIN)} * smoothstep(${glsl(FAR_GASTER_FADE[0])}, ${glsl(FAR_GASTER_FADE[1])}, length(vViewPosition) / uAntLength));
+      `)
+  }
+  material.customProgramCacheKey = () => `hero${isGaster}${onBeforeCompile.toString()}`
+}
+
+export function createHeroLimbShadow() {
+  const material = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking })
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', `vec3 transformed = position + normal * ${glsl(LIMB_SHADOW_MARGIN * STUDIO_LENGTH)};`)
+  }
+  return material
+}
+
+export const jobTintsOf = (job) => [JOB_TINTS[job], JOB_ACCENT_TINTS[job]]
 
 export function createAntMaterials({ trochanters, knees, ankles, neck, elbows, gasterFrame }) {
   const uTime = { value: 0 }
