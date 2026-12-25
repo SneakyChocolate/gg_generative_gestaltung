@@ -49,7 +49,7 @@ If time runs short, drop in this order: 045, 087 (keep haze and horizon), 088. *
 
 | ID | Title | Cat. | Prio | Size | Depends on |
 |---|---|---|---|---|---|
-| [NS-044](backlog/NS-044-postprocessing-tiefenschaerfe.md) | Postprocessing and depth of field | look | P0 | M | 041, 043 |
+| [NS-044](doing/NS-044-postprocessing-tiefenschaerfe.md) | Postprocessing and depth of field | look | P0 | M | 041, 043 |
 | [NS-045](backlog/NS-045-bloom.md) | Bloom, subtle | look | P2 | S | 044 |
 | [NS-106](backlog/NS-106-entscheidung-vergleichsbild.md) | 🧑 Decision: what does the comparison image look like? | decision | P1 | S | – |
 
