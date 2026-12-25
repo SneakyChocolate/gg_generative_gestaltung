@@ -44,6 +44,8 @@ export function createDirector(camera, { keyframes, sim, world, onEvent, onBlack
   const placesOf = ({ obstacles }) => obstacles.map(({ x, y, r }) => ({ x: x * S, z: y * S, r: r * S }))
   let places = placesOf(world)
   const focus = new THREE.Vector3()
+  const focusPoint = new THREE.Vector3()
+  let dof = 0
   const hero = { chosen: false, id: null, position: new THREE.Vector3(), yaw: 0 }
   const portrait = keyframes.findIndex((keyframe) => keyframe.event === 'chooseHero')
   let mourned = 0
@@ -121,7 +123,7 @@ export function createDirector(camera, { keyframes, sim, world, onEvent, onBlack
     let next = index
     while (keyframeAt(next).anchor === 'hero') next++
     enter(next)
-    departure = { position: camera.position.toArray(), quaternion: camera.quaternion.toArray(), fov: camera.fov }
+    departure = { position: camera.position.toArray(), quaternion: camera.quaternion.toArray(), fov: camera.fov, focus: focusPoint.toArray(), dof }
     elapsed = 0
     return false
   }
@@ -156,6 +158,22 @@ export function createDirector(camera, { keyframes, sim, world, onEvent, onBlack
   }
 
   const resolve = (keyframe) => place(new THREE.Vector3(...keyframe.position), new THREE.Quaternion(...keyframe.quaternion), keyframe.anchor, keyframe.along)
+
+  function lensTarget({ focus: subject, anchor, along }) {
+    if (subject === 'hero') return world.hero.shownId === null ? hero.position : world.hero.target.position
+    if (subject === 'nest') return new THREE.Vector3(MAIN_ENTRANCE.x, world.heightAt(MAIN_ENTRANCE.x, MAIN_ENTRANCE.z), MAIN_ENTRANCE.z)
+    if (!Array.isArray(subject)) return focus
+    return place(new THREE.Vector3(...subject), new THREE.Quaternion(), anchor, along).position
+  }
+
+  function focusBetween(from, to, t) {
+    const along = THREE.MathUtils.lerp(from.along ?? 0, to.along ?? 0, t)
+    const travelling = sharedAnchor() === 'road'
+    const start = lensTarget(travelling ? { ...from, anchor: 'road', along } : from)
+    const end = lensTarget(travelling ? { ...to, along } : to)
+    const distance = THREE.MathUtils.lerp(camera.position.distanceTo(start), camera.position.distanceTo(end), t)
+    focusPoint.lerpVectors(start, end, t).sub(camera.position).setLength(distance).add(camera.position)
+  }
 
   function poseBetween(from, to, t) {
     if (sharedAnchor()) {
@@ -214,6 +232,10 @@ export function createDirector(camera, { keyframes, sim, world, onEvent, onBlack
   return {
     keyframes,
     focus,
+    focusPoint,
+    get dof() {
+      return dof
+    },
     paused: false,
     get atStation1() {
       return index < STATION_1_KEYFRAMES
@@ -257,6 +279,8 @@ export function createDirector(camera, { keyframes, sim, world, onEvent, onBlack
       const from = departure ?? keyframeAt(index - 1)
       const t = elapsed < to.travel ? ease(elapsed / to.travel) : 1
       apply(poseBetween(from, to, t), THREE.MathUtils.lerp(from.fov, to.fov, t), step)
+      dof = THREE.MathUtils.lerp(from.dof, to.dof, t)
+      focusBetween(from, to, t)
     },
     jump(next) {
       if (next >= keyframes.length) return

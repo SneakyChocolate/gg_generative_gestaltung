@@ -4,6 +4,7 @@ import { createSim } from './sim/sim.js'
 import { PARAMS } from './sim/params.js'
 import { createPerf } from './perf.js'
 import { createLights } from './look/lights.js'
+import { createPost } from './look/post.js'
 import * as station1 from './render/station1.js'
 import * as station2 from './render/station2.js'
 import * as station3 from './render/station3/index.js'
@@ -32,7 +33,6 @@ const renderer = new THREE.WebGLRenderer({ antialias: true })
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5))
 renderer.setSize(innerWidth, innerHeight)
 document.body.appendChild(renderer.domElement)
-const perf = createPerf(renderer)
 
 const scene = new THREE.Scene()
 scene.background = new THREE.Color(0x0d1014)
@@ -42,6 +42,9 @@ camera.position.set(0, 50, 75)
 const controls = new OrbitControls(camera, renderer.domElement)
 controls.target.copy(COLONY_ORIGIN)
 controls.update()
+
+const post = createPost(renderer, scene, camera)
+const perf = createPerf(renderer, { composer: post })
 
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshBasicMaterial({ color: 0x14181d, toneMapped: false }))
 ground.rotation.x = -Math.PI / 2
@@ -153,6 +156,7 @@ function prewarm() {
   lights.update(COLONY_ORIGIN, prewarmCamera.position.y)
   renderer.render(scene, prewarmCamera)
 }
+post.warmUp(prewarmCamera)
 prewarm()
 
 let warmupSteps = 0
@@ -190,6 +194,7 @@ addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight
   camera.updateProjectionMatrix()
   renderer.setSize(innerWidth, innerHeight)
+  post.setSize()
 })
 
 let accumulator = 0
@@ -226,7 +231,13 @@ renderer.setAnimationLoop((now) => {
     overlay.update(riding && !waving ? director.subtitle : '', riding ? director.blackness : 0)
     const focus = riding ? director.focus : controls.target
     lights.update(focus, camera.position.distanceTo(focus))
-    renderer.render(scene, camera)
+  })
+  const lensTarget = riding ? director.focusPoint : controls.target
+  post.render(elapsed, {
+    settled: morph.uniforms.uFront.value >= morph.FRONT_END,
+    dof: director.dof,
+    focus: camera.position.distanceTo(lensTarget),
+    height: camera.position.y - station3Renderer.heightAt(camera.position.x, camera.position.z),
   })
   perf.end()
 })

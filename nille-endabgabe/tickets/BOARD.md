@@ -49,7 +49,6 @@ If time runs short, drop in this order: 045, 087 (keep haze and horizon), 088. *
 
 | ID | Title | Cat. | Prio | Size | Depends on |
 |---|---|---|---|---|---|
-| [NS-044](doing/NS-044-postprocessing-tiefenschaerfe.md) | Postprocessing and depth of field | look | P0 | M | 041, 043 |
 | [NS-045](backlog/NS-045-bloom.md) | Bloom, subtle | look | P2 | S | 044 |
 | [NS-106](backlog/NS-106-entscheidung-vergleichsbild.md) | 🧑 Decision: what does the comparison image look like? | decision | P1 | S | – |
 
@@ -81,7 +80,7 @@ If time runs short, drop in this order: 045, 087 (keep haze and horizon), 088. *
 | [NS-046](backlog/NS-046-hierarchie-masse.md) | Image hierarchy: dial back the crowd | look | P2 | S | 044 |
 | [NS-071](backlog/NS-071-antlion-fallback.md) | Predator: antlion (not planned) | sim + render-s3 | P2 | M | 087 |
 
-## Done (42)
+## Done (43)
 
 | ID | Title | Cat. | Prio | Size | Depends on |
 |---|---|---|---|---|---|
@@ -127,3 +126,4 @@ If time runs short, drop in this order: 045, 087 (keep haze and horizon), 088. *
 | [NS-053](done/NS-053-neustart-seed.md) | Restart with new seed and warm-up | director | P0 | S | 042 |
 | [NS-089](done/NS-089-ant-contrast.md) | Ants stand out against food | look | P1 | S | 086, 087 |
 | [NS-039](done/NS-039-hero-ameise.md) | Hero ant: the studio model in the living colony | render-s3 | P0 | M | 083, 084 |
+| [NS-044](done/NS-044-postprocessing-tiefenschaerfe.md) | Postprocessing and depth of field | look | P0 | M | 041, 043 |
