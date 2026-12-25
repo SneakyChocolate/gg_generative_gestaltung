@@ -142,7 +142,7 @@ Wer gleich am Anfang springt, überspringt den Zeitraffer und sieht eine junge K
 **Leistung** auf einem MacBook Pro 16" mit M1 Max, Chrome 159, Fenster 1728 × 996 (Zeichenfläche 2592 × 1494):
 
 - Dauertest über 30 Minuten (14 Neustarts): im Mittel 108 Bilder pro Sekunde, schlechtestes 10-Sekunden-Fenster 74, schlechtestes 1-Sekunden-Fenster 62. Kein Absturz, kein Speicherleck.
-- Am langsamsten sind die Nahaufnahmen; mit allen Effekten lag das Porträt bei etwa 82 Bildern pro Sekunde.
+- Am langsamsten sind die Nahaufnahmen: Im Porträt und im Bild mit Vorfahrin und Nachfahrin sinkt die Rate auf etwa 60 bis 70 Bilder pro Sekunde.
 - Beim Neustart steht das Bild etwa eine halbe Sekunde, während es schwarz ist.
 
 ## 7. Quellen
