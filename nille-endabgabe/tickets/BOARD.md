@@ -1,6 +1,6 @@
 # Board
 
-As of: 2026-12-24 · ⚠ = open decision to settle beforehand · 🧑 = human
+As of: 2026-12-25 · ⚠ = open decision to settle beforehand · 🧑 = human
 
 ## Critical path
 
@@ -17,19 +17,10 @@ NS-081 (one colony) → 043 (light) → 083 (studio ants) → 082 (metamorphosis
 3. NS-083, 087, then NS-032 rework
 4. NS-084, 082
 5. NS-039, 041 · 🧑 NS-106
-6. NS-044, 042, then 045
+6. NS-044, 042
 7. NS-088, 052, 053, then 054
 
-If time runs short, drop in this order: 045, 087 (keep haze and horizon), 088. **Never** 082, 083, 039.
-
-## M1 Decisions and reading
-
-| ID | Title | Cat. | Prio | Size | Depends on |
-|---|---|---|---|---|---|
-| [NS-102](backlog/NS-102-paper-deneubourg.md) | 🧑 Paper: Deneubourg 1990, ant roads | research | P1 | S | – |
-| [NS-103](backlog/NS-103-paper-reynolds-lague.md) | 🧑 Reynolds 1999 + Lague ant simulation | research | P1 | S | – |
-| [NS-104](backlog/NS-104-paper-jones-physarum.md) | 🧑 Paper: Jones 2010, Physarum agents | research | P1 | S | – |
-| [NS-105](backlog/NS-105-entscheidung-regelsystem.md) | 🧑 Decision: fix the rule system | decision | P0 | S | 102, 103 |
+If time runs short, drop in this order: 087 (keep haze and horizon), 088. **Never** 082, 083, 039.
 
 ## M3 Gate and references
 
@@ -37,28 +28,15 @@ If time runs short, drop in this order: 045, 087 (keep haze and horizon), 088. *
 |---|---|---|---|---|---|
 | [NS-023](doing/NS-023-performance-gate.md) | Performance measurement and gate decision | infra | P0 | M | 022 |
 | [NS-107](backlog/NS-107-moodboard-fotos.md) | 🧑 Moodboard station 3 and own macro photos | research | P1 | M | – |
-| [NS-108](backlog/NS-108-recherche-insektengang.md) | 🧑 Research: how do ants walk? | research | P1 | S | – |
-| [NS-110](backlog/NS-110-paper-terrain-poisson.md) | 🧑 Sources: terrain noise and Poisson disk | research | P2 | S | – |
-
-## M4 World and ants · until 17.01.
-
-| ID | Title | Cat. | Prio | Size | Depends on |
-|---|---|---|---|---|---|
 
 ## M5 Metamorphosis, camera, look · until 24.01.
 
 | ID | Title | Cat. | Prio | Size | Depends on |
 |---|---|---|---|---|---|
-| [NS-045](backlog/NS-045-bloom.md) | Bloom, subtle | look | P2 | S | 044 |
 | [NS-106](backlog/NS-106-entscheidung-vergleichsbild.md) | 🧑 Decision: what does the comparison image look like? | decision | P1 | S | – |
-
-## M6 Finale + feature freeze · until 31.01.
-
-| ID | Title | Cat. | Prio | Size | Depends on |
-|---|---|---|---|---|---|
-| [NS-051](backlog/NS-051-besuchskarte.md) | Trail memory: visit map | sim | P2 | S | 016 |
-
-**31.01.: Feature freeze.** After that, bugs only.
+| [NS-090](backlog/NS-090-varied-worlds.md) | Every run gets its own world | sim | P1 | M | – |
+| [NS-091](backlog/NS-091-readable-ancestor.md) | Ancestor and descendant differ at a glance | look | P1 | S | 090 |
+| [NS-092](backlog/NS-092-visible-night.md) | Night is visible on the soil | look | P1 | S | – |
 
 ## M7 Submission · until 07.02.
 
@@ -67,15 +45,6 @@ If time runs short, drop in this order: 045, 087 (keep haze and horizon), 088. *
 | [NS-061](backlog/NS-061-abgabe-zip.md) | Build submission ZIP and test on a foreign machine | infra | P0 | S | 054 |
 | [NS-062](doing/NS-062-readme-doku.md) | README and docs for the rule system | docs | P0 | M | 052 |
 | [NS-109](backlog/NS-109-vortrag.md) | 🧑 Prepare talk | docs | P1 | M | 062 |
-
-## Parked and optional
-
-| ID | Title | Cat. | Prio | Size | Depends on |
-|---|---|---|---|---|---|
-| [NS-025](backlog/NS-025-sim-worker.md) | Sims in a Web Worker | infra | P2 | M | 023 |
-| [NS-026](backlog/NS-026-zig-wasm.md) | Hot loops moved to Zig/WASM | sim | P2 | L | 023 |
-| [NS-046](backlog/NS-046-hierarchie-masse.md) | Image hierarchy: dial back the crowd | look | P2 | S | 044 |
-| [NS-071](backlog/NS-071-antlion-fallback.md) | Predator: antlion (not planned) | sim + render-s3 | P2 | M | 087 |
 
 ## Done (46)
 

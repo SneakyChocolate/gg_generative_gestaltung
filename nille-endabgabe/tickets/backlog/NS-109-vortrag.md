@@ -12,6 +12,8 @@ A talk after which the audience says: *"The same rules of natural selection, and
 - Paper notes → one line each: "this is why this rule exists"
 - Performance table NS-023
 
+Before the talk, skim Jones 2010, Lague 2021 and Reynolds 1999: the README cites them (section 7).
+
 ## Structure (proposal)
 
 1. Natural Selection since 2022 (30 s)
