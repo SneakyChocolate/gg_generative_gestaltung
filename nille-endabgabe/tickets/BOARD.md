@@ -57,7 +57,7 @@ If time runs short, drop in this order: 045, 087 (keep haze and horizon), 088. *
 | ID | Title | Cat. | Prio | Size | Depends on |
 |---|---|---|---|---|---|
 | [NS-051](backlog/NS-051-besuchskarte.md) | Trail memory: visit map | sim | P2 | S | 016 |
-| [NS-054](backlog/NS-054-dauertest.md) | Endurance test, 30 minutes | infra | P0 | S | 053, 052 |
+| [NS-054](doing/NS-054-dauertest.md) | Endurance test, 30 minutes | infra | P0 | S | 053, 052 |
 
 **31.01.: Feature freeze.** After that, bugs only.
 
