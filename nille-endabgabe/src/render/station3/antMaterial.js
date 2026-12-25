@@ -38,6 +38,8 @@ const HAIR_CELLS = 230
 const HAIR_DENSITY = 0.14
 const HAIR_COVER = 0.1
 const HAIR_SHADE = 0.32
+const FAR_GASTER_GAIN = 1
+const FAR_GASTER_FADE = [4, 10]
 
 const BODY_FINISH = [PRESET.rough, PRESET.coat, 0.22]
 const EYE_FINISH = [0.3, 1, 0.05]
@@ -281,7 +283,7 @@ if (vGaster > 0.5) {
   diffuseColor.rgb = mix(diffuseColor.rgb, ${glslColor(PRESET.hair)} * ${glsl(HAIR_SHADE)}, hair);
   diffuseColor.rgb = mix(diffuseColor.rgb, mix(vJobAccent, vJobTint, uJobStrength), mix(accent * ${glsl(JOB_ACCENT)}, ${glsl(JOB_FULL)}, uJobStrength));
 }
-diffuseColor.rgb *= vColor.a;
+diffuseColor.rgb *= vColor.a * (1.0 + vGaster * ${glsl(FAR_GASTER_GAIN)} * smoothstep(${glsl(FAR_GASTER_FADE[0])}, ${glsl(FAR_GASTER_FADE[1])}, length(vViewPosition) / vInstanceScale));
 `
 
 const CUTICLE_ROUGHNESS = /* glsl */ `

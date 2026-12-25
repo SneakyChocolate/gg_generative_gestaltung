@@ -28,9 +28,9 @@ const CORE_KNOBS = 14
 const CORE_KNOB_RADIUS = 0.08
 const CORE_ORBIT = 0.09
 const CORE_SHRINKS_BELOW = 24
-const CORE_COLOR = new THREE.Color(0.36, 0.07, 0.05)
-const DRUPELET_DARK = new THREE.Color(0.12, 0.0004, 0.002)
-const DRUPELET_LIGHT = new THREE.Color(0.32, 0.001, 0.005)
+const CORE_COLOR = new THREE.Color(0.15, 0.028, 0.026)
+const DRUPELET_DARK = new THREE.Color(0.065, 0.002, 0.008)
+const DRUPELET_LIGHT = new THREE.Color(0.17, 0.005, 0.02)
 const STYLE_COLOR = [9, 1500, 90]
 const BRIGHTEST_COLOR = 'vec3(0.45, 0.22, 0.08)'
 
@@ -111,7 +111,7 @@ function createSeedGeometry() {
 }
 
 function createRaspberryMaterial() {
-  const material = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.4, specularIntensity: 0.25, clearcoat: 1, clearcoatRoughness: 0.12, envMapIntensity: 0.35 })
+  const material = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.5, specularIntensity: 0.2, clearcoat: 0.3, clearcoatRoughness: 0.25, envMapIntensity: 0.2 })
   material.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>\ndiffuseColor.rgb = min(diffuseColor.rgb, ${BRIGHTEST_COLOR});`)
@@ -122,7 +122,7 @@ function createRaspberryMaterial() {
         float facing = dot(normal, sunDirection);
         float wrapped = max(0.0, (facing + 0.6) / 1.6) - max(0.0, facing);
         float shining = pow(max(0.0, dot(geometryViewDir, -sunDirection)), 2.0) * (1.0 - abs(dot(normal, geometryViewDir)));
-        reflectedLight.directDiffuse += directionalLights[0].color * BRDF_Lambert(diffuseColor.rgb) * (0.4 * wrapped + 0.9 * shining);
+        reflectedLight.directDiffuse += directionalLights[0].color * BRDF_Lambert(diffuseColor.rgb) * (0.2 * wrapped + 0.35 * shining);
       #endif
     `)
   }
