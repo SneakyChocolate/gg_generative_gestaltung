@@ -26,6 +26,18 @@ function flatCircle(radius, segments) {
   return new THREE.CircleGeometry(radius * S, segments).rotateX(-Math.PI / 2)
 }
 
+function cutAtSplit(material) {
+  patch(material, 'cut', (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vPlaceX;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvPlaceX = (modelMatrix * vec4(transformed, 1.0)).x;')
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying float vPlaceX;\n${GLSL_MORPH}`)
+      .replace('#include <opaque_fragment>', 'if (isSplit() && morphSplit(vPlaceX) > 0.5) discard;\n#include <opaque_fragment>')
+  })
+  return material
+}
+
 function flatMaterial(color) {
   const material = new THREE.MeshBasicMaterial({ color, toneMapped: false, fog: false, depthTest: false })
   patch(material, 'shrink', (shader) => {
@@ -35,7 +47,7 @@ function flatMaterial(color) {
 #ifdef USE_INSTANCING
 transformed *= 1.0 - morphWeight((modelMatrix * instanceMatrix[3]).xz);
 #else
-transformed *= 1.0 - morphWeight(modelMatrix[3].xz);
+transformed *= isSplit() ? 1.0 : 1.0 - morphWeight(modelMatrix[3].xz);
 #endif`)
   })
   return material
@@ -83,7 +95,7 @@ export function create(scene, sim, origin) {
   texture.colorSpace = THREE.SRGBColorSpace
   group.add(createChunkGrid(sim.params.worldSize / 2))
 
-  const nest = new THREE.Mesh(flatCircle(sim.nest.radius, 48), flatMaterial('sienna'))
+  const nest = new THREE.Mesh(flatCircle(sim.nest.radius, 48), cutAtSplit(flatMaterial('sienna')))
   nest.renderOrder = 2
   nest.position.set(sim.nest.x * S, 0.02, sim.nest.y * S)
   group.add(nest)

@@ -5,6 +5,7 @@ import { FLAT_SPOT } from '../render/station3/nest.js'
 import { ANT_LENGTH } from '../render/station3/crowd.js'
 import { formOf } from '../render/station3/phenotype.js'
 import { MEAN_KEYS } from '../sim/stats.js'
+import { isSplit } from '../render/morph.js'
 
 const EXAGGERATION = 2
 const HALF_GAP = 0.17
@@ -107,6 +108,11 @@ export function createAncestors(sim, heightAt, renderer, clearing) {
       const elapsed = Math.min(time - (updatedAt ?? time), 0.1)
       updatedAt = time
       if (!ants.length) return
+      group.visible = !isSplit()
+      if (!group.visible) {
+        clearing.value = Math.max(clearing.value - elapsed / CLEAR_SECONDS, 0)
+        return
+      }
       if (!shown) {
         const next = ants.find(({ studio }) => !studio.loaded)
         if (next) {

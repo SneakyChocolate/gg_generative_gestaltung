@@ -11,6 +11,7 @@ import * as station3 from './render/station3/index.js'
 import * as morph from './render/morph.js'
 import { createDirector } from './director/camera.js'
 import { createOverlay } from './director/overlay.js'
+import { createFinale } from './director/finale.js'
 import path from './director/path.json'
 
 const SIM_HZ = 30
@@ -76,11 +77,14 @@ if (slider) {
   document.body.appendChild(slider)
 }
 
+const finale = createFinale(scene, camera, seed)
+
 function applyMorph(time) {
   morph.update(time)
+  finale.update(time)
   const front = morph.uniforms.uFront.value
-  station3Renderer.setWorldWeight(THREE.MathUtils.smoothstep(front, 0, morph.FRONT_END))
-  flatView.visible = front < morph.FRONT_END
+  station3Renderer.setWorldWeight(THREE.MathUtils.smoothstep(front, 0, morph.FRONT_END) * (1 - finale.progress))
+  flatView.visible = front < morph.FRONT_END || morph.isSplit()
   originView.visible = front <= morph.CORNER
   if (slider) slider.value = front
 }
@@ -91,10 +95,10 @@ const director = createDirector(camera, {
   world: station3Renderer,
   onBlack: restart,
   onEvent(event, instant) {
-    if (event !== 'morph' && event !== 'unmorph') return
-    const reverse = event === 'unmorph'
-    if (instant) morph.setFront(reverse ? 0 : morph.FRONT_END)
-    else morph.start(performance.now() / 1000, reverse)
+    if (event !== 'morph' && event !== 'split') return
+    if (instant) morph.setFront(event === 'morph' ? morph.FRONT_END : 0)
+    else if (event === 'morph') morph.start(performance.now() / 1000)
+    else finale.start(performance.now() / 1000)
   },
 })
 

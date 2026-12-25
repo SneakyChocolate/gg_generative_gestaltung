@@ -303,7 +303,7 @@ export function createDirector(camera, { keyframes, sim, world, onEvent, onBlack
       raised = 0
       for (let back = 1; back <= keyframes.length; back++) {
         const { event } = keyframeAt(index - back)
-        if (event !== 'morph' && event !== 'unmorph') continue
+        if (event !== 'morph' && event !== 'split') continue
         onEvent(event, true)
         break
       }

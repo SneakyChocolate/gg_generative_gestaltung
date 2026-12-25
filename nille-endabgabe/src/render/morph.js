@@ -5,44 +5,63 @@ const SECONDS = 8
 const OVERSHOOT = 0.15
 export const CORNER = 15 * Math.SQRT2
 export const FRONT_END = CORNER + BAND
+export const SPLIT_OFF = -1e4
+const SPLIT_BAND = 0.8
 
-export const uniforms = { uFront: { value: 0 }, uBand: { value: BAND } }
+export const uniforms = { uFront: { value: 0 }, uBand: { value: BAND }, uSplit: { value: SPLIT_OFF } }
+export const isSplit = () => uniforms.uSplit.value > SPLIT_OFF
 
 export const GLSL_MORPH = /* glsl */ `
 uniform float uFront;
 uniform float uBand;
+uniform float uSplit;
+bool isSplit() { return uSplit > ${SPLIT_OFF.toFixed(1)}; }
+float morphSplit(float x) { return smoothstep(-uBand, uBand, x - uSplit); }
 float morphWeight(vec2 p) {
   if (uFront <= 0.0) return 0.0;
-  return 1.0 - smoothstep(uFront - uBand, uFront, min(length(p), ${CORNER.toFixed(4)}));
+  return (1.0 - smoothstep(uFront - uBand, uFront, min(length(p), ${CORNER.toFixed(4)}))) * morphSplit(p.x);
 }
 float morphPop(float w) { return w * (1.0 + ${OVERSHOOT.toFixed(2)} * sin(PI * w)); }`
 
 export function weight(x, z) {
   const front = uniforms.uFront.value
   if (front <= 0) return 0
-  return 1 - THREE.MathUtils.smoothstep(Math.min(Math.hypot(x, z), CORNER), front - BAND, front)
+  const band = uniforms.uBand.value
+  const split = THREE.MathUtils.smoothstep(x - uniforms.uSplit.value, -band, band)
+  return (1 - THREE.MathUtils.smoothstep(Math.min(Math.hypot(x, z), CORNER), front - band, front)) * split
 }
 
 export const pop = (w) => w * (1 + OVERSHOOT * Math.sin(Math.PI * w))
 
 let startedAt = null
-let reversed = false
+
+function unsplit() {
+  uniforms.uSplit.value = SPLIT_OFF
+  uniforms.uBand.value = BAND
+}
 
 export function setFront(front) {
   startedAt = null
+  unsplit()
   uniforms.uFront.value = front
 }
 
-export function start(time, reverse = false) {
+export function start(time) {
+  unsplit()
   startedAt = time
-  reversed = reverse
+}
+
+export function split(x) {
+  startedAt = null
+  uniforms.uFront.value = FRONT_END
+  uniforms.uBand.value = SPLIT_BAND
+  uniforms.uSplit.value = x
 }
 
 export function update(time) {
   if (startedAt === null) return
   const t = (time - startedAt) / SECONDS
-  const progress = THREE.MathUtils.smoothstep(t, 0, 1)
-  uniforms.uFront.value = FRONT_END * (reversed ? 1 - progress : progress)
+  uniforms.uFront.value = FRONT_END * THREE.MathUtils.smoothstep(t, 0, 1)
   if (t >= 1) startedAt = null
 }
 

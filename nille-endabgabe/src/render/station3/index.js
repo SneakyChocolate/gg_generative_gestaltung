@@ -98,7 +98,7 @@ export function create(scene, sim, origin, seed, renderer) {
     setWorldWeight: surroundings.setWeight,
     setFloorMap: (map) => { soil.floorMap.value = map },
     update(alpha, time, camera) {
-      if (morph.uniforms.uFront.value < morph.FRONT_END) changedAt = time
+      if (morph.uniforms.uFront.value < morph.FRONT_END || morph.isSplit()) changedAt = time
       if (time - trailsUploadedAt >= TRAIL_INTERVAL) {
         trails.update()
         trailsUploadedAt = time
