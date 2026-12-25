@@ -31,3 +31,14 @@ Also explain: which gene shapes which body part (table from NS-084), that the fi
 
 - [ ] README in the ZIP, images embedded or next to it
 - [ ] Proofread by someone who does not know the project
+
+## Result
+
+`README.md` (German, sections 1–8 as listed, plus gene table, doubling, 2.5× ants, no predator) and `readme/` (three stills as JPEG, rule diagram `regeln.svg`), together under 300 kB.
+
+**Checked:** rules, numbers, keys and URL parameters against `src/`; `npx vite build` passes, `npm test` 35/35; stills from `dist/index.html?seed=1` over `file://` (Chrome, Metal); diagram rendered in Chrome; image links resolve. Selection direction and station 1 extinction rechecked in Node for seeds 1–8 (without the rock obstacles). Performance numbers are taken from NS-044 and NS-054, not measured again.
+
+**Open**
+- Human: sections 1 and 2 are marked as drafts and need rewriting in their own voice.
+- Human: whether the grading point for flight/hunting applies (`ressources/task.md` lists it, the README does not mention it).
+- Proofreading by someone who does not know the project.

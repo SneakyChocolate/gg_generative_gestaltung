@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 620" width="960" height="620" font-family="Helvetica, Arial, sans-serif" font-size="15">
+<rect width="960" height="620" fill="#ffffff"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#333"/></marker></defs>
+<rect x="30" y="30" width="270" height="130" rx="8" fill="#f3e8ff" stroke="#333"/>
+<text x="165.0" y="55" text-anchor="middle" font-weight="bold" font-size="17">Gene</text>
+<text x="165.0" y="79" text-anchor="middle">Beruf, Tempo, Sichtweite,</text>
+<text x="165.0" y="100" text-anchor="middle">Torkeln, Größe</text>
+<text x="165.0" y="121" text-anchor="middle">bestimmen Verhalten,</text>
+<text x="165.0" y="142" text-anchor="middle">Kosten und Körper</text>
+<rect x="345" y="190" width="270" height="130" rx="8" fill="#fff3d6" stroke="#333"/>
+<text x="480.0" y="215" text-anchor="middle" font-weight="bold" font-size="17">Ameise</text>
+<text x="480.0" y="239" text-anchor="middle">3 Fühler lesen die Spuren</text>
+<text x="480.0" y="260" text-anchor="middle">Sicht findet Futter und Nest</text>
+<text x="480.0" y="281" text-anchor="middle">Energie sinkt ständig</text>
+<rect x="660" y="30" width="270" height="130" rx="8" fill="#e2f0ff" stroke="#333"/>
+<text x="795.0" y="55" text-anchor="middle" font-weight="bold" font-size="17">Pheromonfeld</text>
+<text x="795.0" y="79" text-anchor="middle">Blau: ich suche</text>
+<text x="795.0" y="100" text-anchor="middle">Weiß: ich trage Futter heim</text>
+<text x="795.0" y="121" text-anchor="middle">Grün: hier ist Futter</text>
+<text x="795.0" y="142" text-anchor="middle">verläuft und verblasst</text>
+<rect x="660" y="350" width="270" height="100" rx="8" fill="#e3f7e1" stroke="#333"/>
+<text x="795.0" y="375" text-anchor="middle" font-weight="bold" font-size="17">Futterquellen</text>
+<text x="795.0" y="399" text-anchor="middle">nachwachsend,</text>
+<text x="795.0" y="420" text-anchor="middle">meist an neuem Ort</text>
+<rect x="30" y="350" width="270" height="100" rx="8" fill="#f6e3d8" stroke="#333"/>
+<text x="165.0" y="375" text-anchor="middle" font-weight="bold" font-size="17">Nest</text>
+<text x="165.0" y="399" text-anchor="middle">Vorrat und Fütterung,</text>
+<text x="165.0" y="420" text-anchor="middle">Geburt bei Tagesanbruch</text>
+<rect x="345" y="500" width="270" height="80" rx="8" fill="#eeeeee" stroke="#333"/>
+<text x="480.0" y="525" text-anchor="middle" font-weight="bold" font-size="17">Tod</text>
+<text x="480.0" y="549" text-anchor="middle">Energie leer oder zu alt</text>
+<path d="M300 110 L400 188" fill="none" stroke="#333" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="372" y="130" text-anchor="start" font-size="13" fill="#444">steuern</text>
+<path d="M560 190 L658 120" fill="none" stroke="#333" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="588" y="140" text-anchor="end" font-size="13" fill="#444">legt Spuren</text>
+<path d="M690 160 L617 222" fill="none" stroke="#333" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="668" y="210" text-anchor="start" font-size="13" fill="#444">lenkt zur</text>
+<text x="668" y="228" text-anchor="start" font-size="13" fill="#444">stärkeren Seite</text>
+<path d="M615 290 L720 348" fill="none" stroke="#333" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="684" y="310" text-anchor="start" font-size="13" fill="#444">frisst, trägt weg</text>
+<path d="M345 290 L240 348" fill="none" stroke="#333" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="275" y="297" text-anchor="end" font-size="13" fill="#444">bringt Futter,</text>
+<text x="275" y="315" text-anchor="end" font-size="13" fill="#444">kehrt nachts heim</text>
+<path d="M300 405 C400 405 440 375 455 322" fill="none" stroke="#333" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="385" y="418" text-anchor="middle" font-size="13" fill="#444">füttert</text>
+<path d="M165 350 L165 162" fill="none" stroke="#333" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="178" y="232" text-anchor="start" font-size="13" fill="#444">Kind erbt Gene</text>
+<text x="178" y="250" text-anchor="start" font-size="13" fill="#444">mit Mutation</text>
+<path d="M480 320 L480 498" fill="none" stroke="#333" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="492" y="468" text-anchor="start" font-size="13" fill="#444">Selektion</text>
+<text x="930" y="560" text-anchor="end" font-size="13" fill="#444">Ein Tag = 6 s, davon 35 % Nacht.</text>
+<text x="930" y="580" text-anchor="end" font-size="13" fill="#444">Nachts keine Spuren, keine Futtersuche.</text>
+</svg>
