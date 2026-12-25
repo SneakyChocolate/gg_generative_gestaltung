@@ -84,6 +84,7 @@ function applyMorph(time) {
   finale.update(time)
   const front = morph.uniforms.uFront.value
   station3Renderer.setWorldWeight(THREE.MathUtils.smoothstep(front, 0, morph.FRONT_END) * (1 - finale.progress))
+  station3Renderer.enlargeAnts.value = finale.progress
   flatView.visible = front < morph.FRONT_END || morph.isSplit()
   originView.visible = front <= morph.CORNER
   if (slider) slider.value = front

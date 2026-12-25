@@ -96,6 +96,7 @@ export function create(scene, sim, origin, seed, renderer) {
     hero,
     ancestors,
     setWorldWeight: surroundings.setWeight,
+    enlargeAnts: crowd.enlarge,
     setFloorMap: (map) => { soil.floorMap.value = map },
     update(alpha, time, camera) {
       if (morph.uniforms.uFront.value < morph.FRONT_END || morph.isSplit()) changedAt = time

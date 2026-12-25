@@ -59,3 +59,5 @@ The ride ends as NS-106 proposes (that ticket is still unanswered): ancestors, r
 - The station 1 charts are small; only the shape of the lines can be read.
 - Test person: not done.
 - The ancestors shot before the rise is still the slow part of the ride (known from NS-088).
+
+- 25.12.2026: the 3D ants grow to 2.5 times their size while the line sweeps in (`SPLIT_SCALE` in `crowd.js`), so that the soil side reads like the flat side. State this in the README. `NS-052-seed1.png` is updated; seed 5 and the line close-up show the old size.

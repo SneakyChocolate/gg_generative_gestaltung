@@ -8,6 +8,7 @@ import * as morph from '../morph.js'
 
 const S = 30 / 4000
 export const ANT_LENGTH = 0.2
+const SPLIT_SCALE = 2.5
 const VISIBLE_LENGTH = 0.6 * ANT_LENGTH
 const NORMAL_STEP = 0.08
 const NEAR_ENTER = 3
@@ -73,6 +74,7 @@ export function createCrowd(sim, heightAt) {
   const shown = createPose()
   const asked = createPose()
   const clearing = { value: 0 }
+  const enlarge = { value: 0 }
   let renderedTick = -Infinity
 
   function readPose(pose, i, night) {
@@ -146,7 +148,7 @@ export function createCrowd(sim, heightAt) {
     walker.isNear = position.distanceTo(cameraPosition) < (walker.isNear ? NEAR_LEAVE : NEAR_ENTER)
     const { mesh, state, form, gaster } = walker.isNear ? near : crowd
     const { legs, antennae, eyes, head } = walker.form
-    mesh.setMatrixAt(mesh.count, matrix.makeBasis(forward, up, side).scale(scale.setScalar(length * morph.pop(wave))).setPosition(position))
+    mesh.setMatrixAt(mesh.count, matrix.makeBasis(forward, up, side).scale(scale.setScalar(length * morph.pop(wave) * (1 + (SPLIT_SCALE - 1) * enlarge.value))).setPosition(position))
     state.setXYZW(mesh.count, phase, walker.seed, walker.job, walker.carried)
     form.setXYZW(mesh.count, legs, antennae, eyes, head)
     gaster.setX(mesh.count, walker.gaster)
@@ -157,6 +159,7 @@ export function createCrowd(sim, heightAt) {
     group,
     jobStrength: materials.uJobStrength,
     clearing,
+    enlarge,
     poseOf(id, alpha) {
       const walker = walkers.get(id)
       if (!walker) return null
