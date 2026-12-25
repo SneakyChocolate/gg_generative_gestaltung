@@ -9,6 +9,7 @@ import { createPost } from './look/post.js'
 import * as station1 from './render/station1.js'
 import * as station2 from './render/station2.js'
 import * as station3 from './render/station3/index.js'
+import { nightness } from './render/station3/nest.js'
 import * as morph from './render/morph.js'
 import { createDirector } from './director/camera.js'
 import { createOverlay } from './director/overlay.js'
@@ -157,10 +158,12 @@ const prewarmCamera = new THREE.PerspectiveCamera(90, 1, 1, 1000)
 prewarmCamera.position.set(0, 120, 0)
 prewarmCamera.lookAt(COLONY_ORIGIN)
 
+const updateLights = (focus, viewDistance) => lights.update(focus, viewDistance, nightness(sims.colony.clock, sims.colony.params))
+
 function prewarm() {
   station2Renderer.update()
   station3Renderer.update(0, performance.now() / 1000, prewarmCamera)
-  lights.update(COLONY_ORIGIN, prewarmCamera.position.y)
+  updateLights(COLONY_ORIGIN, prewarmCamera.position.y)
   renderer.render(scene, prewarmCamera)
 }
 post.warmUp(prewarmCamera)
@@ -237,7 +240,7 @@ renderer.setAnimationLoop((now) => {
     const waving = front > 0 && front < morph.FRONT_END
     overlay.update(riding && !waving ? director.subtitle : '', riding ? director.blackness : 0)
     const focus = riding ? director.focus : controls.target
-    lights.update(focus, camera.position.distanceTo(focus))
+    updateLights(focus, camera.position.distanceTo(focus))
   })
   const lensTarget = riding ? director.focusPoint : controls.target
   post.render(elapsed, {

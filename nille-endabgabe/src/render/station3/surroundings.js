@@ -55,10 +55,11 @@ const TRUNK_RADIUS = [0.9, 3.4]
 const TRUNK_HEIGHT = 70
 
 const HAZE = /* glsl */`
+uniform vec3 fogColor;
 vec3 hazeColor(vec3 direction) {
   float towardsSun = 0.5 + 0.5 * dot(normalize(direction.xz + vec2(1e-5)), vec2(-0.5, -0.866));
   vec3 horizon = mix(vec3(0.075, 0.066, 0.03), vec3(0.42, 0.23, 0.08), towardsSun * towardsSun) + vec3(0.5, 0.27, 0.09) * pow(towardsSun, 14.0);
-  return mix(horizon, vec3(0.022, 0.028, 0.012), smoothstep(0.0, 0.7, direction.y));
+  return fogColor * mix(horizon, vec3(0.022, 0.028, 0.012), smoothstep(0.0, 0.7, direction.y));
 }`
 
 THREE.ShaderChunk.fog_pars_vertex = `
@@ -494,11 +495,11 @@ function createTrunks(field, random) {
   return new THREE.Mesh(mergeGeometries(geometries), material)
 }
 
-function createBackdrop() {
+function createBackdrop(tint) {
   const material = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
-    uniforms: { opacity: { value: 0 } },
+    uniforms: { opacity: { value: 0 }, fogColor: { value: tint } },
     vertexShader: /* glsl */`
       varying vec3 vDirection;
       void main() {
@@ -557,14 +558,14 @@ export function createSurroundings(sim, field, scatter, seed) {
   const things = [leaves.mesh, leaves.litter, acorn.mesh, moss.mesh, ground, needles]
   for (const thing of things) thing.castShadow = thing.receiveShadow = true
 
-  const backdrop = createBackdrop()
+  const haze = new THREE.FogExp2(0xffffff, 0)
+  const backdrop = createBackdrop(haze.color)
   const trunks = createTrunks(field, random)
   backdrop.renderOrder = -2
   trunks.renderOrder = 1
 
   const group = new THREE.Group()
   group.add(backdrop, trunks, ...things)
-  const haze = new THREE.FogExp2(0, 0)
   for (const material of [backdrop.material, trunks.material]) material.transparent = material.forceSinglePass = true
 
   return {

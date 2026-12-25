@@ -45,7 +45,7 @@ Mein Ausgangsmaterial ist mein eigenes Projekt Natural Selection.
 5. Suchende folgen Weiß und Grün, Trägerinnen folgen Blau, und weil viele Ameisen dieselbe Spur verstärken, entstehen Straßen ohne Plan.
 6. Nur Porter tragen Futter ins Nest; wer Futter trägt oder satt ist, läuft direkt heim.
 7. Leben kostet Energie: Größe und Tempo kosten am meisten, Sicht ein wenig, und nachts außerhalb des Nests ist alles doppelt so teuer.
-8. Ein Tag dauert 6 Sekunden, der letzte Teil davon ist Nacht (in Station 1 35 %, in der Kolonie je nach Startwert 20 bis 50 %), dann gibt es keine Spuren und keine Futtersuche, und wer das Nest sieht, geht hinein.
+8. Ein Tag dauert 6 Sekunden, der letzte Teil davon ist Nacht (in Station 1 35 %, in der Kolonie je nach Startwert 20 bis 50 %), dann gibt es keine Spuren und keine Futtersuche, und wer das Nest sieht, geht hinein. In Station 3 sieht man die Nacht: Das Licht wird dunkler und kühler und wechselt mit weicher Dämmerung zurück zum Tag.
 9. Bei Tagesanbruch werden die Ameisen im Nest aus dem Vorrat gefüttert, und wer genug Energie hat, bekommt ein Kind, das die Gene mit kleiner Abweichung erbt (beim Beruf wird mit 50 % neu gewürfelt).
 10. Wer keine Energie mehr hat, verhungert, und wer zu alt ist (8 bis 12 Tage), stirbt ebenfalls.
 

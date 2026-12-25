@@ -12,11 +12,22 @@ const SHADOW_STEPS_PER_DOUBLING = 4
 const SHADOW_ASPECT = 2
 const SHADOW_BIAS_TEXELS = 1.3
 
+const NIGHT_EXPOSURE = 0.75
+const DAY_LIGHT = {
+  sun: new THREE.Color('#ffbf78'),
+  sky: new THREE.Color('#bcd4ff'),
+  haze: new THREE.Color(1, 1, 1),
+}
+const NIGHT_LIGHT = {
+  sun: new THREE.Color('#d4c0c0'),
+  sky: new THREE.Color('#90acff'),
+  haze: new THREE.Color(0.55, 0.72, 1.1),
+}
+
 const SUN_DIRECTION = new THREE.Vector3().setFromSphericalCoords(1, Math.PI / 2 - SUN_ELEVATION, Math.PI / 2 - SUN_AZIMUTH)
 
 export function createLights(renderer, scene, litGroup) {
   renderer.toneMapping = THREE.AgXToneMapping
-  renderer.toneMappingExposure = 1
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFSoftShadowMap
 
@@ -24,18 +35,23 @@ export function createLights(renderer, scene, litGroup) {
   scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture
   pmrem.dispose()
 
-  const sun = new THREE.DirectionalLight('#ffbf78', 12)
+  const sun = new THREE.DirectionalLight(DAY_LIGHT.sun, 12)
   sun.castShadow = true
   sun.shadow.mapSize.set(SHADOW_MAP_SIZE, SHADOW_MAP_SIZE)
   sun.shadow.camera.near = 1
   sun.shadow.camera.far = 2 * SUN_DISTANCE
-  litGroup.add(sun, sun.target, new THREE.HemisphereLight('#bcd4ff', '#3b2a1e', 1.1))
+  const sky = new THREE.HemisphereLight(DAY_LIGHT.sky, '#3b2a1e', 1.1)
+  litGroup.add(sun, sun.target, sky)
 
   const lightToWorld = new THREE.Matrix4().lookAt(SUN_DIRECTION, new THREE.Vector3(), THREE.Object3D.DEFAULT_UP)
   const worldToLight = lightToWorld.clone().transpose()
 
   return {
-    update(focus, viewDistance) {
+    update(focus, viewDistance, night) {
+      renderer.toneMappingExposure = THREE.MathUtils.lerp(1, NIGHT_EXPOSURE, night)
+      sun.color.lerpColors(DAY_LIGHT.sun, NIGHT_LIGHT.sun, night)
+      sky.color.lerpColors(DAY_LIGHT.sky, NIGHT_LIGHT.sky, night)
+      scene.fog.color.lerpColors(DAY_LIGHT.haze, NIGHT_LIGHT.haze, night)
       const { shadow, target } = sun
       const { min, max } = SHADOW_HALF_WIDTH
       const step = Math.ceil(SHADOW_STEPS_PER_DOUBLING * Math.log2(SHADOW_WIDTH_PER_DISTANCE * viewDistance))
