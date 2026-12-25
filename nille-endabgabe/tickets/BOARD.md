@@ -36,7 +36,6 @@ If time runs short, drop in this order: 087 (keep haze and horizon), 088. **Neve
 | [NS-106](backlog/NS-106-entscheidung-vergleichsbild.md) | 🧑 Decision: what does the comparison image look like? | decision | P1 | S | – |
 | [NS-090](doing/NS-090-varied-worlds.md) | Every run gets its own world | sim | P1 | M | – |
 | [NS-091](doing/NS-091-readable-ancestor.md) | Ancestor and descendant differ at a glance | look | P1 | S | 090 |
-| [NS-092](doing/NS-092-visible-night.md) | Night is visible on the soil | look | P1 | S | – |
 
 ## M7 Submission · until 07.02.
 
@@ -46,7 +45,7 @@ If time runs short, drop in this order: 087 (keep haze and horizon), 088. **Neve
 | [NS-062](doing/NS-062-readme-doku.md) | README and docs for the rule system | docs | P0 | M | 052 |
 | [NS-109](backlog/NS-109-vortrag.md) | 🧑 Prepare talk | docs | P1 | M | 062 |
 
-## Done (46)
+## Done (47)
 
 | ID | Title | Cat. | Prio | Size | Depends on |
 |---|---|---|---|---|---|
@@ -96,3 +95,4 @@ If time runs short, drop in this order: 087 (keep haze and horizon), 088. **Neve
 | [NS-088](done/NS-088-ancestor-and-descendant.md) | Finale: ancestor and descendant | director | P1 | M | 039, 084, 085 |
 | [NS-052](done/NS-052-vergleichsbild.md) | Final image: one colony, two worlds ⚠ | director | P1 | M | 082, 041, 106 |
 | [NS-054](done/NS-054-dauertest.md) | Endurance test, 30 minutes | infra | P0 | S | 053, 052 |
+| [NS-092](done/NS-092-visible-night.md) | Night is visible on the soil | look | P1 | S | – |
