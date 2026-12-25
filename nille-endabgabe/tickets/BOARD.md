@@ -65,7 +65,7 @@ If time runs short, drop in this order: 045, 087 (keep haze and horizon), 088. *
 | ID | Title | Cat. | Prio | Size | Depends on |
 |---|---|---|---|---|---|
 | [NS-061](backlog/NS-061-abgabe-zip.md) | Build submission ZIP and test on a foreign machine | infra | P0 | S | 054 |
-| [NS-062](backlog/NS-062-readme-doku.md) | README and docs for the rule system | docs | P0 | M | 052 |
+| [NS-062](doing/NS-062-readme-doku.md) | README and docs for the rule system | docs | P0 | M | 052 |
 | [NS-109](backlog/NS-109-vortrag.md) | 🧑 Prepare talk | docs | P1 | M | 062 |
 
 ## Parked and optional
