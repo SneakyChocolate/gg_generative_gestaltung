@@ -44,7 +44,7 @@ If time runs short, drop in this order: 045, 087 (keep haze and horizon), 088. *
 
 | ID | Title | Cat. | Prio | Size | Depends on |
 |---|---|---|---|---|---|
-| [NS-039](backlog/NS-039-hero-ameise.md) | Hero ant: the studio model in the living colony | render-s3 | P0 | M | 083, 084 |
+| [NS-039](doing/NS-039-hero-ameise.md) | Hero ant: the studio model in the living colony | render-s3 | P0 | M | 083, 084 |
 
 ## M5 Metamorphosis, camera, look · until 24.01.
 
