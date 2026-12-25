@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { bakeAnt } from './bakeAnt.js'
 import { createAntMaterials, STRIDE } from './antMaterial.js'
-import { antVisibility, nightness } from './nest.js'
+import { antVisibility, FLAT_SPOT, nightness } from './nest.js'
 import { nearestFoodKind } from './food.js'
 import { formOf, gasterOf } from './phenotype.js'
 import * as morph from '../morph.js'
@@ -16,6 +16,7 @@ const LONGEST_VISIBLE_GAP = 4
 const HEADING_FOLLOW = 0.4
 const GASTER_FOLLOW = 0.05
 const GOLDEN_RATIO = 0.618034
+const CLEARING_RADIUS = 0.45
 
 const mix = (a, b, t) => a + (b - a) * t
 const turnTo = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from))
@@ -71,13 +72,22 @@ export function createCrowd(sim, heightAt) {
   const scale = new THREE.Vector3()
   const shown = createPose()
   const asked = createPose()
+  const clearing = { value: 0 }
   let renderedTick = -Infinity
 
   function readPose(pose, i, night) {
     const { id, x, y, heading, odometer, gSize } = sim.agents
     const e = NORMAL_STEP
-    const px = x[i] * S
-    const pz = y[i] * S
+    let px = x[i] * S
+    let pz = y[i] * S
+    const dx = px - FLAT_SPOT.x
+    const dz = pz - FLAT_SPOT.z
+    const distance = Math.hypot(dx, dz)
+    if (distance < 2 * CLEARING_RADIUS) {
+      const push = 1 + clearing.value * ((CLEARING_RADIUS + distance ** 2 / (4 * CLEARING_RADIUS)) / Math.max(distance, 1e-3) - 1)
+      px = FLAT_SPOT.x + dx * push
+      pz = FLAT_SPOT.z + dz * push
+    }
     const back = heightAt(px - e, pz)
     const front = heightAt(px + e, pz)
     const left = heightAt(px, pz - e)
@@ -146,6 +156,7 @@ export function createCrowd(sim, heightAt) {
   return {
     group,
     jobStrength: materials.uJobStrength,
+    clearing,
     poseOf(id, alpha) {
       const walker = walkers.get(id)
       if (!walker) return null

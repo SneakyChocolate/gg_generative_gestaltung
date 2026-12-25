@@ -8,6 +8,7 @@ import { createSoilMaterial, paintSoil } from './soilMaterial.js'
 import { createCrowd } from './crowd.js'
 import { createFood } from './food.js'
 import { createHero } from './hero.js'
+import { createAncestors } from '../../director/ancestors.js'
 import { smoothstep } from './noise.js'
 import * as morph from '../morph.js'
 
@@ -60,6 +61,8 @@ export function create(scene, sim, origin, seed, renderer) {
   group.add(crowd.group)
   const hero = createHero(crowd, heightAt, renderer)
   group.add(hero.group)
+  const ancestors = createAncestors(sim, heightAt, renderer, crowd.clearing)
+  group.add(ancestors.group)
   const food = createFood(sim, heightAt)
   group.add(food.group)
   for (const thing of [scatter.group, clods, nest, food.group, ...surroundings.things]) morph.scaleWithWave(thing)
@@ -70,6 +73,7 @@ export function create(scene, sim, origin, seed, renderer) {
   function dispose() {
     scene.remove(group)
     hero.dispose()
+    ancestors.dispose()
     group.traverse((object) => {
       object.geometry?.dispose()
       object.customDepthMaterial?.dispose()
@@ -90,6 +94,7 @@ export function create(scene, sim, origin, seed, renderer) {
     heightAt,
     antPose: crowd.poseOf,
     hero,
+    ancestors,
     setWorldWeight: surroundings.setWeight,
     setFloorMap: (map) => { soil.floorMap.value = map },
     update(alpha, time, camera) {
@@ -101,6 +106,7 @@ export function create(scene, sim, origin, seed, renderer) {
       crowd.jobStrength.value = 1 - smoothstep(0, JOB_FADE_SECONDS, time - changedAt)
       crowd.follow()
       hero.update(alpha, time, camera)
+      ancestors.update(time, camera, hero.building)
       crowd.update(alpha, time, camera, hero)
       food.update(time)
     },

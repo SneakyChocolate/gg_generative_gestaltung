@@ -28,22 +28,14 @@ function disposeAnt({ ant, crumb, limbShadow }) {
   ant.dispose()
 }
 
-export function createHero(crowd, heightAt, renderer) {
-  const group = new THREE.Group()
+export function createStudio(renderer, group, { tune, buildMilliseconds = BUILD_MILLISECONDS } = {}) {
   const holder = new THREE.Group()
   holder.matrixAutoUpdate = false
   holder.visible = false
-  const target = new THREE.Object3D()
-  group.add(holder, target)
+  group.add(holder)
 
-  let id = null
   let model = null
   let steps = null
-  let shown = false
-  let shownSeconds = 0
-  let deadSeconds = 0
-  let last = null
-  let updatedAt = null
 
   function clear() {
     if (model) {
@@ -51,9 +43,8 @@ export function createHero(crowd, heightAt, renderer) {
       const old = model
       old.compiled.then(() => disposeAnt(old))
     }
-    model = steps = last = id = null
-    shown = holder.visible = false
-    shownSeconds = deadSeconds = 0
+    model = steps = null
+    holder.visible = false
   }
 
   function dress(ant, gasterBuilt, job, camera) {
@@ -68,6 +59,7 @@ export function createHero(crowd, heightAt, renderer) {
       if (object.isInstancedMesh) hairs.push({ mesh: object, count: object.count })
     })
     for (const material of materials) matchHeroMaterial(material, uniforms, material === gaster.material)
+    tune?.(materials, uniforms)
 
     const limbShadow = createHeroLimbShadow()
     const { legs, antennae } = ant.anatomy
@@ -103,10 +95,10 @@ export function createHero(crowd, heightAt, renderer) {
     compiled.then(() => { built.ready = true })
   }
 
-  function build(walker, camera) {
-    steps ??= { generator: buildAnt({ ...walker.form, gaster: walker.gaster }, PRESET_NAME, STUDIO_DETAIL), gaster: walker.gaster }
-    if (steps.ant) return dress(steps.ant, steps.gaster, walker.job, camera)
-    const until = performance.now() + BUILD_MILLISECONDS
+  function build({ form, gaster, job }, camera) {
+    steps ??= { generator: buildAnt({ ...form, gaster }, PRESET_NAME, STUDIO_DETAIL), gaster }
+    if (steps.ant) return dress(steps.ant, steps.gaster, job, camera)
+    const until = performance.now() + buildMilliseconds
     do {
       const { value, done } = steps.generator.next()
       if (!done) continue
@@ -129,8 +121,64 @@ export function createHero(crowd, heightAt, renderer) {
     holder.updateMatrixWorld(true)
   }
 
+  const isLoaded = () => Boolean(model?.ready) && model.waiting.length === 0
+
+  return {
+    holder,
+    get model() {
+      return model
+    },
+    get loaded() {
+      return isLoaded()
+    },
+    advance(subject, camera) {
+      if (!model) build(subject, camera)
+      else if (model.ready && model.waiting.length) upload()
+      else return isLoaded()
+      return false
+    },
+    place(length, position, camera) {
+      const { uniforms, hairs } = model
+      uniforms.uAntLength.value = length
+      const detail = smoothstep(SHOW_PIXELS, FULL_HAIR_PIXELS, pixelsOf(length, position, camera))
+      uniforms.uFar.value = 1 - detail
+      for (const { mesh, count } of hairs) {
+        const { local } = mesh.material.userData
+        mesh.count = local ? (detail > 0 ? count : 0) : Math.round(count * detail)
+        if (local) local.uDensity.value = SHELL_DENSITY * detail
+      }
+      holder.matrix.scale(new THREE.Vector3().setScalar(length / STUDIO_LENGTH)).setPosition(position).multiply(TO_COLONY)
+      holder.updateMatrixWorld(true)
+    },
+    clear,
+  }
+}
+
+const pixelsOf = (length, position, camera) => length * innerHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.position.distanceTo(position))
+
+export function createHero(crowd, heightAt, renderer) {
+  const group = new THREE.Group()
+  const studio = createStudio(renderer, group)
+  const { holder } = studio
+  const target = new THREE.Object3D()
+  group.add(target)
+
+  let id = null
+  let shown = false
+  let shownSeconds = 0
+  let deadSeconds = 0
+  let last = null
+  let updatedAt = null
+
+  function clear() {
+    studio.clear()
+    last = id = null
+    shown = false
+    shownSeconds = deadSeconds = 0
+  }
+
   function carry(walker) {
-    const { crumb } = model
+    const { crumb } = studio.model
     const isSeed = walker.carried === SEED_KIND
     crumb.visible = walker.carried > 0
     crumb.material = crumb.userData.materials[isSeed ? 1 : 0]
@@ -141,10 +189,10 @@ export function createHero(crowd, heightAt, renderer) {
   function pose(elapsed, time, camera) {
     const { walker, position, up, forward, side, phase } = last
     const length = ANT_LENGTH * walker.form.size
-    holder.matrix.makeBasis(forward, up, side).scale(new THREE.Vector3().setScalar(length / STUDIO_LENGTH)).setPosition(position).multiply(TO_COLONY)
-    holder.updateMatrixWorld(true)
+    holder.matrix.makeBasis(forward, up, side)
+    studio.place(length, position, camera)
 
-    const { ant, uniforms, hairs, gasterBuilt } = model
+    const { ant, gasterBuilt } = studio.model
     shownSeconds += elapsed
     ant.anatomy.gasterPivot.scale.setScalar(walker.gaster / gasterBuilt)
     ant.update(elapsed, time, {
@@ -158,18 +206,7 @@ export function createHero(crowd, heightAt, renderer) {
       dead: smoothstep(0, COLLAPSE_SECONDS, deadSeconds),
     })
     carry(walker)
-
-    uniforms.uAntLength.value = length
-    const detail = smoothstep(SHOW_PIXELS, FULL_HAIR_PIXELS, pixelsOf(length, position, camera))
-    uniforms.uFar.value = 1 - detail
-    for (const { mesh, count } of hairs) {
-      const { local } = mesh.material.userData
-      mesh.count = local ? (detail > 0 ? count : 0) : Math.round(count * detail)
-      if (local) local.uDensity.value = SHELL_DENSITY * detail
-    }
   }
-
-  const pixelsOf = (length, position, camera) => length * innerHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.position.distanceTo(position))
 
   return {
     group,
@@ -182,6 +219,9 @@ export function createHero(crowd, heightAt, renderer) {
     clear,
     get id() {
       return id
+    },
+    get building() {
+      return Boolean(last) && !studio.loaded
     },
     get shownId() {
       return shown ? id : null
@@ -201,19 +241,19 @@ export function createHero(crowd, heightAt, renderer) {
         if (!last) return
         deadSeconds += elapsed
       }
-      if (!model) build(last.walker, camera)
-      if (model?.ready && model.waiting.length) return upload()
+      const loaded = studio.advance(last.walker, camera)
 
       const length = ANT_LENGTH * last.walker.form.size
       target.position.copy(last.position).addScaledVector(last.forward, 0.3 * length).addScaledVector(last.up, 0.2 * length)
 
       const large = pixelsOf(length, last.position, camera) > (shown ? HIDE_PIXELS : SHOW_PIXELS)
-      const next = Boolean(model?.ready) && last.wave === 1 && (large || deadSeconds > 0)
+      const next = loaded && last.wave === 1 && (large || deadSeconds > 0)
       if (next && !shown) {
         shownSeconds = 0
-        for (const leg of model.ant.anatomy.legs) leg.planted = leg.lifted = false
+        for (const leg of studio.model.ant.anatomy.legs) leg.planted = leg.lifted = false
       }
-      shown = holder.visible = next
+      shown = next
+      if (loaded) holder.visible = shown
       if (shown) pose(elapsed, time, camera)
     },
     dispose: clear,

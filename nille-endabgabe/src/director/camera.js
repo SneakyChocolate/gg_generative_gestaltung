@@ -2,6 +2,7 @@
 // Centripetal Catmull-Rom: Yuksel, Schaefer, Keyser 2011, Parameterization and applications of Catmull-Rom curves, CAD 43(7)
 import * as THREE from 'three'
 import { traceRoad } from './road.js'
+import { ANCESTOR_FRAME } from './ancestors.js'
 import { GENE_FIELDS } from '../sim/agents.js'
 import { metabolicCost } from '../sim/life.js'
 import { MAIN_ENTRANCE } from '../render/station3/nest.js'
@@ -48,6 +49,7 @@ export function createDirector(camera, { keyframes, sim, world, onEvent, onBlack
   let dof = 0
   const hero = { chosen: false, id: null, position: new THREE.Vector3(), yaw: 0 }
   const portrait = keyframes.findIndex((keyframe) => keyframe.event === 'chooseHero')
+  const finale = keyframes.findIndex((keyframe) => keyframe.event === 'buildAncestors')
   let mourned = 0
   let departure = null
   let road = null
@@ -141,6 +143,10 @@ export function createDirector(camera, { keyframes, sim, world, onEvent, onBlack
 
   function frameOf(anchor, along) {
     if (anchor === 'hero') return { origin: hero.position, yaw: hero.yaw }
+    if (anchor === 'ancestors') {
+      const { x, z, yaw } = ANCESTOR_FRAME
+      return { origin: new THREE.Vector3(x, world.heightAt(x, z), z), yaw }
+    }
     const length = road.getLength()
     const span = TANGENT_SPAN / length
     const ahead = road.getPointAt(Math.min(along + span, 1))
@@ -209,7 +215,9 @@ export function createDirector(camera, { keyframes, sim, world, onEvent, onBlack
     raised = Math.max(liftAt(position.x, position.z), raised * (1 - follow(SETTLE_RATE, dt)))
     const floor = world.heightAt(position.x, position.z) + GROUND_CLEARANCE + raised
     if (position.y < floor) {
-      const distance = keyframeAt(index).focus === 'hero' ? position.distanceTo(hero.position) : AIM_DISTANCE
+      const { focus: subject, anchor } = keyframeAt(index)
+      const distance = subject === 'hero' ? position.distanceTo(hero.position)
+        : anchor === 'ancestors' ? position.distanceTo(frameOf(anchor).origin) : AIM_DISTANCE
       const aim = new THREE.Vector3(0, 0, -distance).applyQuaternion(camera.quaternion).add(position)
       camera.position.y = floor
       camera.lookAt(aim)
@@ -246,7 +254,8 @@ export function createDirector(camera, { keyframes, sim, world, onEvent, onBlack
       forgetHero()
     },
     get subtitle() {
-      return keyframeAt(elapsed < keyframeAt(index).travel / 2 ? index - 1 : index).subtitle
+      const { anchor, subtitle } = keyframeAt(elapsed < keyframeAt(index).travel / 2 ? index - 1 : index)
+      return anchor === 'ancestors' ? world.ancestors.labels : subtitle
     },
     get blackness() {
       const { travel, hold } = keyframeAt(index)
@@ -276,6 +285,7 @@ export function createDirector(camera, { keyframes, sim, world, onEvent, onBlack
       }
       updateRoad()
       updateHero(step, alpha)
+      if (index >= finale - 2 && index <= finale) world.ancestors.prepare(index === finale)
       const from = departure ?? keyframeAt(index - 1)
       const t = elapsed < to.travel ? ease(elapsed / to.travel) : 1
       apply(poseBetween(from, to, t), THREE.MathUtils.lerp(from.fov, to.fov, t), step)
