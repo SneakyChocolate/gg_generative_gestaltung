@@ -57,7 +57,7 @@ If time runs short, drop in this order: 045, 087 (keep haze and horizon), 088. *
 | ID | Title | Cat. | Prio | Size | Depends on |
 |---|---|---|---|---|---|
 | [NS-051](backlog/NS-051-besuchskarte.md) | Trail memory: visit map | sim | P2 | S | 016 |
-| [NS-052](backlog/NS-052-vergleichsbild.md) | Final image: one colony, two worlds ⚠ | director | P1 | M | 082, 041, 106 |
+| [NS-052](doing/NS-052-vergleichsbild.md) | Final image: one colony, two worlds ⚠ | director | P1 | M | 082, 041, 106 |
 | [NS-054](backlog/NS-054-dauertest.md) | Endurance test, 30 minutes | infra | P0 | S | 053, 052 |
 
 **31.01.: Feature freeze.** After that, bugs only.
