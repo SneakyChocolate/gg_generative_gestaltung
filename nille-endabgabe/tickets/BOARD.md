@@ -34,7 +34,7 @@ If time runs short, drop in this order: 087 (keep haze and horizon), 088. **Neve
 | ID | Title | Cat. | Prio | Size | Depends on |
 |---|---|---|---|---|---|
 | [NS-106](backlog/NS-106-entscheidung-vergleichsbild.md) | 🧑 Decision: what does the comparison image look like? | decision | P1 | S | – |
-| [NS-090](backlog/NS-090-varied-worlds.md) | Every run gets its own world | sim | P1 | M | – |
+| [NS-090](doing/NS-090-varied-worlds.md) | Every run gets its own world | sim | P1 | M | – |
 | [NS-091](backlog/NS-091-readable-ancestor.md) | Ancestor and descendant differ at a glance | look | P1 | S | 090 |
 | [NS-092](backlog/NS-092-visible-night.md) | Night is visible on the soil | look | P1 | S | – |
 
