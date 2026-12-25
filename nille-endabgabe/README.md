@@ -105,7 +105,7 @@ Daraus entsteht, was niemand festlegt: wo Straßen verlaufen, wie groß die Kolo
 
 ## 5. Bedienung
 
-**Öffnen:** `dist/index.html` in Chrome. Kein Server nötig. Die Fahrt startet von selbst und läuft in einer Schleife.
+**Öffnen:** `index.html` aus dem ZIP in Chrome (im Quellordner: `dist/index.html` nach `npm run build`). Kein Server nötig. Die Fahrt startet von selbst und läuft in einer Schleife.
 
 **Tasten**
 
