@@ -245,6 +245,9 @@ export function createDirector(camera, { keyframes, sim, world, onEvent, onBlack
       return dof
     },
     paused: false,
+    get shot() {
+      return index
+    },
     get atStation1() {
       return index < STATION_1_KEYFRAMES
     },

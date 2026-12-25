@@ -103,6 +103,7 @@ const director = createDirector(camera, {
 })
 
 const overlay = createOverlay()
+if (new URLSearchParams(location.search).has('soak')) window.__soak = { renderer, sims, director }
 
 let riding = false
 function setRiding(next) {
