@@ -70,7 +70,7 @@ Kein Gen, aber sichtbar: Der Hinterleib wird mit der Energie dicker (0,85 bis 1,
 
 ### Überzeichnung im Schlussbild
 
-Die beiden Ameisen am Ende zeigen den Mittelwert der Gene vom ersten Tag und von einem späten Tag der Kolonie. Der Abstand jedes Mittelwerts von der Mitte des Genbereichs ist dabei verdoppelt, wie in einer Karikatur: `t' = clamp(0.5 + 2 · (t − 0.5), 0, 1)`. Ohne das wäre der Unterschied kaum zu sehen. Die linke, staubige Ameise ist die Vorfahrin, „Tag N“ nennt den Tag der Nachfahrin. Ist die Kolonie ausgestorben, steht die Vorfahrin allein da.
+Die beiden Ameisen am Ende zeigen den Mittelwert der Gene vom ersten Tag und von einem späten Tag der Kolonie. Der Abstand jedes Mittelwerts von der Mitte des Genbereichs ist dabei verdreifacht, wie in einer Karikatur: `t' = clamp(0.5 + 3 · (t − 0.5), 0, 1)`. Ohne das wäre der Unterschied kaum zu sehen. Die linke, etwas mattere Ameise ist die Vorfahrin, „Tag N“ nennt den Tag der Nachfahrin. Ist die Kolonie ausgestorben, steht die Vorfahrin allein da.
 
 Im letzten Bild schaut die Kamera von oben: links die flache Darstellung von 2024, daneben klein eine ausgestorbene Station 1, rechts die heutige Welt. Die 3D-Ameisen sind dort **2,5-mal so groß** gezeichnet, damit man sie so gut sieht wie die Punkte links.
 

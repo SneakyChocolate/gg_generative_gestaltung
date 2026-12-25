@@ -21,6 +21,7 @@ const TURN_RATE = 0.6
 const FOOD_HEIGHT = 0.5
 const SETTLE_RATE = 1.5
 const FOOD_REACH = 0.35
+const PAIR_LIFT_FADE = [1, 3]
 const HERO_NEST_DISTANCE = 6.5
 const HERO_LIFE_SECONDS = 55
 const HERO_YOUNG_DAYS = 2
@@ -213,7 +214,8 @@ export function createDirector(camera, { keyframes, sim, world, onEvent, onBlack
   function apply({ position, quaternion }, fov, dt) {
     camera.position.copy(position)
     camera.quaternion.copy(level(quaternion))
-    raised = Math.max(liftAt(position.x, position.z), raised * (1 - follow(SETTLE_RATE, dt)))
+    const awayFromPair = THREE.MathUtils.smoothstep(position.distanceTo(frameOf('ancestors').origin), ...PAIR_LIFT_FADE)
+    raised = Math.max(liftAt(position.x, position.z) * awayFromPair, raised * (1 - follow(SETTLE_RATE, dt)))
     const floor = world.heightAt(position.x, position.z) + GROUND_CLEARANCE + raised
     if (position.y < floor) {
       const { focus: subject, anchor } = keyframeAt(index)

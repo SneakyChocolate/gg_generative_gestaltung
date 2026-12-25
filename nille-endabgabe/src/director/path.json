@@ -9,7 +9,7 @@
   {"position":[0.3,0.27,0.45],"quaternion":[-0.19547,0.26898,0.05585,0.94145],"fov":28,"travel":6,"hold":9,"subtitle":"","focus":"hero","dof":1,"event":"chooseHero","anchor":"hero"},
   {"position":[-1.05,0.8,0.45],"quaternion":[-0.22728,-0.54197,-0.15513,0.79407],"fov":30,"travel":4,"hold":3,"subtitle":"","focus":"hero","dof":0.7,"event":null,"anchor":"hero"},
   {"position":[-3.2,2.5,5.6],"quaternion":[-0.16988,-0.25376,-0.04532,0.95115],"fov":40,"travel":6,"hold":2,"subtitle":"world","focus":"nest","dof":0.4,"event":null},
-  {"position":[0,0.27,0.9],"quaternion":[-0.11147,0,0,0.99377],"fov":30,"travel":4,"hold":6,"subtitle":"","focus":[0,0.08,0],"dof":0.6,"event":"buildAncestors","anchor":"ancestors"},
+  {"position":[0,0.235,0.74],"quaternion":[-0.11147,0,0,0.99377],"fov":30,"travel":4,"hold":6,"subtitle":"","focus":[0,0.08,0],"dof":0.6,"event":"buildAncestors","anchor":"ancestors"},
   {"position":[0,32,0],"quaternion":[-0.70711,0,0,0.70711],"fov":50,"travel":7,"hold":5,"subtitle":"","focus":[0,0,0],"dof":0,"event":"split"},
   {"position":[0,32,0],"quaternion":[-0.70711,0,0,0.70711],"fov":50,"travel":0,"hold":7.7,"subtitle":"","focus":[0,0,0],"dof":0,"event":null}
 ]

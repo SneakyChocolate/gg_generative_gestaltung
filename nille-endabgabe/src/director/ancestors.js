@@ -1,4 +1,4 @@
-// Exaggeration t' = clamp(0.5 + 2 (t - 0.5), 0, 1) from ticket NS-088
+// Exaggeration t' = clamp(0.5 + 3 (t - 0.5), 0, 1) from tickets NS-088 and NS-091
 import * as THREE from 'three'
 import { createStudio } from '../render/station3/hero.js'
 import { FLAT_SPOT } from '../render/station3/nest.js'
@@ -7,17 +7,16 @@ import { formOf } from '../render/station3/phenotype.js'
 import { MEAN_KEYS } from '../sim/stats.js'
 import { isSplit } from '../render/morph.js'
 
-const EXAGGERATION = 2
-const HALF_GAP = 0.17
-const TOWARDS_CAMERA = THREE.MathUtils.degToRad(25)
+const EXAGGERATION = 3
+const HALF_GAP = 0.16
 const CLEAR_SECONDS = 1.5
 const VIEW_RADIUS = 0.4
 const BUILD_MILLISECONDS = 3
 const DUST_COLOR = new THREE.Color(0.16, 0.13, 0.1)
-const DESATURATION = 0.45
-const DUST_COVER = 0.18
-const DUST_ROUGHNESS = 0.75
-const DUST_CLEARCOAT = 0.25
+const DESATURATION = 0.3
+const DUST_COVER = 0.05
+const DUST_ROUGHNESS = 0.6
+const DUST_CLEARCOAT = 0.6
 
 export const ANCESTOR_FRAME = { x: FLAT_SPOT.x, z: FLAT_SPOT.z, yaw: Math.atan2(-FLAT_SPOT.x, FLAT_SPOT.z) }
 
@@ -52,7 +51,6 @@ export function createAncestors(sim, heightAt, renderer, clearing) {
   const group = new THREE.Group()
   const turn = new THREE.Matrix4().makeRotationY(-ANCESTOR_FRAME.yaw)
   const right = new THREE.Vector3(1, 0, 0).applyMatrix4(turn)
-  const front = new THREE.Vector3(0, 0, 1).applyMatrix4(turn)
   const up = new THREE.Vector3(0, 1, 0)
   const center = new THREE.Vector3(FLAT_SPOT.x, heightAt(FLAT_SPOT.x, FLAT_SPOT.z), FLAT_SPOT.z)
   const view = new THREE.Frustum()
@@ -66,7 +64,7 @@ export function createAncestors(sim, heightAt, renderer, clearing) {
   let updatedAt = null
 
   function createOne(day, side, tune) {
-    const forward = right.clone().multiplyScalar(-side * Math.cos(TOWARDS_CAMERA)).addScaledVector(front, Math.sin(TOWARDS_CAMERA))
+    const forward = right.clone().multiplyScalar(-side)
     const position = center.clone().addScaledVector(right, side * HALF_GAP)
     position.y = heightAt(position.x, position.z)
     const form = meanForm(sim, day)
