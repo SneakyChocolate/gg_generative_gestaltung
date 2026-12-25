@@ -37,6 +37,8 @@ Die Umsetzung ist Ihnen freigestellt und kann abstrakt oder figurativ, spieleris
 
 ## Bewertung
 
+> **Anmerkung (25.12.2026, nicht Teil der Aufgabe):** Der Punkt „Fluchtverhalten vor Raubfischen / Jagdverhalten“ stammt aus einer früheren Aufgabe und gilt für diese Abgabe nicht.
+
 Die Aufgabe wird insgesamt mit **5 Punkten** bewertet, in ähnlicher Weise wie die Übungsaufgaben. Allerdings wiegt diese Note **fünfmal stärker** als die Übungsaufgaben.
 
 Die Bewertung erfolgt mit 0 bis 5 Punkten. 1 Punkt gibt es jeweils für:

@@ -21,7 +21,6 @@ Eine einzige 3D-Szene, in der dieselben Regeln der natürlichen Selektion in dre
 | Technische oder gestalterische Exzellenz (Bewertung) | Station 3 hält einer Nahaufnahme stand. Vorher/nachher-Vergleich überzeugt Leute, die das Projekt nicht kennen |
 | Generativ, nie gleich (Aufgabe) | Zwei Durchläufe nebeneinander: andere Population, andere Straßen, anderes Endbild |
 | Regelsystem nachvollziehbar (Aufgabe) | Ich kann es im Vortrag in 60 s mit einer Folie erklären |
-| Flucht/Jagd (Bewertung, 1 von 5 Punkten) | **Offen.** Beim Dozenten klären, siehe Risiken |
 
 ## 3. Leitprinzipien
 
@@ -122,8 +121,6 @@ Kandidaten, nach Meilenstein sortiert (Auswahl ist ein Vorschlag, bitte prüfen)
 
 | Risiko | Folge | Gegenmaßnahme |
 |---|---|---|
-| Aufgabe sagt „p5.js (Version 2)“, Dozent sagte mündlich: egal | Punktabzug | **Schriftlich bestätigen lassen** (kurze Mail) |
-| Bewertungspunkt Flucht/Jagd | −1 von 5 Punkten | Beim Dozenten nachfragen. Plan B: Spinne in Station 3 als kleiner Räuber, frühestens M5, vorher Ticket im Backlog |
 | Performance in Station 3 | Ruckeln im Vortrag | Gate in M3, InstancedMesh, LOD, notfalls weniger Agenten |
 | Feature Creep | Look leidet | Feature Freeze 31.01., Leitprinzip 1 |
 | ZIP läuft nicht auf fremdem Rechner | Note 0 für „funktionsfähig“ | Build-Entscheidung bis M3, Test auf zweitem Rechner in M7 |

@@ -40,5 +40,4 @@ Also explain: which gene shapes which body part (table from NS-084), that the fi
 
 **Open**
 - Human: sections 1 and 2 are marked as drafts and need rewriting in their own voice.
-- Human: whether the grading point for flight/hunting applies (`ressources/task.md` lists it, the README does not mention it).
 - Proofreading by someone who does not know the project.

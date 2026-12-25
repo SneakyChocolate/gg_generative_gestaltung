@@ -88,7 +88,7 @@ Nachbau nach dem Repo (siehe „Das Original“):
 - Bewegung: Steering bzw. Boids-Anteile plus Pheromonfeld (Stigmergie).
 - **Gene pro Agent** (z. B. Tempo, Wahrnehmung, Größe, Spurstärke, Neugier). Bei der Fortpflanzung werden sie vererbt und mutiert. Wer kein Futter findet oder gefressen wird, stirbt. Das ist die natürliche Selektion.
 - Gene im Bild sichtbar machen, z. B. über Farbton und Größe der Agenten. Dann sieht man die Selektion auch ohne Diagramm.
-- **Kein Räuber** (Entscheidung vom 2026-12-19). Selektion entsteht nur durch Futter und Hunger. Risiko: Die Bewertung nennt „Flucht vor Raubfischen / Jagd“ als 1 von 5 Punkten. Der Text ist vermutlich aus HA5 kopiert, trotzdem beim Dozenten nachfragen. Falls er doch nötig ist, ließe er sich spät als Spinne in Station 3 nachrüsten.
+- **Kein Räuber** (Entscheidung vom 2026-12-19). Selektion entsteht nur durch Futter und Hunger. Der Bewertungspunkt „Flucht vor Raubfischen / Jagd“ stammt aus einer früheren Aufgabe und gilt hier nicht (geklärt am 25.12.2026).
 - Optional: 2–3 Berufe (z. B. Sammlerin, Späherin) aus Mockup C2. Höchstens so viele, sonst wird es unübersichtlich.
 
 ## Was ist Zufall, was fest
@@ -125,7 +125,7 @@ Nachbau nach dem Repo (siehe „Das Original“):
 - [x] JS-Version: 2022.
 - [x] Diagramme gehören zu Station 1 (JS-Version).
 - [ ] Sollen Station 1 und 2 den Originalcode bzw. die Originallogik nachbauen oder nur stilistisch zitieren?
-- [x] Kein Räuber. Nur nachfragen, ob der Bewertungspunkt „Flucht/Jagd“ trotzdem gilt.
+- [x] Kein Räuber. Der Bewertungspunkt „Flucht/Jagd“ gilt hier nicht.
 - [ ] Wie genau sieht das Vergleichsbild am Ende aus?
 - [ ] Bachelorarbeit als eigene Station oder nur im Vortrag erwähnen?
 
