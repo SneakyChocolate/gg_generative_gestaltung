@@ -45,7 +45,7 @@ Mein Ausgangsmaterial ist mein eigenes Projekt Natural Selection.
 5. Suchende folgen Weiß und Grün, Trägerinnen folgen Blau, und weil viele Ameisen dieselbe Spur verstärken, entstehen Straßen ohne Plan.
 6. Nur Porter tragen Futter ins Nest; wer Futter trägt oder satt ist, läuft direkt heim.
 7. Leben kostet Energie: Größe und Tempo kosten am meisten, Sicht ein wenig, und nachts außerhalb des Nests ist alles doppelt so teuer.
-8. Ein Tag dauert 6 Sekunden, die letzten 35 % sind Nacht, dann gibt es keine Spuren und keine Futtersuche, und wer das Nest sieht, geht hinein.
+8. Ein Tag dauert 6 Sekunden, der letzte Teil davon ist Nacht (in Station 1 35 %, in der Kolonie je nach Startwert 20 bis 50 %), dann gibt es keine Spuren und keine Futtersuche, und wer das Nest sieht, geht hinein.
 9. Bei Tagesanbruch werden die Ameisen im Nest aus dem Vorrat gefüttert, und wer genug Energie hat, bekommt ein Kind, das die Gene mit kleiner Abweichung erbt (beim Beruf wird mit 50 % neu gewürfelt).
 10. Wer keine Energie mehr hat, verhungert, und wer zu alt ist (8 bis 12 Tage), stirbt ebenfalls.
 
@@ -55,7 +55,7 @@ Station 2 und 3 sind **eine einzige Simulation**, nur zweimal verschieden gezeic
 
 ### Veränderung über die Zeit
 
-Während die Kamera bei Station 1 ist, rechnet die Kolonie im Zeitraffer bis Tag 32 vor. So sind bei Station 2 die Straßen schon da. Die Gene verschieben sich in dieser Zeit: Im Mittel werden die Ameisen **schneller, torkeln weniger und werden kleiner**. Die Sichtweite zeigt keine klare Richtung. Diese Richtung trat bei allen acht geprüften Startwerten auf, ohne dass sie irgendwo vorgegeben ist: Mehr Tempo bringt mehr Futter, und ein kleiner Körper macht Tempo billiger.
+Während die Kamera bei Station 1 ist, rechnet die Kolonie im Zeitraffer bis Tag 32 vor. So sind bei Station 2 die Straßen schon da. Die Gene verschieben sich in dieser Zeit, und wie stark, hängt von der Welt des Durchlaufs ab. Gemessen mit 200 Startwerten bis Tag 45 (Änderung des Mittelwerts in Prozent des Genbereichs): Die Ameisen werden immer **schneller** (+3 bis +40 %), **torkeln weniger** (−5 bis −37 %) und werden **kleiner** (−3 bis −37 %). Die Sichtweite kann in beide Richtungen gehen (−36 bis +21 %). Keine dieser Richtungen ist irgendwo vorgegeben: Mehr Tempo bringt mehr Futter, und ein kleiner Körper macht Tempo billiger.
 
 ### Welches Gen welchen Körperteil formt (Station 3)
 
@@ -82,11 +82,24 @@ Die Selektion soll allein aus Futter und Hunger entstehen. Das reicht: Die Gene 
 
 | Zufällig (aus dem Startwert) | Fest |
 |---|---|
-| Startgene und Berufe | die Regeln und ihre Zahlenwerte |
+| Startgene und Berufe | die Regeln |
+| die Welt der Kolonie: Zahl der fernen Futterquellen, Länge der Nacht, Energiekosten des Tempos | alle anderen Zahlenwerte, auch die von Station 1 |
 | Lage der Futterquellen, auch beim Nachwachsen | Lage von Nest und Eingängen |
 | Torkeln jeder Ameise | Ablauf und Haltepunkte der Kamerafahrt |
 | Mutation, Lebensdauer, Reihenfolge beim Füttern | Aufbau der drei Stationen |
 | Gelände, Steine, Umgebung | Farben und Ameisenmodell |
+
+### Jeder Durchlauf hat seine eigene Welt
+
+Der Startwert setzt drei Lebensbedingungen der Kolonie (Station 2 und 3). Jeder Wert wird gleichverteilt aus einem gemessenen Bereich gezogen, es gibt keine vorbereiteten Varianten.
+
+| Wert | Bereich | Worte im Untertitel |
+|---|---|---|
+| ferne Futterquellen | 40 bis 70 | karges Jahr / reiches Jahr |
+| Nachtanteil des Tages | 20 bis 50 % | kurze Nächte / lange Nächte |
+| Energiekosten des Tempos (`C1`) | 0,2 bis 0,4 | leichte Wege / mühsame Wege |
+
+Der Untertitel nennt nur Werte aus dem unteren oder oberen Drittel, sonst heißt es „ein gewöhnliches Jahr“. Er erscheint kurz vor dem Bild mit Vorfahrin und Nachfahrin. Die Regeln bleiben gleich, aber die Selektion wirkt verschieden stark: Lange Nächte drücken die Sichtweite eher nach unten, teures Tempo bremst den Zuwachs an Geschwindigkeit.
 
 Daraus entsteht, was niemand festlegt: wo Straßen verlaufen, wie groß die Kolonie ist, wie die Gene sich entwickeln, welche Ameise die Kamera begleitet und wie das Schlussbild aussieht. Nach jedem Durchlauf beginnt alles mit einem neuen Startwert.
 

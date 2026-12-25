@@ -5,6 +5,7 @@ import { traceRoad } from './road.js'
 import { ANCESTOR_FRAME } from './ancestors.js'
 import { GENE_FIELDS } from '../sim/agents.js'
 import { metabolicCost } from '../sim/life.js'
+import { describeWorld } from '../sim/world.js'
 import { MAIN_ENTRANCE } from '../render/station3/nest.js'
 
 const S = 30 / 4000
@@ -258,7 +259,8 @@ export function createDirector(camera, { keyframes, sim, world, onEvent, onBlack
     },
     get subtitle() {
       const { anchor, subtitle } = keyframeAt(elapsed < keyframeAt(index).travel / 2 ? index - 1 : index)
-      return anchor === 'ancestors' ? world.ancestors.labels : subtitle
+      if (anchor === 'ancestors') return world.ancestors.labels
+      return subtitle === 'world' ? describeWorld(sim.params) : subtitle
     },
     get blackness() {
       const { travel, hold } = keyframeAt(index)

@@ -5,6 +5,7 @@ import { createSim, SIM_HZ } from '../src/sim/sim.js';
 import { PARAMS } from '../src/sim/params.js';
 import { GENE_FIELDS } from '../src/sim/agents.js';
 import { MEAN_KEYS } from '../src/sim/stats.js';
+import { worldOf } from '../src/sim/world.js';
 
 const GENES = Object.keys(GENE_FIELDS);
 const SHIFT_THRESHOLD = 0.1;
@@ -18,9 +19,19 @@ function meanGenes(agents) {
   });
 }
 
-function runOne({ station, overrides, seed, days, extinctBy }) {
-  const params = { ...structuredClone(PARAMS[station]), ...overrides };
+async function appObstacles(sim, seed) {
+  const [{ createHeightField }, { createScatter }, { createSurroundings }] = await Promise.all(
+    ['terrain', 'scatter', 'surroundings'].map((name) => import(`../src/render/station3/${name}.js`)));
+  const field = createHeightField(seed);
+  const scatter = createScatter(sim, field, seed);
+  return [...scatter.obstacles, ...createSurroundings(sim, field, scatter, seed).obstacles];
+}
+
+async function runOne({ station, overrides, seed, days, extinctBy, world, rocks }) {
+  const base = structuredClone(PARAMS[station]);
+  const params = { ...(world ? worldOf(seed, base) : base), ...overrides };
   const sim = createSim(params, seed);
+  if (rocks) params.obstacles = await appObstacles(sim, seed);
   const startMeans = meanGenes(sim.agents);
   const ticksPerDay = params.DAY_SECONDS * SIM_HZ;
   while (sim.clock.day < days && sim.agents.count > 0) sim.stepMany(ticksPerDay);
@@ -41,7 +52,7 @@ function runOne({ station, overrides, seed, days, extinctBy }) {
 }
 
 if (!isMainThread) {
-  parentPort.postMessage(runOne(workerData));
+  parentPort.postMessage(await runOne(workerData));
 } else {
   const { values } = parseArgs({
     options: {
@@ -50,6 +61,8 @@ if (!isMainThread) {
       days: { type: 'string', default: '60' },
       'extinct-by': { type: 'string', default: '8' },
       set: { type: 'string', multiple: true, default: [] },
+      world: { type: 'boolean', default: false },
+      rocks: { type: 'boolean', default: false },
     },
   });
 
@@ -59,13 +72,16 @@ if (!isMainThread) {
   });
   const combinations = axes.reduce((combos, axis) => combos.flatMap((combo) => axis.map((entry) => [...combo, entry])), [[]]);
   const seeds = Array.from({ length: Number(values.seeds) }, (_, k) => k + 1);
-  const jobs = combinations.flatMap((combo, c) => seeds.map((seed) => ({
+  const jobs = combinations.flatMap((combo, c) => seeds.map((seed, k) => ({
     c,
+    k,
     station: values.station,
     overrides: Object.fromEntries(combo),
     seed,
     days: Number(values.days),
     extinctBy: Number(values['extinct-by']),
+    world: values.world,
+    rocks: values.rocks,
   })));
 
   const results = combinations.map(() => []);
@@ -75,7 +91,7 @@ if (!isMainThread) {
     if (nextJob >= jobs.length) return resolve();
     const job = jobs[nextJob++];
     new Worker(new URL(import.meta.url), { workerData: job }).once('message', (result) => {
-      results[job.c].push(result);
+      results[job.c][job.k] = result;
       resolve(runWorker());
     });
   });
@@ -83,7 +99,7 @@ if (!isMainThread) {
 
   const mean = (list) => list.reduce((total, value) => total + value, 0) / list.length;
   const percent = (value) => `${(100 * value).toFixed(0)}%`.padStart(5);
-  console.log(`station ${values.station}, ${seeds.length} seeds, ${values.days} days`);
+  console.log(`station ${values.station}, ${seeds.length} seeds, ${values.days} days${values.world ? ', drawn worlds' : ''}${values.rocks ? ', rocks' : ''}`);
   console.log(`combination                      alive  dead<=d${values['extinct-by']}  pop mean  min  max  starved  old age   ${GENES.map((gene) => `d${gene}`.padStart(7)).join('')}   ${GENES.map((gene) => `>10% ${gene}`.padStart(11)).join('')}`);
   combinations.forEach((combo, c) => {
     const runs = results[c];
@@ -104,5 +120,12 @@ if (!isMainThread) {
       '  ' + strongShiftColumns,
     ].join(' '));
   });
+  if (values.world) {
+    console.log(`seed foodFar NIGHT   C1  alive  max   ${GENES.map((gene) => `d${gene}`.padStart(7)).join('')}`);
+    results[0].forEach((run, i) => {
+      const { foodFar, NIGHT_FRACTION, C1 } = worldOf(seeds[i], PARAMS[values.station]);
+      console.log(`${String(seeds[i]).padStart(4)} ${String(foodFar).padStart(7)} ${NIGHT_FRACTION.toFixed(2).padStart(5)} ${C1.toFixed(2).padStart(4)} ${String(run.survived).padStart(6)} ${String(run.maxPopulation).padStart(4)}   ${run.shifts.map((shift) => percent(shift).padStart(7)).join('')}`);
+    });
+  }
   console.log(`${jobs.length} runs in ${((performance.now() - started) / 1000).toFixed(1)} s`);
 }

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { FOOD_RADIUS } from './station3/food.js'
 import { GLSL_MORPH, patch } from './morph.js'
+import { WORLD_RANGES } from '../sim/world.js'
 
 const S = 30 / 4000
 const STATION_SIZE = 30
@@ -100,7 +101,7 @@ export function create(scene, sim, origin) {
   nest.position.set(sim.nest.x * S, 0.02, sim.nest.y * S)
   group.add(nest)
 
-  const pallets = flatInstances(flatCircle(FOOD_RADIUS / S, 16), '#22ff22', sim.food.length, 0.03)
+  const pallets = flatInstances(flatCircle(FOOD_RADIUS / S, 16), '#22ff22', 1 + WORLD_RANGES.foodFar[1], 0.03)
   const agents = flatInstances(flatCircle(AGENT_RADIUS, 12), 0xffffff, sim.agents.capacity, 0.04)
   const carried = flatInstances(flatCircle(CARRIED_FOOD_RADIUS, 8), 0xffffff, sim.agents.capacity, 0.05)
   agents.setColorAt(0, JOB_COLORS[0])

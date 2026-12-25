@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { createSim } from './sim/sim.js'
 import { PARAMS } from './sim/params.js'
+import { worldOf } from './sim/world.js'
 import { createPerf } from './perf.js'
 import { createLights } from './look/lights.js'
 import { createPost } from './look/post.js'
@@ -54,7 +55,7 @@ const originView = new THREE.Group()
 originView.add(ground)
 scene.add(originView)
 
-const sims = { origin: createSim(PARAMS.s1, seed), colony: createSim(PARAMS.s2, seed) }
+const sims = { origin: createSim(PARAMS.s1, seed), colony: createSim(worldOf(seed, PARAMS.s2), seed) }
 const flatView = new THREE.Group()
 const soilView = new THREE.Group()
 scene.add(flatView, soilView)
@@ -181,7 +182,7 @@ function restart() {
   station1EmptySince = null
   warmupSteps = 0
   sims.origin.reset(seed)
-  sims.colony.params.obstacles = []
+  Object.assign(sims.colony.params, worldOf(seed, PARAMS.s2))
   sims.colony.reset(seed)
   const previous = station3Renderer
   station3Renderer = station3.create(soilView, sims.colony, COLONY_ORIGIN, seed, renderer)
