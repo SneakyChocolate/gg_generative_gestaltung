@@ -39,7 +39,8 @@ Milestone: M1 · Category: sim · Priority: P0 · Size: M · Assignee: agent · 
 | NS-081–088 | Rework of 24.12.2026: metamorphosis, detailed ants, macro world |
 | NS-089–092 | Contrast, varied worlds, visible rules |
 | NS-093–101 | Improvements after the first full version: nest, elastic ants, plants, selection |
-| NS-102+ | Human: research, decisions, photos, talk |
+| NS-102–110 | Human: research, decisions, photos, talk |
+| NS-111–125 | M8 Polish after the audit of 26.12.2026 |
 
 ## Workflow with subagent
 

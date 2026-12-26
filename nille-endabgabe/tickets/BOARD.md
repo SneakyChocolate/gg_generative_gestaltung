@@ -1,6 +1,6 @@
 # Board
 
-As of: 2026-12-25 · ⚠ = open decision to settle beforehand · 🧑 = human
+As of: 2026-12-26 · ⚠ = open decision to settle beforehand · 🧑 = human
 
 ## Critical path
 
@@ -22,13 +22,45 @@ NS-081 (one colony) → 043 (light) → 083 (studio ants) → 082 (metamorphosis
 
 If time runs short, drop in this order: 087 (keep haze and horizon), 088. **Never** 082, 083, 039.
 
-## M7 Submission · until 07.02.
+## M8 Polish · 27.12. to 31.01.
 
-All building work is finished. What is left needs the author: second machine, proofreading, own words, submission.
+Decided on 26.12.2026 after an audit of the finished version: no new features, only what is weak gets better. Work from top to bottom, one ticket at a time. Every look ticket needs the author's OK on before/after pictures. What is not accepted by 31.01. is dropped.
+
+| Until | Block | Tickets |
+|---|---|---|
+| 03.01. | Safe and fast | 111–114 |
+| 10.01. | Colony | 115, 116 · 🧑 117 |
+| 17.01. | Ground and light | 118, 119 |
+| 24.01. | Models | 120–122 |
+| 31.01. | Small things, freeze | 123–125 |
+
+If time runs short, drop in this order: 124, 123, 122, 120. **Never** 111, 112, 114, 125.
 
 | ID | Title | Cat. | Prio | Size | Depends on |
 |---|---|---|---|---|---|
-| [NS-061](doing/NS-061-abgabe-zip.md) | Build submission ZIP and test on a foreign machine | infra | P0 | S | 054 |
+| [NS-111](backlog/NS-111-baseline.md) | Safety commit and one measuring script | infra | P0 | S | – |
+| [NS-112](backlog/NS-112-food-detail-levels.md) | Food in two levels of detail | render-s3 | P0 | M | 111 |
+| [NS-113](backlog/NS-113-draw-only-what-counts.md) | Skip plants, litter and ground nobody sees | render-s3 | P1 | M | 112 |
+| [NS-114](backlog/NS-114-steady-frame-rate.md) | The ancestor shot runs smoothly | look | P0 | M | 113 |
+| [NS-115](backlog/NS-115-queues-at-doors-and-food.md) | Ants queue at doors and food | sim | P1 | M | 114 |
+| [NS-116](backlog/NS-116-every-world-is-alive.md) | Every world looks alive | sim | P1 | M | 115 |
+| [NS-117](backlog/NS-117-macro-photos.md) | 🧑 Own macro photos of the forest floor | research | P2 | S | – |
+| [NS-118](backlog/NS-118-soil-close-up.md) | Soil that stays sharp next to an ant | look | P1 | M | 116, optional 117 |
+| [NS-119](backlog/NS-119-portrait-light.md) | The portrait ant stands in good light | director | P1 | M | 118 |
+| [NS-120](backlog/NS-120-job-colour.md) | Job colour that belongs to the body ⚠ | look | P1 | S | 119 |
+| [NS-121](backlog/NS-121-ferns.md) | Ferns that look like ferns | render-s3 | P1 | M | 120 |
+| [NS-122](backlog/NS-122-tree-trunks.md) | Tree trunks with bark | render-s3 | P2 | M | 121, optional 117 |
+| [NS-123](backlog/NS-123-blur-without-dots.md) | Blur without a dot pattern | look | P2 | S | 122 |
+| [NS-124](backlog/NS-124-live-number.md) | Subtitle shows how many ants live now ⚠ | director | P2 | S | 116 |
+| [NS-125](backlog/NS-125-freeze-and-package.md) | Feature freeze, new video and new ZIP | infra | P0 | M | 111 to 124 (done or dropped) |
+
+## M7 Submission · until 07.02.
+
+Starts after the freeze (NS-125). What is left needs the author: second machine, proofreading, own words, submission. Own words and proofreading of the idea sections can start any time.
+
+| ID | Title | Cat. | Prio | Size | Depends on |
+|---|---|---|---|---|---|
+| [NS-061](doing/NS-061-abgabe-zip.md) | Build submission ZIP and test on a foreign machine | infra | P0 | S | 054, 125 |
 | [NS-062](doing/NS-062-readme-doku.md) | README and docs for the rule system | docs | P0 | M | 052 |
 | [NS-109](doing/NS-109-vortrag.md) | 🧑 Prepare talk | docs | P1 | M | 062 |
 

@@ -1,6 +1,6 @@
 # NS-061 Build submission ZIP and test on a foreign machine
 
-Milestone: M7 · Category: infra · Priority: P0 · Size: S · Assignee: agent + human · Depends on: NS-054
+Milestone: M7 · Category: infra · Priority: P0 · Size: S · Assignee: agent + human · Depends on: NS-054, NS-125
 
 ## Goal
 
