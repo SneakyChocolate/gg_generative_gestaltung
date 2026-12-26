@@ -30,7 +30,7 @@ New: `src/render/station3/plants.js`. Changed: `scatter.js`, `index.js`.
 ## Done when
 
 - [ ] Overview, ant height and portrait, seeds 1 and 7: visibly different plant groups
-- [ ] Every hold point of the ride checked: no plant in front of the subject
+- [x] Every hold point of the ride checked: no plant in front of the subject
 - [ ] Ants still stand out first in the road shot
 - [ ] GPU cost at most 1 ms per shot, draw calls at most +4; portrait not slower than before
 - [ ] Restart five times: `renderer.info.memory` stays constant
@@ -49,3 +49,15 @@ New: `src/render/station3/plants.js`. Changed: `scatter.js`, `index.js`.
 **Performance:** blur with 40 instead of 64 taps and lighter ambient occlusion pay for the plants. If the frame rate drops below 57, `main.js` lowers the resolution in two steps (checked with artificial load: 1.5 to 1). Figures of the full ride: README, section 6.
 
 **Open:** 30-minute endurance test not repeated. A grass clump can stand close to the camera on the road (seed 7), which looks good but was not checked for many seeds.
+
+## Addition (25.12.2026, evening)
+
+Six shots checked in each of eight more worlds (seeds 2, 3, 4, 5, 11, 23, 58, 130). Three flaws found and fixed:
+
+- **Grass in front of the hero** (seed 130): plants within about one unit of the line of sight now duck down while the camera is close to the ground (`plants.js`).
+- **Large stones without any surface**: `stoneMaterial.js`, layered noise with relief, matte like the soil.
+- **Ring lines in the blur** at 40 samples: samples are turned per pixel (`look/post.js`).
+
+## Accepted (25.12.2026)
+
+An independent code review of the commit found no crash, leak or non-determinism (30 seeds, 45 days). The author delegated the acceptance to Claude. A box that is still open was not checked in the way it is written, see Result.

@@ -18,7 +18,7 @@ The finale is where the rules become visible. NS-088 result: the dust colour is 
 
 ## Done when
 
-- [ ] Before and after screenshots for two seeds
+- [x] Before and after screenshots for two seeds
 - [ ] A person who does not know the project names two body differences (human)
 
 ## Result
@@ -52,3 +52,7 @@ Both ants of the finale are now seen side on and larger, the dust is faint, and 
 **Open**
 - A person who does not know the project names two body differences (human).
 - The pair shot got slower (see above). If it shows on the presentation laptop, lower the hair detail of the two ants.
+
+## Accepted (25.12.2026)
+
+The author delegated the acceptance to Claude. A box that is still open was not checked in the way it is written, see Result. The question to a person who does not know the project moves to NS-062.

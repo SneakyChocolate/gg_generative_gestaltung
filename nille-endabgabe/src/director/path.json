@@ -6,7 +6,7 @@
   {"position":[0,12,17],"quaternion":[-0.31623,0,0,0.94868],"fov":45,"travel":7,"hold":0,"subtitle":"Heute · Three.js · 3D","focus":[0,0,0],"dof":0.2,"event":null},
   {"position":[0.6,0.75,6.2],"quaternion":[0.01711,0.02937,-0.0005,0.99942],"fov":40,"travel":7,"hold":2.5,"subtitle":"Heute · Three.js · 3D","focus":[-0.2,0.5,1],"dof":0.4,"event":null},
   {"position":[-1.6,0.9,0.45],"quaternion":[-0.14567,-0.61755,-0.11776,0.7639],"fov":32,"travel":6,"hold":0,"subtitle":"Heute · Three.js · 3D","focus":[0,0,0],"dof":0.6,"event":null,"anchor":"road","along":0.05},
-  {"position":[-1.25,0.55,0.2],"quaternion":[-0.10286,-0.6594,-0.09178,0.73905],"fov":30,"travel":14,"hold":0,"subtitle":"Heute · Three.js · 3D","focus":[0,0,0],"dof":0.6,"event":null,"anchor":"road","along":1},
+  {"position":[-1.25,0.55,0.2],"quaternion":[-0.10286,-0.6594,-0.09178,0.73905],"fov":30,"travel":14,"hold":0,"subtitle":"Heute · Three.js · 3D","focus":[0,0,0],"dof":0.6,"event":null,"anchor":"road","along":0.7},
   {"position":[0.3,0.27,0.45],"quaternion":[-0.19547,0.26898,0.05585,0.94145],"fov":28,"travel":6,"hold":9,"subtitle":"","focus":"hero","dof":1,"event":"chooseHero","anchor":"hero"},
   {"position":[-1.05,0.8,0.45],"quaternion":[-0.22728,-0.54197,-0.15513,0.79407],"fov":30,"travel":4,"hold":3,"subtitle":"","focus":"hero","dof":0.7,"event":null,"anchor":"hero"},
   {"position":[-1.6,1,3.4],"quaternion":[-0.07453,-0.16835,-0.01277,0.98282],"fov":34,"travel":6,"hold":3,"subtitle":"world","focus":[-0.5,0.6,0.7],"dof":0.4,"event":null},

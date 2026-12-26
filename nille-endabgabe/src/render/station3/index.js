@@ -113,7 +113,7 @@ export function create(scene, sim, origin, seed, renderer) {
       ancestors.update(time, camera, hero.building)
       crowd.update(alpha, time, camera, hero)
       food.update(time)
-      setBreeze(time)
+      setBreeze(time, camera)
     },
   }
 }

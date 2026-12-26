@@ -31,7 +31,7 @@ New: `src/perf.js`. Changed: `src/main.js`.
 ## Done when
 
 - [x] Measurement table in the result
-- [ ] Decision with justification in this ticket and in `../ROADMAP.md` (section Tech-Stack)
+- [x] Decision with justification in this ticket and in `../ROADMAP.md` (section Tech-Stack)
 
 ## Result
 
@@ -71,3 +71,7 @@ Cross-check in Node, one tick of **one** station: s2 N 500 1.11 ms, N 1250 1.54 
 **Scripts:** `/private/tmp/claude-502/s/602680381027/scratchpad/ns023.mjs` (scenarios), `/private/tmp/claude-502/s/602680381027/scratchpad/ns023-main.mjs` (`main.js` with `?bench`), `/private/tmp/claude-502/s/602680381027/scratchpad/simbench.mjs` (Node). Raw output: `/private/tmp/claude-502/s/602680381027/scratchpad/ns023-run1.log`, overlay screenshot: `/private/tmp/claude-502/s/602680381027/scratchpad/ns023-main-overlay.png`.
 
 **Open:** the checkbox "Decision" stays open until the human has decided. The recommendation is here and in `ROADMAP.md`. There is no section "Tech-Stack" there, so it sits in section 4 (architecture) under the WASM point.
+
+## Decision (25.12.2026, delegated to Claude by the author)
+
+Gate passed: plain JS stays. NS-025 (worker) and NS-026 (WASM) are dropped. The finished scene runs at 117 fps on average and 83 fps in its worst second (README, section 6), so neither would be visible.

@@ -39,7 +39,7 @@ Changed: `src/render/station3/crowd.js`, `antMaterial.js`, `hero.js`, `hero/ant-
 
 ## Done when
 
-- [ ] Test of the spring: comes to rest, never exceeds the limit, same result for the same input
+- [x] Test of the spring: comes to rest, never exceeds the limit, same result for the same input
 - [ ] Video of a sharp curve, hero and near level, before and after
 - [ ] No gap or crack at neck and petiole at the largest angle
 - [ ] Swap between near level and hero still not noticeable
@@ -58,3 +58,7 @@ Changed: `src/render/station3/crowd.js`, `antMaterial.js`, `hero.js`, `hero/ant-
 - From NS-096: the body tilt now follows the ground softly (`TILT_FOLLOW`), the feet of the hero stay planted.
 
 **Open:** the swap between near level and hero was not compared pixel by pixel again. No video made.
+
+## Accepted (25.12.2026)
+
+An independent code review of the commit found no crash, leak or non-determinism (30 seeds, 45 days). The author delegated the acceptance to Claude. A box that is still open was not checked in the way it is written, see Result.

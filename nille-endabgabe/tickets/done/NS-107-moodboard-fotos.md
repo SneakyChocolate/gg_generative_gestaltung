@@ -18,3 +18,13 @@ A clear visual line for station 3, before material and light are built. The assi
 ## Result
 
 Folder `ressources/moodboard/` + `ressources/moodboard/README.md` with palette and rules.
+
+**Moodboard done, own photos open (2026-12-25).** 14 reference images from Wikimedia Commons (CC BY, CC BY-SA, public domain), a contact sheet, a measured palette of six colors and five design rules: `ressources/moodboard/`. Collected after the scene was built, so it checks the design line and did not guide it.
+
+**Main deviations of the scene:** one warm tone without cool shadows, blur capped too low in close shots, too little litter on the ground, dull raspberries. Details in the README of the folder.
+
+**Open:** own macro photos (task 3) stay optional, only the student can take them. Original screenshots for stations 1 and 2 (task 4) were not part of this pass.
+
+## Follow-up (25.12.2026)
+
+Two findings of the comparison went into the scene: a bluer and stronger sky light with a brighter sun, so that shadows are cooler and more open (`look/lights.js`), and more blur in close-ups (`look/post.js`). Not taken over: more litter on the ground, because the ants would be harder to see.

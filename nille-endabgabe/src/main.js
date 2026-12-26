@@ -27,6 +27,8 @@ const LONGEST_COUNTED_FRAME = 0.1
 const FRAME_SMOOTHING = 0.03
 const RESTART_DELAY_TICKS = 3 * SIM_HZ
 const WARMUP_FACTOR = 12
+const WARMUP_SHARE = 0.7
+const WARMUP_LONGEST = 0.012
 const WARMUP_DAYS = 32
 const WARMUP_TICKS = WARMUP_DAYS * PARAMS.s2.DAY_SECONDS * SIM_HZ
 
@@ -176,7 +178,8 @@ prewarm()
 let warmupSteps = 0
 function warmUp(elapsed) {
   warmupSteps += elapsed * SIM_HZ * WARMUP_FACTOR
-  while (warmupSteps >= 1 && sims.colony.clock.tick < WARMUP_TICKS) {
+  const until = performance.now() + 1000 * Math.min(WARMUP_SHARE * elapsed, WARMUP_LONGEST)
+  while (warmupSteps >= 1 && sims.colony.clock.tick < WARMUP_TICKS && performance.now() < until) {
     sims.colony.step()
     warmupSteps--
   }

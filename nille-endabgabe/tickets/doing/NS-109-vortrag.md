@@ -28,3 +28,9 @@ Existing slides: `ressources/Presentation_Endabgabe.pptx`.
 
 - [ ] Rehearsed once with a stopwatch
 - [ ] Scene runs on the presentation laptop from the ZIP (not from the dev server)
+
+## Result
+
+`ressources/vortrag.md` (German): one sentence for the case that nobody expects a talk, a text for each picture of the ride with its time, answers to likely questions, and a checklist for the laptop. The times come from `src/director/path.json`. Slides are not needed, the scene is the talk.
+
+**Open (human):** put it into your own words, rehearse once with a stopwatch, run it from the ZIP on the presentation laptop.

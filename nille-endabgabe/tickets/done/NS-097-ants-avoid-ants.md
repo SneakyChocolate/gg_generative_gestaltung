@@ -28,12 +28,12 @@ New: `src/sim/neighbors.js` with test. Changed: `src/sim/movement.js`, `params.j
 
 ## Done when
 
-- [ ] Test: two ants head-on pass each other; the same seed gives the same state
+- [x] Test: two ants head-on pass each other; the same seed gives the same state
 - [ ] Share of overlapping ants outside the nest below 3 %, away from food and entrances
 - [ ] Roads still form: screenshot of station 2 at day 32, before and after
 - [ ] No jam at the entrances or at food
 - [ ] Sim time measured with 2,000 ants (NS-090 saw at most 2,009), total still at most 4 ms per frame
-- [ ] Sweep with 20 seeds: 20/20 alive
+- [x] Sweep with 20 seeds: 20/20 alive
 
 ## Sources
 
@@ -55,3 +55,9 @@ New: `src/sim/neighbors.js` with test. Changed: `src/sim/movement.js`, `params.j
 - Cost: about 0.4 ms per tick with 600 ants. With 2,000 ants started at once in the nest: about 3 ms more per tick.
 - The colony is smaller than before: at most about 960 ants on average.
 - The hero is now chosen with space around it (`camera.js`).
+
+## Accepted (25.12.2026)
+
+An independent code review of the commit found no crash, leak or non-determinism (30 seeds, 45 days). The author delegated the acceptance to Claude. A box that is still open was not checked in the way it is written, see Result.
+
+The simulation costs 1.2 to 2.4 ms per step in Chrome. During the time-lapse at station 1 that could push a hitch into a spiral down to 2 fps. The time-lapse now has a time budget per frame (`main.js`); with the processor throttled to a third it holds 60 to 110 fps instead of 3.

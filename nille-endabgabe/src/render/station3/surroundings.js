@@ -6,6 +6,9 @@ import { fbm3, mulberry32, noise2, smoothstep } from './noise.js'
 import { blocked, createNeedleMesh, createRockGeometry, layNeedle } from './scatter.js'
 import { flatness } from './nest.js'
 import { createPlants } from './plants.js'
+import { createStoneMaterial } from './stoneMaterial.js'
+import { drawVeins, growVeins } from './venation.js'
+import { createRng } from '../../sim/rng.js'
 import { anchor } from '../morph.js'
 
 const S = 30 / 4000
@@ -26,7 +29,8 @@ const LEAF_CONTACT = 0.36
 const LEAF_COLORS = ['#7a4a22', '#94602c', '#5f3c22', '#8a7434'].map((hex) => new THREE.Color(hex))
 const LEAF_SEGMENTS = [72, 14]
 const LEAF_LOBES = 4.5
-const LEAF_TEXTURE = [256, 512]
+const LEAF_LOBE_TIPS = [1.1, 2.1, 3.1, 4.1].map((lobe) => lobe / LEAF_LOBES)
+const LEAF_TEXTURE = [512, 1024]
 const LITTER = 420
 const LITTER_SEGMENTS = [22, 6]
 const LITTER_REACH = 48
@@ -43,8 +47,8 @@ const RING_MOSS_RADIUS = [1.3, 2.5]
 const MOSS_RADIUS = [0.7, 1.2]
 const MOSS_SHOOTS = 230
 const MOSS_DARK = new THREE.Color('#2c3d12')
-const MOSS_SHADE = new THREE.Color('#1a240c')
-const MOSS_BED = new THREE.Color('#3a2a1e')
+const MOSS_SHADE = new THREE.Color('#262e12')
+const MOSS_BED = new THREE.Color('#625c30')
 const MOSS_LIGHT = new THREE.Color('#7d8a2c')
 
 const TWIGS = [2, 3]
@@ -180,26 +184,37 @@ function createLeafGeometry(random, length, color, [along, across]) {
   return paint(mergeGeometries([blade, stalk]), () => color)
 }
 
-function createLeafTexture() {
+const leafHalfWidth = (t) => LEAF_WIDTH / 2 * lobedWidth(t)
+
+function halfResolution(width, height, valueAt) {
+  const columns = width / 2 + 1
+  const values = Float32Array.from({ length: columns * (height / 2 + 1) }, (_, i) => valueAt(i % columns, Math.floor(i / columns)))
+  return (x, y) => {
+    const i = (y >> 1) * columns + (x >> 1)
+    const right = i + (x & 1)
+    const below = (y & 1) * columns
+    return (values[i] + values[right] + values[i + below] + values[right + below]) / 4
+  }
+}
+
+function createLeafTexture(seed) {
   const [width, height] = LEAF_TEXTURE
   const relief = new Float32Array(width * height)
   const texels = new Uint8Array(width * height * 4)
   const normals = new Uint8Array(width * height * 4)
+  const veins = drawVeins(growVeins(createRng(seed ^ 0x1eafe5), leafHalfWidth, LEAF_LOBE_TIPS), leafHalfWidth, width, height)
+  const blotchAt = halfResolution(width, height, (x, y) => fbm3(x / 40, y / 40, 1, 4))
+  const grainAt = halfResolution(width, height, (x, y) => fbm3(x / 9, y / 9, 7, 3))
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
-      const t = y / height
-      const side = Math.abs(2 * x / width - 1)
-      const midrib = smoothstep(0.05, 0.015, side * (0.6 + 0.4 * t))
-      const phase = LEAF_LOBES * t - 0.7 * side + 0.4
-      const fromVein = Math.abs(phase - Math.round(phase))
-      const veins = smoothstep(0.055 * (1.1 - side), 0, fromVein)
-      const net = smoothstep(0.07, 0, Math.abs(noise2(side * 34, t * 110) - 0.5)) * 0.18
-      const vein = Math.max(midrib, veins, net)
-      const blotch = fbm3(x / 40, y / 40, 1, 4)
       const i = y * width + x
-      relief[i] = 2.4 * vein + 1.2 * fbm3(x / 9, y / 9, 7, 3)
+      const blotch = blotchAt(x, y)
+      relief[i] = 3.2 * veins[i] ** 6 + 2.4 * grainAt(x, y)
       const shade = 255 * Math.min(0.55 + 0.75 * blotch, 1) * (1 - 0.45 * smoothstep(0.58, 0.7, blotch))
-      texels.set([shade, shade * 0.97, shade * 0.93, 255 * vein], i * 4)
+      texels[i * 4] = shade
+      texels[i * 4 + 1] = shade * 0.97
+      texels[i * 4 + 2] = shade * 0.93
+      texels[i * 4 + 3] = 255 * veins[i]
     }
   }
   const normal = new THREE.Vector3()
@@ -244,7 +259,7 @@ function letLightThrough(material, strength) {
   return material
 }
 
-function createLeaves(field, placer, random) {
+function createLeaves(field, placer, random, seed) {
   const geometries = []
   const lay = (spot, length) => {
     const geometry = createLeafGeometry(random, length, pick(random, LEAF_COLORS).clone().multiplyScalar(0.85 + 0.3 * random()), LEAF_SEGMENTS)
@@ -269,7 +284,7 @@ function createLeaves(field, placer, random) {
     const length = 1.2 * rangeOf(random, LEAF_LENGTH)
     placer.onRing(length / 2, 7).forEach((spot) => lay(spot, length))
   }
-  const textures = createLeafTexture()
+  const textures = createLeafTexture(seed)
   const createMaterial = () => letLightThrough(new THREE.MeshStandardMaterial({
     vertexColors: true, side: THREE.DoubleSide, roughness: 0.62, envMapIntensity: 0.1, ...textures,
   }), 1.2)
@@ -385,7 +400,7 @@ function createMoss(field, placer, random) {
     }
     mound.computeVertexNormals()
     anchor(mound, cushion.x, field.heightAt(cushion.x, cushion.z), cushion.z)
-    return paint(mound, (x, y, z) => tone.lerpColors(MOSS_SHADE, MOSS_BED, smoothstep(0.7, 0.95, Math.hypot(x - cushion.x, z - cushion.z) / cushion.r)))
+    return paint(mound, (x, y, z) => tone.lerpColors(MOSS_SHADE, MOSS_BED, smoothstep(0.3, 0.6, fbm3(x * 7, 5, z * 7, 3))))
   })
   const shootsOf = ({ r }) => Math.round(MOSS_SHOOTS * r ** 1.5)
   const total = cushions.reduce((sum, cushion) => sum + shootsOf(cushion), 0)
@@ -557,7 +572,7 @@ function createBackdrop(tint) {
 export function createSurroundings(sim, field, scatter, seed) {
   const random = mulberry32(seed ^ 0x3f0e57)
   const placer = createPlacer(sim, scatter.occupied, random)
-  const leaves = createLeaves(field, placer, random)
+  const leaves = createLeaves(field, placer, random, seed)
   const acorn = createAcorn(field, placer, random)
   const moss = createMoss(field, placer, random)
   const plants = createPlants(field, placer, letLightThrough, seed)
@@ -566,7 +581,7 @@ export function createSurroundings(sim, field, scatter, seed) {
     geometry.deleteAttribute('uv')
     return geometry.index ? geometry.toNonIndexed() : geometry
   })
-  const ground = new THREE.Mesh(mergeVertices(mergeGeometries(solids)), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, envMapIntensity: 0.1 }))
+  const ground = new THREE.Mesh(mergeVertices(mergeGeometries(solids)), createStoneMaterial())
   const needles = createRingNeedles(field, spots, random)
   const things = [leaves.mesh, leaves.litter, acorn.mesh, moss.mesh, ground, needles, ...plants.meshes]
   for (const thing of things) thing.castShadow = thing.receiveShadow = true

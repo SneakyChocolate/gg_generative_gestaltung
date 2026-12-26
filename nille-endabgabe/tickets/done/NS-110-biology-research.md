@@ -25,8 +25,8 @@ The biggest gap: in our sim every worker has children. In real wood ants the que
 ## To do
 
 - [ ] Read Bonabeau 1996 (B) and Gordon 2013 (A, C); look at Fitzpatrick 2007
-- [ ] Decide A, B or C and write the reason here
-- [ ] For B: have Claude write a ticket
+- [x] Decide A, B or C and write the reason here
+- [x] For B: have Claude write a ticket (not needed)
 
 ## Questions while reading
 
@@ -39,3 +39,13 @@ The biggest gap: in our sim every worker has children. In real wood ants the que
 - Bonabeau, Theraulaz, Deneubourg (1996): Quantitative study of the fixed threshold model for the regulation of division of labour in insect societies. Proc. R. Soc. Lond. B 263, 1565–1569
 - Gordon (2013): The rewards of restraint in the collective regulation of foraging by harvester ant colonies. Nature. <https://www.nature.com/articles/nature12137>
 - Fitzpatrick, Feder, Rowe, Sokolowski (2007): Maintaining a behaviour polymorphism by frequency-dependent selection on a single gene. Nature 447, 210–212. <https://www.nature.com/articles/nature05764.pdf>
+
+## Decision (25.12.2026, delegated to Claude by the author)
+
+**Option A.** The model stays, the README names the simplification (section 3, "Vereinfachung").
+
+- The scene is shown for about two and a half minutes. Nobody would see option B: the job is only a colour accent, and the 50 % dice roll already gives a mix of jobs.
+- B changes the balance. The gene table from 100 worlds would have to be measured again for an effect outside the picture.
+- C is a new project.
+
+The reading (Bonabeau, Gordon, Fitzpatrick) was **not** done and is not cited in the README. It is only worth doing if the topic is continued after the submission.

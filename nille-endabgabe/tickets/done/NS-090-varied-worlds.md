@@ -20,10 +20,10 @@ The assignment rejects "a process that always runs the same". Today the seed onl
 
 ## Done when
 
-- [ ] Measurement table in the result
-- [ ] Test: same seed gives the same world
-- [ ] 20 seeds: at least 19 colonies alive at day 45
-- [ ] At least two genes end in opposite directions, or clearly different strength, across seeds
+- [x] Measurement table in the result
+- [x] Test: same seed gives the same world
+- [x] 20 seeds: at least 19 colonies alive at day 45
+- [x] At least two genes end in opposite directions, or clearly different strength, across seeds
 - [ ] Screenshots of the ancestor pair for three seeds that differ to the eye
 
 ## Measurement (25.12.2026)
@@ -91,3 +91,7 @@ Gene directions: sight goes both ways, speed and size differ clearly in strength
 - Screenshot criterion met only for contrasting worlds, see above.
 - The 30 minute soak (`tools/soak.mjs`) was not repeated; README section 6 still has the old figures.
 - The debug viewer (`debug.html`) still runs the preset without a drawn world.
+
+## Accepted (25.12.2026)
+
+The author delegated the acceptance to Claude. A box that is still open was not checked in the way it is written, see Result.

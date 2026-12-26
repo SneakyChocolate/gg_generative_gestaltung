@@ -30,7 +30,7 @@ Also explain: which gene shapes which body part (table from NS-084), that the fi
 ## Done when
 
 - [ ] README in the ZIP, images embedded or next to it
-- [ ] Proofread by someone who does not know the project
+- [ ] Proofread by someone who does not know the project; that person also names two body differences between ancestor and descendant (from NS-091)
 
 ## Result
 

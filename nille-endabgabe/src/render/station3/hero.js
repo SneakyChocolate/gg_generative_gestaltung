@@ -16,6 +16,7 @@ const UPLOAD_VERTICES = 12000
 const SHELL_DENSITY = 0.14
 const CRUMB_SEGMENTS = [40, 28]
 const SEED_KIND = 2
+const SMALLEST_LENGTH = 0.01
 
 const TO_COLONY = new THREE.Matrix4().makeRotationY(Math.PI / 2)
 
@@ -187,8 +188,7 @@ export function createHero(crowd, heightAt, renderer) {
   }
 
   function pose(elapsed, time, camera) {
-    const { walker, position, up, forward, side, phase, head, yaw, pitch } = last
-    const length = ANT_LENGTH * walker.form.size
+    const { walker, position, up, forward, side, length, phase, head, yaw, pitch, ride, nod } = last
     holder.matrix.makeBasis(forward, up, side)
     studio.place(length, position, camera)
 
@@ -201,7 +201,8 @@ export function createHero(crowd, heightAt, renderer) {
       stride: STANCE_TRAVEL * STUDIO_LENGTH * walker.form.legs,
       time,
       seed: walker.seed,
-      bend: { head, yaw, pitch },
+      bend: { head, yaw, pitch, nod },
+      ride: ride * STUDIO_LENGTH,
       heightAt,
       grounding: smoothstep(0, GROUNDING_SECONDS, shownSeconds),
       dead: smoothstep(0, COLLAPSE_SECONDS, deadSeconds),
@@ -248,7 +249,7 @@ export function createHero(crowd, heightAt, renderer) {
       target.position.copy(last.position).addScaledVector(last.forward, 0.3 * length).addScaledVector(last.up, 0.2 * length)
 
       const large = pixelsOf(length, last.position, camera) > (shown ? HIDE_PIXELS : SHOW_PIXELS)
-      const next = loaded && last.wave === 1 && (large || deadSeconds > 0)
+      const next = loaded && last.wave === 1 && last.length > SMALLEST_LENGTH && (large || deadSeconds > 0)
       if (next && !shown) {
         shownSeconds = 0
         for (const leg of studio.model.ant.anatomy.legs) leg.planted = leg.lifted = false

@@ -574,9 +574,9 @@ export function* buildAnt(form, presetName, detail = STUDIO_DETAIL) {
     joint.quaternion.setFromAxisAngle(_right, pitch).multiply(rest).premultiply(new THREE.Quaternion().setFromAxisAngle(_up, yaw));
   };
 
-  function bendTrunk({ head, yaw, pitch }, alive) {
+  function bendTrunk({ head, yaw, pitch, nod }, alive) {
     trunkRest ??= [neck, gasterPivot, petiole].map((joint) => joint.quaternion.clone());
-    bendJoint(neck, trunkRest[0], -head * alive, 0);
+    bendJoint(neck, trunkRest[0], -head * alive, nod * alive);
     bendJoint(gasterPivot, trunkRest[1], yaw * alive, pitch * alive);
     bendJoint(petiole, trunkRest[2], 0.4 * yaw * alive, 0);
   }
@@ -585,7 +585,7 @@ export function* buildAnt(form, presetName, detail = STUDIO_DETAIL) {
     root.updateMatrixWorld(true);
     const turn = 2 * Math.PI * anim.phase;
     const sway = Math.sin(turn) * (1 - anim.dead);
-    body.position.set(0, THREE.MathUtils.lerp(bodyHeight + Math.sin(2 * turn) * 0.014, DEATH_HEIGHT, anim.dead), 0);
+    body.position.set(0, THREE.MathUtils.lerp(bodyHeight + Math.sin(2 * turn) * 0.014 + anim.ride, DEATH_HEIGHT, anim.dead), 0);
     body.rotation.set(-0.03 + 0.05 * anim.dead, 0.03 * sway, 0.035 * sway + 0.1 * anim.dead);
     body.updateMatrix();
     for (const leg of legs) poseLegToFoot(leg, anim.dead > 0 ? collapsedFoot(leg, anim) : externalFoot(leg, anim));

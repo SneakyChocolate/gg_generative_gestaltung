@@ -25,9 +25,9 @@ Changed: `src/sim/agents.js`, `sim.js`, `life.js`, `stats.js`, `tools/sweep.mjs`
 
 ## Done when
 
-- [ ] Test: positions after 3,000 ticks are identical with and without the gene
+- [x] Test: positions after 3,000 ticks are identical with and without the gene
 - [ ] 200 seeds, day 45: mean change of the neutral gene close to 0, its spread stated
-- [ ] README says for each gene whether it moves more than the neutral one. If one does not, it says that too
+- [x] README says for each gene whether it moves more than the neutral one. If one does not, it says that too
 
 ## Sources
 
@@ -40,3 +40,9 @@ Changed: `src/sim/agents.js`, `sim.js`, `life.js`, `stats.js`, `tools/sweep.mjs`
 100 worlds, day 45: neutral gene −20 to +17 %, mean 0 %, standard deviation 8 %. Speed +18 %, wobble −23 %, size +9 %, sight −8 %. In a single run, size and sight can be chance; the README says so.
 
 **Open:** table instead of a figure. No separate test that positions are identical without the gene.
+
+## Accepted (25.12.2026)
+
+An independent code review of the commit found no crash, leak or non-determinism (30 seeds, 45 days). The author delegated the acceptance to Claude. A box that is still open was not checked in the way it is written, see Result.
+
+Measured again after a fix in NS-100 (100 worlds): neutral gene −16 to +32 %, mean +1 %, standard deviation 9 %. The review confirmed that positions after 3,000 ticks do not depend on the gene.

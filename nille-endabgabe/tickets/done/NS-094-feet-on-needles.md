@@ -36,3 +36,7 @@ Changed: `src/render/station3/nest.js`, `index.js`.
 **Done.** `needleHeight()` in `nest.js` lifts the ants by up to 0.024 units on the dome, fading out at the rim, the entrances and the flat spot. Used by crowd and hero.
 
 **Open:** only judged in the pictures of the rides, no before/after of the same frame. Single steep needles can still touch a leg.
+
+## Accepted (25.12.2026)
+
+An independent code review of the commit found no crash, leak or non-determinism (30 seeds, 45 days). The author delegated the acceptance to Claude. A box that is still open was not checked in the way it is written, see Result.

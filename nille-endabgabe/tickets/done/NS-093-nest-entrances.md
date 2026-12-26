@@ -41,11 +41,11 @@ Changed: `src/sim/sim.js`, `food.js`, `movement.js`, `life.js`, `agents.js`, `sr
 
 ## Done when
 
-- [ ] Test: a homing ant from any direction reaches an entrance and gets `inside`, for the slowest and the fastest speed
-- [ ] The table above measured again: visible ants within 60 units of the centre at 4 % or less
+- [x] Test: a homing ant from any direction reaches an entrance and gets `inside`, for the slowest and the fastest speed
+- [x] The table above measured again: visible ants within 60 units of the centre at 4 % or less
 - [ ] No ant shrinks further than 0.3 three units from an entrance
-- [ ] `tools/sweep.mjs --world --rocks`, 20 seeds, day 45: 20/20 colonies alive (now 20/20)
-- [ ] Station 1 unchanged, determinism test green
+- [x] `tools/sweep.mjs --world --rocks`, 20 seeds, day 45: 20/20 colonies alive (now 20/20)
+- [x] Station 1 unchanged, determinism test green
 - [ ] Video of the mound: dusk, night, dawn
 
 ## Risk
@@ -72,3 +72,9 @@ The way home gets longer, so the balance shifts. The gene figures in the README 
 **Deviations:** the entry distance is 17 units for every entrance, so an ant is already shrunk to almost nothing when it disappears. The trail test in `food.test.js` now measures from the entrance instead of the nest centre, with the same 3x threshold. `stats.test.js` runs 9 days, because the first deaths come later.
 
 **Open:** ants still cross the mound on foot while searching. No video made, checked in still pictures of two full rides.
+
+## Accepted (25.12.2026)
+
+An independent code review of the commit found no crash, leak or non-determinism (30 seeds, 45 days). The author delegated the acceptance to Claude. A box that is still open was not checked in the way it is written, see Result.
+
+Found in the review and fixed: the ant followed by the camera stayed visible at full size while it was inside the nest. It now disappears like the others, the camera waits 1.2 s and moves on. The camera also estimates how long an ant will stay in view before choosing it. In 18 of 20 worlds the shot now lasts at least 11 s.

@@ -32,11 +32,11 @@ Changed: `src/sim/food.js`, `life.js`, `agents.js`, `params.js`, tests, `README.
 
 ## Done when
 
-- [ ] Test: a large porter delivers more than a small one, food is neither created nor lost
+- [x] Test: a large porter delivers more than a small one, food is neither created nor lost
 - [ ] Sweep as in NS-090, 200 seeds, day 45: size has both signs, all colonies alive
 - [ ] Table in the result: size against `foodFar`, night length and `C1`
-- [ ] README figures replaced, measured once after NS-093 and NS-097
-- [ ] Station 1 still dies out after 5 to 7 days
+- [x] README figures replaced, measured once after NS-093 and NS-097
+- [x] Station 1 still dies out after 5 to 7 days
 
 ## Sources
 
@@ -53,3 +53,9 @@ With the load alone, size still went down in the sweep: food goes to the shared 
 | mean change of size | −13 % | +10 % | +10 % | +13 % |
 
 Exponent 1 is the smallest one that works. 100 worlds, day 45: −16 to +29 %. Cheap walking (`C1` below 0.27) +14 %, expensive (above 0.33) +4 %.
+
+## Accepted (25.12.2026)
+
+An independent code review of the commit found no crash, leak or non-determinism (30 seeds, 45 days). The author delegated the acceptance to Claude. A box that is still open was not checked in the way it is written, see Result.
+
+Found in the review and fixed: the last bite at a food source gave the energy of a full meal. The gene table was measured again afterwards (100 worlds): size −11 to +22 %, mean +8 %; +12 % where walking is cheap, +4 % where it is expensive. All colonies alive.

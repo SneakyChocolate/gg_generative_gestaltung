@@ -6,7 +6,7 @@ import { ANCESTOR_FRAME } from './ancestors.js'
 import { GENE_FIELDS } from '../sim/agents.js'
 import { metabolicCost } from '../sim/life.js'
 import { describeWorld } from '../sim/world.js'
-import { MAIN_ENTRANCE } from '../render/station3/nest.js'
+import { ENTRANCES, MAIN_ENTRANCE } from '../render/station3/nest.js'
 
 const S = 30 / 4000
 const GROUND_CLEARANCE = 0.2
@@ -24,10 +24,12 @@ const FOOD_REACH = 0.35
 const PAIR_LIFT_FADE = [1, 3]
 const HERO_SPACE = 110
 const HERO_NEST_DISTANCE = 6.5
-const HERO_LIFE_SECONDS = 55
+const HERO_SECONDS = 24
+const HERO_HUNGER = 1.5
 const HERO_YOUNG_DAYS = 2
 const HERO_LEAD_SECONDS = 4
-const HERO_STARVE_SECONDS = 45
+const NIGHTFALL_MARGIN = 1.5
+const FAREWELL_SECONDS = 1.2
 const MOURNING_SECONDS = 2
 const FADE_SECONDS = 1.5
 const BLACK_SECONDS = 0.2
@@ -50,10 +52,10 @@ export function createDirector(camera, { keyframes, sim, world, onEvent, onBlack
   const focus = new THREE.Vector3()
   const focusPoint = new THREE.Vector3()
   let dof = 0
-  const hero = { chosen: false, id: null, position: new THREE.Vector3(), yaw: 0 }
+  const hero = { chosen: false, id: null, isInside: false, position: new THREE.Vector3(), yaw: 0 }
   const portrait = keyframes.findIndex((keyframe) => keyframe.event === 'chooseHero')
   const finale = keyframes.findIndex((keyframe) => keyframe.event === 'buildAncestors')
-  let mourned = 0
+  let waited = 0
   let departure = null
   let road = null
   let raised = 0
@@ -75,9 +77,15 @@ export function createDirector(camera, { keyframes, sim, world, onEvent, onBlack
   }
 
   function chooseHero(alpha, near) {
-    const { count, id, x, y, heading, energy, age, maxAge, job, carrying, inside } = sim.agents
-    const { genes, DAY_SECONDS } = sim.params
+    const { count, id, x, y, heading, gSpeed, gSight, energy, age, maxAge, job, carrying, inside } = sim.agents
+    const { genes, DAY_SECONDS, E_REPRO } = sim.params
     let best = null
+    const secondsHome = (i, px, pz) => Math.min(...ENTRANCES.map((entrance) => Math.hypot(px - entrance.x, pz - entrance.z))) / (gSpeed[i] * S)
+    const secondsInView = (i, px, pz) => {
+      const isHomeward = carrying[i] || energy[i] >= E_REPRO || Math.hypot(px, pz) < gSight[i] * S + NIGHTFALL_MARGIN
+      const secondsFed = energy[i] / (HERO_HUNGER * metabolicCost(sim.agents, i, sim.params))
+      return Math.min(maxAge[i] - age[i], secondsFed, isHomeward ? secondsHome(i, px, pz) : Infinity)
+    }
     const neighborsOf = (i) => {
       let neighbors = 0
       for (let j = 0; j < count; j++) if (!inside[j] && Math.hypot(x[j] - x[i], y[j] - y[i]) < HERO_SPACE) neighbors++
@@ -96,8 +104,7 @@ export function createDirector(camera, { keyframes, sim, world, onEvent, onBlack
         + (job[i] === 0 ? 0 : 10)
         + (carrying[i] ? 0 : 6)
         + (age[i] < HERO_YOUNG_DAYS * DAY_SECONDS ? 0 : 2)
-        + (maxAge[i] - age[i] < HERO_LIFE_SECONDS ? 20 : 0)
-        + (energy[i] < HERO_STARVE_SECONDS * metabolicCost(sim.agents, i, sim.params) ? 20 : 0)
+        + 3 * Math.max(0, HERO_SECONDS - secondsInView(i, px, pz))
         + (places.some((place) => Math.hypot(px - place.x, pz - place.z) < OBSTACLE_REACH * place.r + 0.8) ? 10 : 0)
       if (!best || penalty < best.penalty) best = { penalty, id: id[i], position: pose.position.clone(), heading: pose.heading }
     }
@@ -122,15 +129,17 @@ export function createDirector(camera, { keyframes, sim, world, onEvent, onBlack
     }
     const pose = hero.id === null ? null : world.antPose(hero.id, alpha)
     if (!pose) return
+    hero.isInside = pose.isInside
     hero.position.lerp(pose.position, follow(FOLLOW_RATE, dt))
     const turning = sharedAnchor() === 'hero' || (arrived && keyframeAt(index).anchor === 'hero')
     if (turning) hero.yaw += turnTo(hero.yaw, pose.heading) * follow(TURN_RATE, dt)
   }
 
-  function mourn(dt) {
-    if (!world.hero.dead || departure || keyframeAt(index).anchor !== 'hero') return false
-    mourned += dt
-    if (mourned < MOURNING_SECONDS) return true
+  function takeLeave(dt) {
+    if (departure || keyframeAt(index).anchor !== 'hero') return false
+    if (!world.hero.dead && !hero.isInside) return false
+    waited += dt
+    if (waited < (hero.isInside ? FAREWELL_SECONDS : MOURNING_SECONDS)) return true
     let next = index
     while (keyframeAt(next).anchor === 'hero') next++
     enter(next)
@@ -142,7 +151,8 @@ export function createDirector(camera, { keyframes, sim, world, onEvent, onBlack
   function forgetHero() {
     hero.chosen = false
     hero.id = null
-    mourned = 0
+    hero.isInside = false
+    waited = 0
   }
 
   function updateRoad() {
@@ -279,7 +289,7 @@ export function createDirector(camera, { keyframes, sim, world, onEvent, onBlack
     },
     update(dt, alpha) {
       const step = this.paused ? 0 : dt
-      if (mourn(step)) return
+      if (takeLeave(step)) return
       elapsed += step
       sinceRestart += step
       while (elapsed >= keyframeAt(index).travel + keyframeAt(index).hold) {

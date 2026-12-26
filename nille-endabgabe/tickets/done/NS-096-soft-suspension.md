@@ -37,3 +37,21 @@ Changed: `src/render/station3/crowd.js`, `antMaterial.js`, `hero.js`, `hero/ant-
 ## Note 25.12.2026
 
 The soft tilt (step 1, up vector) is already in, done with NS-095. Open: soft body height and the lower posture with food.
+
+## Result
+
+**Done** in `bend.js` (`rideStep`), `crowd.js`, `antMaterial.js`, `hero.js`, `hero/ant-v2.js`.
+
+- The body height is a critically damped spring that reacts only to changes of the slope, so it does not lag on a long climb. Near level, far level, shadow and hero share the value; feet are not touched by it.
+- Softer than planned: 7 /s instead of 14 /s. With 14 the spring calmed down within one tick and changed almost nothing.
+- Measured over 450 ticks from day 10, seed 7: vertical shake of the body (RMS of the acceleration per tick) about 42 % lower, median about 35 % lower.
+- An ant with food carries its body lower and its head slightly down. The gaster is raised a little to compensate.
+- Limits depend on the leg gene: at most 1.5 % of the body length down for the shortest legs, 5 % for the longest, 0.3 % up, because the hind legs are nearly stretched at rest.
+
+**Checked:** tests for bump, steady slope, load and limits. Clearance calculated from the model on flat ground: at the shortest leg gene nothing goes below the soil.
+
+**Not done:** a before and after video, and a new measurement of the planted feet. The code of the feet was not changed.
+
+## Accepted (25.12.2026)
+
+The author delegated the acceptance to Claude. A box that is still open was not checked in the way it is written, see Result.

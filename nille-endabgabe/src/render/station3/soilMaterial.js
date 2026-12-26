@@ -2,6 +2,7 @@
 import * as THREE from 'three'
 import { mulberry32, noise2, smoothstep } from './noise.js'
 import { ENTRANCES } from './nest.js'
+import { MATTE } from './stoneMaterial.js'
 import * as morph from '../morph.js'
 
 const STATION_SIZE = 30
@@ -32,8 +33,6 @@ const DUST_SCALE = 4.3
 const DUST_CONTRAST = 0.5
 const MOTTLE = 0.45
 const MOTTLE_FREQUENCY = 2.3
-const SPECULAR = 0.3
-const GRAZING = 0.08
 const TRAIL_RAGGED = 0.14
 const TRAIL_DARKEN = 0.18
 const TRAIL_RIM = 1.1
@@ -42,10 +41,6 @@ const BEYOND_PLATE = new THREE.Color('#14181d').convertLinearToSRGB()
 
 const glsl = (value) => value.toFixed(4)
 const LAYER_TURN = `mat2(${glsl(Math.cos(LAYER_ANGLE))}, ${glsl(Math.sin(LAYER_ANGLE))}, ${glsl(-Math.sin(LAYER_ANGLE))}, ${glsl(Math.cos(LAYER_ANGLE))})`
-
-const MATTE = `#include <lights_physical_fragment>
-material.specularColor *= ${glsl(SPECULAR)};
-material.specularF90 = ${glsl(GRAZING)};`
 
 const ENTRANCE_SHADE = ENTRANCES.map(({ x, z, radius }) =>
   `outgoingLight *= smoothstep(0.55, 1.05, distance(vTrailUv, vec2(${x.toFixed(4)}, ${z.toFixed(4)}) / ${STATION_SIZE.toFixed(1)} + 0.5) * ${(STATION_SIZE / radius).toFixed(4)});`).join('\n')

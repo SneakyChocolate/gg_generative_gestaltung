@@ -11,6 +11,10 @@ const CLUMP_RADIUS = 0.28
 const MOISTURE_FREQUENCY = 0.16
 const DRY = 0.42
 const WET = 0.58
+const SIGHT_LENGTH = 1.2
+const PARTING_REACH = [0.35, 1]
+const PARTING_CAMERA_HEIGHT = [1.5, 3]
+const PARTED_HEIGHT = 0.12
 
 const GRASS = { blades: [16, 30], height: [1, 2.7], spread: 0.22, lean: 0.55 }
 const SORREL = { plants: [7, 14], height: [0.7, 1.5], spread: 0.75, lean: 0.3 }
@@ -193,18 +197,33 @@ export function createPlants(field, placer, translucent, seed) {
 }
 
 const uBreeze = { value: 0 }
-export const setBreeze = (time) => { uBreeze.value = time }
+const uEye = { value: new THREE.Vector2() }
+const uSight = { value: new THREE.Vector2() }
+const uParting = { value: 0 }
+const forward = new THREE.Vector3()
+
+export function setBreeze(time, camera) {
+  uBreeze.value = time
+  camera.getWorldDirection(forward).multiplyScalar(SIGHT_LENGTH)
+  uEye.value.set(camera.position.x, camera.position.z)
+  uSight.value.set(forward.x, forward.z)
+  uParting.value = 1 - THREE.MathUtils.smoothstep(camera.position.y, ...PARTING_CAMERA_HEIGHT)
+}
 
 export function swayInBreeze(mesh) {
   for (const material of [mesh.material, mesh.customDepthMaterial]) {
     patch(material, 'breeze', (shader) => {
-      shader.uniforms.uBreeze = uBreeze
+      Object.assign(shader.uniforms, { uBreeze, uEye, uSight, uParting })
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nuniform float uBreeze;')
+        .replace('#include <common>', '#include <common>\nuniform float uBreeze, uParting;\nuniform vec2 uEye, uSight;')
         .replace('#include <project_vertex>', `
           vec2 rooted = instanceMatrix[3].xz;
           float gust = sin(0.9 * uBreeze + 0.35 * rooted.x + 0.2 * rooted.y) + 0.5 * sin(2.3 * uBreeze + 1.7 * rooted.x - 1.1 * rooted.y);
           transformed.xz += 0.018 * gust * position.y * position.y * vec2(1.0, 0.6);
+          vec2 fromEye = rooted - uEye;
+          float nearest = clamp(dot(fromEye, uSight) / max(dot(uSight, uSight), 1e-4), 0.0, 1.0);
+          float parted = uParting * (1.0 - smoothstep(${PARTING_REACH[0].toFixed(2)}, ${PARTING_REACH[1].toFixed(2)}, distance(fromEye, nearest * uSight)));
+          transformed *= mix(1.0, ${PARTED_HEIGHT.toFixed(2)}, parted);
           #include <project_vertex>`)
     })
   }

@@ -66,6 +66,7 @@ attribute vec3 aPivot;
 attribute vec4 aState;
 attribute vec4 aForm;
 attribute vec4 aBend;
+attribute vec2 aRide;
 uniform float uTime;
 uniform vec3 uTrochanters[6];
 uniform vec3 uKnees[6];
@@ -105,7 +106,7 @@ vec3 swayed(vec3 p) {
   float turn = 2.0 * PI * aState.x;
   vec3 sway = vec3(${glsl(SWAY[0])}, ${glsl(SWAY[1])}, 0.0) * sin(turn);
   float rise = ${glsl(TROCHANTER_HEIGHT / STUDIO_LENGTH)} * (legScale - 1.0);
-  return p + cross(sway, p - vec3(0.0, ${glsl(BODY_HEIGHT)}, 0.0)) + vec3(0.0, ${glsl(BOB)} * sin(2.0 * turn) + rise, 0.0);
+  return p + cross(sway, p - vec3(0.0, ${glsl(BODY_HEIGHT)}, 0.0)) + vec3(0.0, ${glsl(BOB)} * sin(2.0 * turn) + rise + aRide.x, 0.0);
 }
 
 vec3 kneeBetween(vec3 trochanter, vec3 ankle, vec3 restTrochanter, vec3 restKnee, vec3 restAnkle) {
@@ -186,7 +187,7 @@ void shapeBody(inout vec3 p, inout vec3 n) {
   if (isPart(${PART.eye})) p = aPivot + (p - aPivot) * eyeScale;
   if (isPart(${PART.head}) || isPart(${PART.eye}) || isPart(${PART.mandible})) p = uNeck + (p - uNeck) * headScale;
   if (isCrumb() || aLimb > 5.5) p += (aPivot - uNeck) * (headScale - 1.0);
-  if (isHeadPart()) turnJoint(p, n, uNeck, -aBend.y, 0.0);
+  if (isHeadPart()) turnJoint(p, n, uNeck, -aBend.y, -aRide.y);
 }
 
 void poseAnt(inout vec3 p, inout vec3 n) {

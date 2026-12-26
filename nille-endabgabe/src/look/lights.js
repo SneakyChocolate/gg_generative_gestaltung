@@ -15,7 +15,7 @@ const SHADOW_BIAS_TEXELS = 1.3
 const NIGHT_EXPOSURE = 0.75
 const DAY_LIGHT = {
   sun: new THREE.Color('#ffbf78'),
-  sky: new THREE.Color('#bcd4ff'),
+  sky: new THREE.Color('#8fb4ff'),
   haze: new THREE.Color(1, 1, 1),
 }
 const NIGHT_LIGHT = {
@@ -35,12 +35,12 @@ export function createLights(renderer, scene, litGroup) {
   scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture
   pmrem.dispose()
 
-  const sun = new THREE.DirectionalLight(DAY_LIGHT.sun, 12)
+  const sun = new THREE.DirectionalLight(DAY_LIGHT.sun, 14)
   sun.castShadow = true
   sun.shadow.mapSize.set(SHADOW_MAP_SIZE, SHADOW_MAP_SIZE)
   sun.shadow.camera.near = 1
   sun.shadow.camera.far = 2 * SUN_DISTANCE
-  const sky = new THREE.HemisphereLight(DAY_LIGHT.sky, '#3b2a1e', 1.1)
+  const sky = new THREE.HemisphereLight(DAY_LIGHT.sky, '#3b2a1e', 1.5)
   litGroup.add(sun, sun.target, sky)
 
   const lightToWorld = new THREE.Matrix4().lookAt(SUN_DIRECTION, new THREE.Vector3(), THREE.Object3D.DEFAULT_UP)

@@ -133,8 +133,9 @@ export function forage(sim, dt) {
       const pallet = nearestPallet(food, x, y, sight)
       if (pallet && Math.hypot(pallet.x - x, pallet.y - y) < CONTACT_DISTANCE) {
         if (hungry) {
-          pallet.amount -= Math.min(pallet.amount, agents.gSize[i] ** params.LOAD_EXPONENT)
-          agents.energy[i] = Math.min(params.E_MAX, agents.energy[i] + params.FOOD_ENERGY * agents.gSize[i] ** params.LOAD_EXPONENT)
+          const meal = Math.min(pallet.amount, agents.gSize[i] ** params.LOAD_EXPONENT)
+          pallet.amount -= meal
+          agents.energy[i] = Math.min(params.E_MAX, agents.energy[i] + params.FOOD_ENERGY * meal)
         }
         if (!canCarry) {
           deposit(field, x, y, FOOD_MARK, 1)

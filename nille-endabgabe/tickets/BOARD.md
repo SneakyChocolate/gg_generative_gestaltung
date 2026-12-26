@@ -22,49 +22,17 @@ NS-081 (one colony) → 043 (light) → 083 (studio ants) → 082 (metamorphosis
 
 If time runs short, drop in this order: 087 (keep haze and horizon), 088. **Never** 082, 083, 039.
 
-## M3 Gate and references
-
-| ID | Title | Cat. | Prio | Size | Depends on |
-|---|---|---|---|---|---|
-| [NS-023](doing/NS-023-performance-gate.md) | Performance measurement and gate decision | infra | P0 | M | 022 |
-| [NS-107](backlog/NS-107-moodboard-fotos.md) | 🧑 Moodboard station 3 and own macro photos | research | P1 | M | – |
-
-## M5 Metamorphosis, camera, look · until 24.01.
-
-| ID | Title | Cat. | Prio | Size | Depends on |
-|---|---|---|---|---|---|
-| [NS-106](backlog/NS-106-entscheidung-vergleichsbild.md) | 🧑 Decision: what does the comparison image look like? | decision | P1 | S | – |
-| [NS-090](doing/NS-090-varied-worlds.md) | Every run gets its own world | sim | P1 | M | – |
-| [NS-091](doing/NS-091-readable-ancestor.md) | Ancestor and descendant differ at a glance | look | P1 | S | 090 |
-
-## M6 Improvements · until 31.01. (feature freeze)
-
-Order: 093 → 097 → 100 → 101 (all change the sim, so measure the README figures only once, at the end) · 094 after 093 · 095 → 096 · 098 and 099 any time. 093, 095 and 096 all touch `crowd.js`: not in parallel. Afterwards repeat the endurance test (`tools/soak.mjs`) and pack the ZIP again (NS-061).
-
-If time runs short, drop in this order: 099, 096, 101. **First** 093, 095, 097.
-
-| ID | Title | Cat. | Prio | Size | Depends on |
-|---|---|---|---|---|---|
-| [NS-093](doing/NS-093-nest-entrances.md) | Ants use the nest entrances | sim | P1 | M | – |
-| [NS-094](doing/NS-094-feet-on-needles.md) | Ants walk on the needles, not through them | render-s3 | P1 | S | 093 |
-| [NS-095](doing/NS-095-bending-body.md) | The body bends in curves | render-s3 | P1 | M | – |
-| [NS-096](backlog/NS-096-soft-suspension.md) | The body rides softly over bumps | render-s3 | P2 | M | 095 |
-| [NS-097](doing/NS-097-ants-avoid-ants.md) | Ants make way for each other | sim | P1 | M | 093 |
-| [NS-098](doing/NS-098-more-plants.md) | More plants on the forest floor | render-s3 | P1 | M | – |
-| [NS-099](backlog/NS-099-grown-leaf-veins.md) | Leaf veins that grow by rules | render-s3 | P2 | M | – |
-| [NS-100](doing/NS-100-size-has-a-benefit.md) | Being large pays off: load depends on size | sim | P1 | M | 093, 097 |
-| [NS-101](doing/NS-101-neutral-gene.md) | A gene that does nothing: selection or chance? | sim | P1 | S | 100 |
-| [NS-110](backlog/NS-110-biology-research.md) | 🧑 Research and decision: how far should the biology go? | research | P1 | M | – |
-
 ## M7 Submission · until 07.02.
+
+All building work is finished. What is left needs the author: second machine, proofreading, own words, submission.
 
 | ID | Title | Cat. | Prio | Size | Depends on |
 |---|---|---|---|---|---|
 | [NS-061](doing/NS-061-abgabe-zip.md) | Build submission ZIP and test on a foreign machine | infra | P0 | S | 054 |
 | [NS-062](doing/NS-062-readme-doku.md) | README and docs for the rule system | docs | P0 | M | 052 |
-| [NS-109](backlog/NS-109-vortrag.md) | 🧑 Prepare talk | docs | P1 | M | 062 |
+| [NS-109](doing/NS-109-vortrag.md) | 🧑 Prepare talk | docs | P1 | M | 062 |
 
-## Done (47)
+## Done (62)
 
 | ID | Title | Cat. | Prio | Size | Depends on |
 |---|---|---|---|---|---|
@@ -115,3 +83,18 @@ If time runs short, drop in this order: 099, 096, 101. **First** 093, 095, 097.
 | [NS-052](done/NS-052-vergleichsbild.md) | Final image: one colony, two worlds ⚠ | director | P1 | M | 082, 041, 106 |
 | [NS-054](done/NS-054-dauertest.md) | Endurance test, 30 minutes | infra | P0 | S | 053, 052 |
 | [NS-092](done/NS-092-visible-night.md) | Night is visible on the soil | look | P1 | S | – |
+| [NS-023](done/NS-023-performance-gate.md) | Performance measurement and gate decision | infra | P0 | M | 022 |
+| [NS-090](done/NS-090-varied-worlds.md) | Every run gets its own world | sim | P1 | M | – |
+| [NS-091](done/NS-091-readable-ancestor.md) | Ancestor and descendant differ at a glance | look | P1 | S | 090 |
+| [NS-093](done/NS-093-nest-entrances.md) | Ants use the nest entrances | sim | P1 | M | – |
+| [NS-094](done/NS-094-feet-on-needles.md) | Ants walk on the needles, not through them | render-s3 | P1 | S | 093 |
+| [NS-095](done/NS-095-bending-body.md) | The body bends in curves | render-s3 | P1 | M | – |
+| [NS-096](done/NS-096-soft-suspension.md) | The body rides softly over bumps | render-s3 | P2 | M | 095 |
+| [NS-097](done/NS-097-ants-avoid-ants.md) | Ants make way for each other | sim | P1 | M | 093 |
+| [NS-098](done/NS-098-more-plants.md) | More plants on the forest floor | render-s3 | P1 | M | – |
+| [NS-099](done/NS-099-grown-leaf-veins.md) | Leaf veins that grow by rules | render-s3 | P2 | M | – |
+| [NS-100](done/NS-100-size-has-a-benefit.md) | Being large pays off: load depends on size | sim | P1 | M | 093, 097 |
+| [NS-101](done/NS-101-neutral-gene.md) | A gene that does nothing: selection or chance? | sim | P1 | S | 100 |
+| [NS-106](done/NS-106-entscheidung-vergleichsbild.md) | 🧑 Decision: what does the comparison image look like? | decision | P1 | S | – |
+| [NS-107](done/NS-107-moodboard-fotos.md) | 🧑 Moodboard station 3 and own macro photos | research | P1 | M | – |
+| [NS-110](done/NS-110-biology-research.md) | 🧑 Research and decision: how far should the biology go? | research | P1 | M | – |

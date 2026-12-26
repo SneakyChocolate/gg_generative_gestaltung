@@ -20,4 +20,8 @@ Confirm or change the proposal for the ending. Then remove ⚠ in NS-052.
 
 ## Result
 
-Enter the decision here.
+Decided on 25.12.2026 (delegated to Claude by the author): the proposal stays.
+
+- **Split picture:** yes. It is the only image in which one colony is seen in both drawings at the same moment, which is the idea of the whole work. NS-052 is built this way.
+- **Hold time:** 5 s plus 7.7 s until the fade is enough to compare both halves. No text.
+- **Bachelor thesis:** not in the scene, only in the talk if asked.

@@ -56,19 +56,19 @@ Station 2 und 3 sind **eine einzige Simulation**, nur zweimal verschieden gezeic
 
 ### Veränderung über die Zeit
 
-Während die Kamera bei Station 1 ist, rechnet die Kolonie im Zeitraffer bis Tag 32 vor. So sind bei Station 2 die Straßen schon da. Die Gene verschieben sich in dieser Zeit, und wie stark, hängt von der Welt des Durchlaufs ab. Gemessen mit 100 Startwerten bis Tag 45 (Änderung des Mittelwerts in Prozent des Genbereichs):
+Während die Kamera bei Station 1 ist, rechnet die Kolonie im Zeitraffer bis Tag 32 vor. Auf langsamen Rechnern kommt sie nicht ganz so weit, damit das Bild flüssig bleibt. So sind bei Station 2 die Straßen schon da. Die Gene verschieben sich in dieser Zeit, und wie stark, hängt von der Welt des Durchlaufs ab. Gemessen mit 100 Startwerten bis Tag 45 (Änderung des Mittelwerts in Prozent des Genbereichs):
 
 | Gen | kleinste bis größte Änderung | im Mittel |
 |---|---|---|
-| Tempo | 0 bis +31 % | +18 % |
-| Torkeln | −32 bis −1 % | −23 % |
-| Größe | −16 bis +29 % | +9 % |
-| Sichtweite | −33 bis +12 % | −8 % |
-| *Kontrollgen ohne Wirkung* | −20 bis +17 % | 0 % |
+| Tempo | −1 bis +38 % | +18 % |
+| Torkeln | −31 bis −10 % | −22 % |
+| Größe | −11 bis +22 % | +8 % |
+| Sichtweite | −32 bis +14 % | −8 % |
+| *Kontrollgen ohne Wirkung* | −16 bis +32 % | +1 % |
 
-Keine dieser Richtungen ist irgendwo vorgegeben. Mehr Tempo bringt mehr Futter. Bei der Größe gibt es ein Für und Wider: Große Ameisen tragen und fressen mehr, brauchen aber mehr Energie. Wo Laufen billig ist, werden sie deutlich größer (im Mittel +14 %), wo es teuer ist, kaum (+4 %).
+Keine dieser Richtungen ist irgendwo vorgegeben. Mehr Tempo bringt mehr Futter. Bei der Größe gibt es ein Für und Wider: Große Ameisen tragen und fressen mehr, brauchen aber mehr Energie. Wo Laufen billig ist, werden sie deutlich größer (im Mittel +12 %), wo es teuer ist, kaum (+4 %).
 
-**Auslese oder Zufall?** Auch ohne Auslese schwanken Mittelwerte in einer kleinen Kolonie. Deshalb erbt jede Ameise zusätzlich ein Gen, das nichts bewirkt. Es ändert sich in einzelnen Durchläufen auch, aber mal in die eine, mal in die andere Richtung, im Mittel gar nicht. Die anderen vier Gene verschieben sich im Mittel, dort wirkt also Auslese. Tempo und Torkeln sind am deutlichsten. Bei Größe und Sichtweite kann die Änderung in einem einzelnen Durchlauf auch Zufall sein.
+**Auslese oder Zufall?** Auch ohne Auslese schwanken Mittelwerte in einer kleinen Kolonie. Deshalb erbt jede Ameise zusätzlich ein Gen, das nichts bewirkt. Es ändert sich in einzelnen Durchläufen auch, aber mal in die eine, mal in die andere Richtung, im Mittel fast gar nicht. Die anderen vier Gene verschieben sich im Mittel, dort wirkt also Auslese. Tempo und Torkeln sind am deutlichsten. Bei Größe und Sichtweite kann die Änderung in einem einzelnen Durchlauf auch Zufall sein.
 
 **Vereinfachung:** In der Simulation kann jede Ameise Kinder bekommen. Bei echten Waldameisen legen Königinnen die Eier, die Auslese wirkt dort vor allem auf ganze Völker.
 
@@ -151,15 +151,15 @@ Wer gleich am Anfang springt, überspringt den Zeitraffer und sieht eine junge K
 
 - Three.js 0.160.0, gebaut mit Vite und `vite-plugin-singlefile` zu einer einzigen HTML-Datei.
 - Die Simulation ist reines JavaScript mit Typed Arrays, ohne Three.js und mit eigenem Zufallsgenerator: Gleicher Startwert und gleiche Hindernisse ergeben denselben Verlauf. Fester Takt von 30 Schritten pro Sekunde.
-- Die Ameisen in Station 3 sind instanziert, in zwei Detailstufen; die nah gezeigte Ameise ist das volle Modell. In Kurven biegt sich der Körper: Der Kopf dreht voraus, der Hinterleib schwingt gefedert nach.
-- Gras, Sauerklee und Farn sind im Code gebaut. Ein langsames Rauschen steht für Feuchtigkeit und entscheidet, was wo wächst.
-- Fällt die Bildrate unter 57 Bilder pro Sekunde, rechnet die Szene mit weniger Pixeln weiter.
+- Die Ameisen in Station 3 sind instanziert, in zwei Detailstufen; die nah gezeigte Ameise ist das volle Modell. In Kurven biegt sich der Körper: Der Kopf dreht voraus, der Hinterleib schwingt gefedert nach. Über Unebenheiten gleitet der Körper gefedert hinweg, und mit Futter läuft eine Ameise tiefer.
+- Gras, Sauerklee und Farn sind im Code gebaut. Ein langsames Rauschen steht für Feuchtigkeit und entscheidet, was wo wächst. Die Adern der großen Blätter wachsen nach einer Regel: Sie streben zu zufällig verteilten Punkten im Blatt, und jeder Durchlauf hat sein eigenes Muster.
+- Fällt die Bildrate auf einem Bildschirm mit hoher Pixeldichte unter 57 Bilder pro Sekunde, rechnet die Szene mit weniger Pixeln weiter.
 - Effekte nur in Station 3: Tiefenunschärfe (trennt die Hauptfigur von der Menge), Umgebungsverdeckung, leichtes Bloom, Licht und Schatten.
 
 **Leistung** auf einem MacBook Pro 16" mit M1 Max, Chrome 159, Fenster 1728 × 996 (Zeichenfläche 2592 × 1494):
 
-- Eine ganze Fahrt mit Neustart (3 Minuten, 25.12.2026): im Mittel 117 Bilder pro Sekunde, schlechteste Sekunde 83 (ohne den Neustart selbst). Am langsamsten ist das Bild mit Vorfahrin und Nachfahrin.
-- Der Dauertest über 30 Minuten (14 Neustarts, kein Absturz, kein Speicherleck) stammt vom Stand davor.
+- Fünf Minuten am Stück mit zwei Neustarts (26.12.2026): im Mittel 115 Bilder pro Sekunde, schlechteste Sekunde 74 (ohne den Neustart selbst), keine Fehler. Am langsamsten ist das Bild mit Vorfahrin und Nachfahrin.
+- Ein Dauertest über 30 Minuten (14 Neustarts, kein Absturz, kein Speicherleck) stammt von einem früheren Stand.
 - Beim Neustart steht das Bild etwa eine halbe Sekunde, während es schwarz ist.
 
 ## 7. Quellen
@@ -184,14 +184,17 @@ Wer gleich am Anfang springt, überspringt den Zeitraffer und sieht eine junge K
 | Quelle | Wofür |
 |---|---|
 | Wilson (1966): Insect Walking. Annual Review of Entomology 11 | Dreibeingang der Ameisen |
+| Reinhardt & Blickhan (2014): Level locomotion in wood ants. Journal of Experimental Biology 217(13) | der Körper bewegt sich beim Laufen kaum auf und ab |
 | Zhang, Bang, Levin, Jacobson (2020): Complementary Dynamics. ACM TOG 39(6), SIGGRAPH Asia | Idee: Kopf und Hinterleib schwingen in Kurven nach, zusätzlich zum Laufzyklus |
 | Barré-Brisebois & Bouchard (2011): Approximating Translucency. GDC | durchscheinendes Licht in Ameisen und Blättern |
 | Green (2004): Real-Time Approximations to Subsurface Scattering. GPU Gems, Kap. 16 | weiches Licht auf den Beeren |
+| Runions, Fuhrer, Lane, Federl, Rolland-Lagan, Prusinkiewicz (2005): Modeling and visualization of leaf venation patterns. ACM TOG 24(3), SIGGRAPH | Wachstum der Blattadern |
 | Vogel (1979): A better way to construct the sunflower head. Mathematical Biosciences 44 | Anordnung der Beerenkügelchen |
 | Inigo Quilez, Artikel zu [fBM](https://iquilezles.org/articles/fbm/), [Domain Warping](https://iquilezles.org/articles/warp/), [Value Noise](https://iquilezles.org/articles/morenoise/), [Fog](https://iquilezles.org/articles/fog/) | Gelände und Dunst |
 | Bridson (2007): Fast Poisson Disk Sampling in Arbitrary Dimensions. SIGGRAPH Sketches | natürliche Verteilung von Steinen und Streu |
 | Yuksel, Schaefer, Keyser (2011): Parameterization and applications of Catmull-Rom curves. CAD 43(7) | Kameraweg |
 | [Gustafsson (2018): Bokeh depth of field in a single pass](https://blog.voxagon.se/2018/05/04/bokeh-depth-of-field-in-single-pass.html) | Tiefenunschärfe |
+| Jimenez (2014): Next Generation Post Processing in Call of Duty: Advanced Warfare. SIGGRAPH | Tiefenunschärfe ohne sichtbare Ringe |
 | Valient (2008): Stable Rendering of Cascaded Shadow Maps. ShaderX6 | ruhige Schatten bei bewegter Kamera |
 
 **Wiederverwendeter Code:** Rauschfunktionen, Steine, Kameraweg und Leistungsanzeige stammen aus der Übung HA5, das Ameisenmodell aus meinem Werkzeug `ant-studio`. Die Dateien nennen ihre Herkunft im Kopf.

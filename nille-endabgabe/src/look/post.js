@@ -1,12 +1,13 @@
 // Gather blur after Gustafsson (2018), Bokeh depth of field in a single pass, https://blog.voxagon.se/2018/05/04/bokeh-depth-of-field-in-single-pass.html
+// Samples turned per pixel with interleaved gradient noise after Jimenez (2014), Next Generation Post Processing in Call of Duty: Advanced Warfare, SIGGRAPH
 import * as THREE from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { CopyShader } from 'three/addons/shaders/CopyShader.js'
 
-const APERTURE_MAX = 0.02
-const MAX_BLUR = 0.012
+const APERTURE_MAX = 0.024
+const MAX_BLUR = 0.017
 const TAPS = 40
 const AO = { radius: 0.1, distanceExponent: 1.5, thickness: 0.1, scale: 1, samples: 10 }
 const AO_INTENSITY = 0.7
@@ -43,9 +44,10 @@ void main() {
   float centerRadius = radiusAt(centerDepth);
   vec3 color = texture2D(tColor, vUv).rgb;
   float total = 1.0;
+  float turn = 6.2831853 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   for (int i = 1; i < ${TAPS}; i++) {
     float reach = maxRadius * sqrt(float(i) / ${TAPS}.0);
-    float angle = 2.39996323 * float(i);
+    float angle = 2.39996323 * float(i) + turn;
     vec2 uv = vUv + vec2(cos(angle), sin(angle)) * reach * texel;
     float depth = texture2D(tDepth, uv).x;
     float radius = radiusAt(depth);
